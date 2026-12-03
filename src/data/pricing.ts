@@ -434,8 +434,8 @@ const pilot = {
   title: { vi: 'Ưu đãi thí điểm', en: 'Pilot offer' },
   short: { vi: 'giảm 50% phí cài đặt', en: '50% off setup' },
   text: {
-    vi: '3 khách AI Agent đầu tiên được giảm 50% phí cài đặt, đổi lại cho phép ADS-Nolimit làm case study.',
-    en: 'The first 3 AI agent clients get 50% off the setup fee, in exchange for letting ADS-Nolimit publish a case study.',
+    vi: '3 khách AI Agent đầu tiên được giảm 50% phí cài đặt, đổi lại cho phép ADS-Nolimit làm case study. Áp dụng cho gói AI Agent Bán hàng.',
+    en: 'The first 3 AI agent clients get 50% off the setup fee, in exchange for letting ADS-Nolimit publish a case study. Applies to the AI Agent Sales plan.',
   },
 };
 
