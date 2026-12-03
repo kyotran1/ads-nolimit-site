@@ -53,7 +53,7 @@ PUBLIC_FB_LOGIN=on PUBLIC_MESSENGER_NOTIFY=on npm run build     # như deploy.ym
 7. Thanh đầu trang `e2e/nut-dang-nhap/` → 905/0. (Kịch bản thỉnh thoảng sập ở bước cuối `/tai-khoan/` vì trang tự chuyển hướng — quy tắc E.6; chạy lại.)
 8. So điểm ảnh giao diện tối với 5df627f (`chup-trang-cong-khai.cjs` + `so-anh.cjs`): trang không sửa chỉ được lệch trong vùng chân trang (thêm link "AI chốt đơn Messenger"); `/offline/` 0%.
 9. Quét bí mật (kho không có `npm run check`): dò mẫu khóa trên toàn bộ phần thay đổi, phải rỗng:
-   `git diff 5df627f..HEAD | grep -nE "AKIA|AIza[0-9A-Za-z_-]{30}|sk-[A-Za-z0-9]{20}|EAA[A-Za-z0-9]{20}|ghp_|-----BEGIN|xox[bp]-"`
+   `git diff 5df627f..HEAD -- . ':!docs/len-web-v48.md' | grep -nE "AKIA|AIza[0-9A-Za-z_-]{30}|sk-[A-Za-z0-9]{20}|EAA[A-Za-z0-9]{20}|ghp_|-----BEGIN|xox[bp]-"`
    và `git status` sạch, không tệp lạ.
 
 ## 4. Kho và thứ tự lên web
