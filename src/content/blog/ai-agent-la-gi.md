@@ -45,6 +45,6 @@ Một AI Agent tốt là AI Agent biết lúc nào nên dừng lại và gọi n
 
 Không cần làm mọi thứ một lúc. Cách an toàn nhất là bắt đầu với **một kênh** (Messenger, Zalo OA hoặc chat trên website) và **một bộ câu hỏi thường gặp**, chạy vài tuần, xem AI trả lời chưa tốt ở đâu rồi bổ sung. Khi đã quen mới thêm kênh, thêm việc như tra tồn kho hay lên đơn.
 
-Gói AI Agent Khởi đầu của ADS-Nolimit được thiết kế cho đúng bước này. Xem chi tiết ở trang [giải pháp AI Agent](/giai-phap-ai-agent/).
+Gói [AI chốt đơn](/ai-chot-don/) của ADS-Nolimit (Messenger trước, Zalo OA sau) được thiết kế cho đúng bước này. Khi cần nhiều kênh, xem trang [giải pháp AI Agent](/giai-phap-ai-agent/).
 
 Nếu bạn dùng AI để tạo hình ảnh, nội dung, hoặc để AI Agent lưu thông tin khách, nên đọc thêm bài [Luật Trí tuệ nhân tạo và Luật Bảo vệ dữ liệu cá nhân: chủ shop cần biết gì năm 2026](/blog/luat-tri-tue-nhan-tao-va-bao-ve-du-lieu-ca-nhan-2026/).

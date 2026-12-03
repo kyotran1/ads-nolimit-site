@@ -11,6 +11,13 @@
  * Mỗi chữ có hai bản: { vi: '…', en: '…' }.
  *
  * Lưu ý: đây là giá ĐỀ XUẤT theo brief ngày 19/11/2026 — chủ doanh nghiệp duyệt trước khi công bố.
+ *
+ * V4.8 (04/12/2026, quyết định của Tổng giám đốc AI): 3 gói A/B/C "AI chốt đơn" (Messenger trước, Zalo OA sau)
+ * thay gói "AI Agent Khởi đầu" trên mọi trang công khai. "AI Agent Bán hàng" (nhiều kênh) và "Tự động hóa theo
+ * yêu cầu" giữ nguyên giá, là dịch vụ làm theo yêu cầu.
+ * Gói cũ `ai-starter` vẫn nằm ở đây với `retired: true`: KHÔNG hiện trên trang công khai, nhưng còn được
+ * src/data/catalog.ts (bán bằng số dư) và firestore.rules (planIds) dùng — đổi gói đó phải đổi cả luật,
+ * catalog rồi bấm "Đồng bộ bảng giá" ở /quan-tri/ (việc của Tổng giám đốc, không làm trong bản này).
  */
 import type { Lang } from '../config/i18n';
 import { localize } from '../config/i18n';
@@ -59,9 +66,104 @@ interface PlanSpec {
   showOnHome: boolean;
   /** Gói được ưu đãi thí điểm (khi `pilotOffer.active`) */
   pilot?: boolean;
+  /**
+   * Gói cũ đã thay: không hiện trên trang công khai (getListedPlans), chỉ còn cho catalog / tài khoản khách
+   * (dữ liệu Firestore đã đồng bộ và luật planIds() vẫn dùng id này).
+   */
+  retired?: boolean;
+  /**
+   * id gửi kèm link "Gửi yêu cầu" (/tai-khoan/?plan=…). Mặc định = `id`. Gói chưa có trong planIds() của
+   * firestore.rules thì trỏ về 'other' để yêu cầu không bị luật từ chối.
+   */
+  requestId?: string;
 }
 
+/** Thuê bao tháng của 3 gói AI chốt đơn: nhãn dùng chung. */
+const chotMonthly = { label: { vi: 'Thuê bao', en: 'Monthly' }, unit: { vi: '/tháng', en: '/month' } };
+const chotGroup: Text = { vi: 'AI chốt đơn (Messenger)', en: 'AI Sales Assistant (Messenger)' };
+/** AI Agent nhiều kênh + tự động hóa: dịch vụ làm theo yêu cầu, gom chung một nhóm trên trang Bảng giá. */
+const customGroup: Text = { vi: 'AI Agent & tự động hóa theo yêu cầu', en: 'Custom AI agents & automation' };
+
 const specs: PlanSpec[] = [
+  {
+    id: 'ai-chot-don-a',
+    name: { vi: 'AI chốt đơn – Khởi động', en: 'AI Sales Assistant – Starter' },
+    group: chotGroup,
+    summary: {
+      vi: 'Trợ lý AI trả lời tin nhắn Messenger theo dữ liệu shop, chuyển nhân viên khi cần.',
+      en: 'An AI assistant that answers Messenger chats from your shop’s own data and hands off to staff when needed.',
+    },
+    prices: [
+      { label: { vi: 'Cài đặt', en: 'Setup' }, amount: 1_500_000, usd: 59 },
+      { ...chotMonthly, amount: 490_000, usd: 19 },
+    ],
+    limit: { vi: 'Khoảng 500 hội thoại/tháng, 1 trang Messenger', en: 'About 500 conversations a month, 1 Messenger page' },
+    features: [
+      { vi: 'Kịch bản theo dữ liệu shop cung cấp', en: 'Reply scripts built from the data your shop provides' },
+      { vi: 'Chuyển người thật khi cần', en: 'Hands off to a real person when needed' },
+      { vi: 'Báo cáo cuối tuần', en: 'Weekly report' },
+    ],
+    href: '/ai-chot-don/',
+    showOnHome: true,
+    requestId: 'other',
+  },
+  {
+    id: 'ai-chot-don-b',
+    name: { vi: 'AI chốt đơn – Chuẩn', en: 'AI Sales Assistant – Standard' },
+    group: chotGroup,
+    summary: {
+      vi: 'Gói khuyên dùng: thêm lấy số điện thoại có xin đồng ý, báo cáo cuối ngày.',
+      en: 'Recommended: adds consent-based phone number collection and a daily report.',
+    },
+    prices: [
+      { label: { vi: 'Cài đặt', en: 'Setup' }, amount: 3_000_000, usd: 119 },
+      { ...chotMonthly, amount: 990_000, usd: 39 },
+    ],
+    limit: { vi: 'Đến 1.500 hội thoại/tháng, 1 trang Messenger', en: 'Up to 1,500 conversations a month, 1 Messenger page' },
+    features: [
+      { vi: 'Mọi thứ trong gói Khởi động', en: 'Everything in Starter' },
+      { vi: 'Lấy số điện thoại có xin đồng ý của khách', en: 'Collects phone numbers with the customer’s consent' },
+      { vi: 'Báo cáo cuối ngày', en: 'Daily report' },
+      { vi: 'Chỉnh kịch bản hằng tháng', en: 'Monthly script updates' },
+    ],
+    href: '/ai-chot-don/',
+    showOnHome: true,
+    requestId: 'other',
+  },
+  {
+    id: 'ai-chot-don-c',
+    name: { vi: 'AI chốt đơn – Trọn gói kèm quảng cáo', en: 'AI Sales Assistant – Full package with ads' },
+    group: chotGroup,
+    summary: {
+      vi: 'Gói Chuẩn, thêm báo cáo quảng cáo ra bao nhiêu tin nhắn và AI ghi nhận bao nhiêu lịch/đơn.',
+      en: 'Standard, plus a report on how many chats your ads bring in and how many bookings or orders the AI logs.',
+    },
+    prices: [
+      { label: { vi: 'Cài đặt', en: 'Setup' }, amount: 4_000_000, usd: 159 },
+      { ...chotMonthly, amount: 1_490_000, usd: 59 },
+      {
+        label: { vi: 'Khách đang chạy quảng cáo với ADS-Nolimit', en: 'Current ADS-Nolimit ad clients' },
+        amount: 1_190_000,
+        usd: 49,
+        unit: { vi: '/tháng', en: '/month' },
+      },
+    ],
+    limit: { vi: 'Đến 1.500 hội thoại/tháng, 1 trang Messenger', en: 'Up to 1,500 conversations a month, 1 Messenger page' },
+    features: [
+      { vi: 'Mọi thứ trong gói Chuẩn', en: 'Everything in Standard' },
+      {
+        vi: 'Báo cáo cuối ngày kèm số tin nhắn từ quảng cáo và số lịch/đơn AI ghi nhận',
+        en: 'Daily report with chats from your ads and bookings or orders the AI logged',
+      },
+      {
+        vi: 'Zalo OA ở giai đoạn 2 (bạn tự mua gói Zalo OA)',
+        en: 'Zalo OA in phase 2 (you buy the Zalo OA plan yourself)',
+      },
+    ],
+    href: '/ai-chot-don/',
+    showOnHome: true,
+    requestId: 'other',
+  },
   {
     id: 'ai-starter',
     name: { vi: 'AI Agent Khởi đầu', en: 'AI Agent Starter' },
@@ -88,13 +190,15 @@ const specs: PlanSpec[] = [
       { vi: 'Báo khách mới qua Telegram hoặc Zalo', en: 'Alerts you to new leads via Telegram or Zalo' },
     ],
     href: '/giai-phap-ai-agent/',
-    showOnHome: true,
+    showOnHome: false,
     pilot: true,
+    // Thay bằng 3 gói AI chốt đơn (V4.8). Giữ cho catalog / tài khoản khách, xem ghi chú đầu file.
+    retired: true,
   },
   {
     id: 'ai-sales',
     name: { vi: 'AI Agent Bán hàng', en: 'AI Agent Sales' },
-    group: { vi: 'AI Agent bán hàng & chăm sóc khách', en: 'AI agents for sales & customer care' },
+    group: customGroup,
     summary: {
       vi: 'Nhiều kênh, tra giá và tồn kho, lên đơn nháp, biết lúc nào cần người thật.',
       en: 'Several channels. Checks prices and stock, drafts orders, and knows when to hand over to a person.',
@@ -170,7 +274,7 @@ const specs: PlanSpec[] = [
   {
     id: 'automation',
     name: { vi: 'Tự động hóa quy trình theo yêu cầu', en: 'Custom workflow automation' },
-    group: { vi: 'Tự động hóa', en: 'Automation' },
+    group: customGroup,
     summary: {
       vi: 'Biến một việc lặp lại hằng ngày thành quy trình tự chạy.',
       en: 'Turn one repetitive daily task into a workflow that runs on its own.',
@@ -257,6 +361,10 @@ export interface Plan {
   href: string;
   showOnHome: boolean;
   pilot: boolean;
+  /** Gói cũ, không hiện trên trang công khai */
+  retired: boolean;
+  /** id cho link "Gửi yêu cầu" ở trang tài khoản */
+  requestId: string;
 }
 
 const fromWord: Text = { vi: 'từ', en: 'from' };
@@ -286,9 +394,15 @@ const toPlan = (spec: PlanSpec, lang: Lang): Plan => ({
   href: localize(spec.href, lang),
   showOnHome: spec.showOnHome,
   pilot: Boolean(spec.pilot),
+  retired: Boolean(spec.retired),
+  requestId: spec.requestId ?? spec.id,
 });
 
+/** MỌI gói, kể cả gói cũ đã thay (catalog bán bằng số dư cần). Trang công khai dùng getListedPlans(). */
 export const getPlans = (lang: Lang = 'vi'): Plan[] => specs.map((s) => toPlan(s, lang));
+
+/** Gói hiện trên trang công khai (bảng giá, trang chủ, trợ lý AI): bỏ gói cũ `retired`. */
+export const getListedPlans = (lang: Lang = 'vi'): Plan[] => getPlans(lang).filter((p) => !p.retired);
 
 export const getPlan = (id: string, lang: Lang = 'vi'): Plan => {
   const spec = specs.find((p) => p.id === id);
@@ -342,7 +456,7 @@ export const getPriceNote = (lang: Lang = 'vi') => priceNoteText[lang];
 /** Ghi chú đơn vị tiền cho trang tiếng Anh. */
 export const currencyNote = 'All prices are in US dollars (USD).';
 
-/** Thời gian triển khai gói AI Agent Khởi đầu (dùng trong FAQ, các bước triển khai). */
+/** Thời gian triển khai gói AI chốt đơn (trước V4.8: AI Agent Khởi đầu) — dùng trong FAQ, các bước triển khai. */
 const leadTime: Text = { vi: '7–14 ngày', en: '7–14 days' };
 export const getStarterLeadTime = (lang: Lang = 'vi') => leadTime[lang];
 

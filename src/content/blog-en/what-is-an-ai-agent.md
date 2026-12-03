@@ -45,6 +45,6 @@ A good AI agent knows when to stop and call a person.
 
 You don’t need to do everything at once. The safest way is to start with **one channel** (Messenger, Zalo OA or website chat) and **one set of FAQs**, run it for a few weeks, see where the AI’s answers fall short and fill the gaps. Once that is working, add more channels and tasks such as stock checks or draft orders.
 
-ADS-Nolimit’s AI Agent Starter plan is designed for exactly this step. See the details on our [AI agent page](/en/ai-agent/).
+ADS-Nolimit’s [AI Sales Assistant](/en/ai-sales-assistant/) (Messenger first, Zalo OA later) is designed for exactly this step. For several channels, see our [AI agent page](/en/ai-agent/).
 
 If you use AI to create images or content, or have an AI agent store customer details, also read [Vietnam’s AI law and personal data law: what shop owners need to know in 2026](/en/blog/vietnam-ai-law-and-personal-data-law-2026/).

@@ -1,0 +1,599 @@
+---
+/**
+ * Trang dịch vụ đóng gói "AI chốt đơn" (/ai-chot-don/ và /en/ai-sales-assistant/) — V4.8.
+ * Nội dung theo bản nháp Dự án A tuần 2 (05-trang-dich-vu-web.md). Giá 3 gói A/B/C lấy từ src/data/pricing.ts.
+ * KHÔNG có khối "ưu đãi 3 khách đầu" (Tổng giám đốc quyết 04/12/2026: chỉ nói khi liên hệ trực tiếp).
+ * Không ghi gì về VAT (bản mô tả gốc mục 3 cấm cho tới khi có mã số thuế, hóa đơn điện tử).
+ */
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
+import ChatDemo from '../components/ChatDemo.astro';
+import type { ChatMessage } from '../components/ChatDemo.astro';
+import ProcessSteps from '../components/ProcessSteps.astro';
+import PlanCard from '../components/PlanCard.astro';
+import Faq from '../components/Faq.astro';
+import type { FaqItem } from '../data/faq';
+import CtaBand from '../components/CtaBand.astro';
+import Icon from '../components/Icon.astro';
+import type { IconName } from '../components/Icon.astro';
+import { contact, links, primaryChannel } from '../config/site';
+import { localize } from '../config/i18n';
+import type { Lang } from '../config/i18n';
+import { getPlan, getPriceNote, currencyNote } from '../data/pricing';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const plans = (['ai-chot-don-a', 'ai-chot-don-b', 'ai-chot-don-c'] as const).map((id) => getPlan(id, lang));
+const primary = primaryChannel[lang];
+const privacy = localize('/chinh-sach-bao-mat/', lang);
+const pricing = localize('/bang-gia/', lang);
+const agentPage = localize('/giai-phap-ai-agent/', lang);
+
+interface Point {
+  icon: IconName;
+  title: string;
+  text: string;
+}
+
+const copy = {
+  vi: {
+    title: 'AI chốt đơn Messenger cho spa và shop online | ADS-Nolimit',
+    description:
+      'Trợ lý AI trả lời tin nhắn Messenger cả ngoài giờ, theo đúng dữ liệu shop, xin số điện thoại có đồng ý, chuyển nhân viên khi cần. ADS-Nolimit cài đặt.',
+    kicker: 'Gói đóng gói sẵn · Messenger trước, Zalo OA sau',
+    h1: 'AI chốt đơn: trả lời khách Messenger cả khi bạn đang bận',
+    lead: 'Trợ lý AI trả lời theo đúng bảng giá, dịch vụ và chính sách shop cung cấp. Câu nào ngoài phạm vi, AI chuyển cho nhân viên của bạn. ADS-Nolimit cài đặt, viết kịch bản và báo cáo cho bạn.',
+    zalo: `Nhắn Zalo tư vấn: ${contact.zaloPhone}`,
+    plansBtn: 'Xem bảng giá',
+    painTitle: 'Bạn chạy quảng cáo tin nhắn, khách nhắn tới nhưng…',
+    pains: [
+      {
+        icon: 'clock',
+        title: 'Khách nhắn lúc tối muộn, giờ nghỉ trưa',
+        text: 'Không ai trả lời. Sáng hôm sau khách đã hỏi chỗ khác.',
+      },
+      {
+        icon: 'chat',
+        title: 'Câu hỏi lặp lại cả ngày',
+        text: 'Giá bao nhiêu, ở đâu, còn lịch không, còn size không, ship bao nhiêu. Nhân viên mất thời gian trả lời những câu giống nhau.',
+      },
+      {
+        icon: 'lock',
+        title: 'Xin số điện thoại',
+        text: 'Mà không biết hỏi sao cho đúng luật bảo vệ dữ liệu cá nhân mới.',
+      },
+      {
+        icon: 'chart',
+        title: 'Không biết số liệu',
+        text: 'Quảng cáo ra bao nhiêu tin nhắn, bao nhiêu khách để lại số, bao nhiêu lịch/đơn.',
+      },
+    ] as Point[],
+    howTitle: 'Cách ADS-Nolimit làm',
+    how: [
+      {
+        title: 'Bạn đưa dữ liệu, chúng tôi dựng trợ lý.',
+        text: 'Bạn điền một biểu mẫu: dịch vụ hoặc sản phẩm, bảng giá, chi nhánh, giờ mở cửa, khuyến mãi, chính sách. Chúng tôi viết kịch bản theo ngành của bạn.',
+      },
+      {
+        title: 'AI chỉ nói điều bạn đã cung cấp.',
+        text: 'Không tự đặt giá, không tự hứa khuyến mãi, không cam kết kết quả. Câu ngoài phạm vi, AI nói sẽ hỏi lại nhân viên và chuyển cho bạn.',
+      },
+      {
+        title: 'Chuyển người thật đúng lúc.',
+        text: 'Khách hỏi về sức khỏe, da, khiếu nại, đòi hoàn tiền, thanh toán, hoặc muốn gặp người: AI chuyển ngay cho nhân viên bạn chỉ định.',
+      },
+      {
+        title: 'Nói rõ là trợ lý AI.',
+        text: 'Khách luôn biết mình đang nhắn với AI và có thể yêu cầu gặp nhân viên bất cứ lúc nào.',
+      },
+      {
+        title: 'Xin đồng ý trước khi lưu số điện thoại.',
+        text: 'Câu xin đồng ý soạn theo Luật Bảo vệ dữ liệu cá nhân 2025; mỗi lần đồng ý được lưu lại làm bằng chứng cho shop.',
+      },
+    ],
+    demoTitle: 'Hội thoại minh họa: spa trên Messenger',
+    demoLead:
+      'Khách hỏi giá lúc 22 giờ. AI nói rõ mình là trợ lý AI, trả lời theo bảng giá spa đưa, hỏi đồng ý trước khi lưu số điện thoại, và chuyển nhân viên khi khách hỏi chuyện da.',
+    demoPoints: [
+      'Giá lấy từ dữ liệu spa cung cấp, AI không tự đoán',
+      'Lịch chỉ được "ghi nhận", nhân viên spa gọi xác nhận lại',
+      'Câu hỏi về da, sức khỏe được chuyển cho người thật',
+    ],
+    agentName: 'Trợ lý AI của Spa Mẫu',
+    chat: [
+      { from: 'customer', text: 'Gội đầu dưỡng sinh bên mình giá sao vậy?', time: '22:10' },
+      {
+        from: 'ai',
+        text: 'Dạ chào bạn, mình là trợ lý AI của Spa Mẫu, bạn nhắn "gặp nhân viên" bất cứ lúc nào nhé. Gội đầu dưỡng sinh 60 phút giá 150.000đ ạ. Bạn muốn đặt lịch hôm nào ạ?',
+      },
+      { from: 'customer', text: 'Chiều chủ nhật 3 giờ nha.' },
+      {
+        from: 'ai',
+        text: 'Để giữ lịch, Spa Mẫu xin phép lưu tên và số điện thoại của bạn, chỉ dùng để liên hệ về lịch hẹn này. Bạn có thể yêu cầu xóa bất cứ lúc nào. Bạn đồng ý không ạ?',
+      },
+      { from: 'customer', text: 'Đồng ý. Ngọc, 09xx xxx 456' },
+      { from: 'event', text: 'Đã lưu đồng ý và ghi nhận lịch: CN 15:00', icon: 'sheet' },
+      { from: 'customer', text: 'Mà da đầu mình đang bị nấm thì gội được không?' },
+      {
+        from: 'ai',
+        text: 'Câu này cần chuyên viên tư vấn ạ. Mình chuyển bạn sang nhân viên spa, sáng mai nhân viên gọi xác nhận lịch và trả lời bạn nhé.',
+      },
+      { from: 'event', text: 'Đã chuyển cho nhân viên spa', icon: 'user' },
+    ] as ChatMessage[],
+    getTitle: 'Bạn được gì',
+    get: [
+      'Tin nhắn được trả lời ngay cả ngoài giờ làm việc, theo đúng dữ liệu bạn duyệt.',
+      'Nhân viên chỉ phải xử lý những ca cần người: tư vấn chuyên sâu, khiếu nại, thanh toán.',
+      'Danh sách khách để lại số điện thoại có đồng ý, kèm dịch vụ/sản phẩm họ quan tâm.',
+      'Báo cáo bằng tiếng Việt dễ hiểu: bao nhiêu khách nhắn, AI trả lời được bao nhiêu, bao nhiêu ca chuyển nhân viên và vì sao, bao nhiêu lịch/đơn được ghi nhận, câu nào AI chưa trả lời được để bạn bổ sung.',
+      'Kịch bản được chỉnh lại hằng tháng (gói Chuẩn trở lên).',
+    ],
+    promise:
+      'Chúng tôi không hứa tăng doanh thu theo phần trăm. Kết quả phụ thuộc sản phẩm, giá và quảng cáo của bạn. Điều chúng tôi cam kết: AI trả lời theo dữ liệu bạn cung cấp, câu ngoài phạm vi chuyển người thật, và bạn thấy số liệu rõ ràng.',
+    stepsTitle: 'Quy trình 4 bước',
+    stepsLead: 'Bạn đồng ý kết quả chạy thử rồi AI mới trả lời khách chính thức.',
+    steps: [
+      {
+        title: 'Tư vấn và thu dữ liệu',
+        text: 'Nhắn Zalo cho chúng tôi. Chúng tôi gửi biểu mẫu theo ngành để bạn điền giá, dịch vụ, chính sách.',
+      },
+      {
+        title: 'Ký thỏa thuận và cài đặt',
+        text: 'Hai bên ký hợp đồng có điều khoản xử lý dữ liệu cá nhân. Bạn cấp quyền trang Facebook; chúng tôi cấu hình trợ lý và thử 20 câu hỏi mẫu.',
+      },
+      {
+        title: 'Chạy thử có người giám sát',
+        text: '3 ngày AI trả lời với nhân viên ADS-Nolimit theo dõi từng hội thoại, sửa ngay câu chưa đúng.',
+      },
+      {
+        title: 'Chạy chính thức và báo cáo',
+        text: 'Bật chính thức khi bạn đồng ý kết quả thử. Báo cáo gửi qua Zalo hằng ngày hoặc hằng tuần tùy gói.',
+      },
+    ],
+    plansTitle: 'Bảng giá AI chốt đơn',
+    plansLead: 'Phí cài đặt trả một lần. Thuê bao trả hằng tháng. Mỗi gói dùng cho 1 trang Messenger.',
+    recommended: 'Khuyên dùng',
+    planCta: 'Tư vấn gói này qua Zalo',
+    notes: [
+      'Chi phí quảng cáo Facebook không gồm trong giá trên.',
+      'Zalo OA (giai đoạn 2): muốn AI trả lời trên Zalo cần gói Zalo OA "Tăng trưởng" trở lên, giá theo bảng giá hiện hành của Zalo. Khoản này bạn trả trực tiếp cho Zalo, không phải phí của ADS-Nolimit.',
+      `Cần nhiều kênh, tra tồn kho, tạo đơn nháp? Xem gói <a href="${agentPage}">AI Agent Bán hàng</a> làm theo yêu cầu, hoặc <a href="${pricing}">bảng giá đầy đủ</a>.`,
+    ],
+    faqTitle: 'Câu hỏi thường gặp về AI chốt đơn',
+    faq: [
+      {
+        q: 'AI có trả lời sai giá không?',
+        a: 'AI chỉ dùng bảng giá bạn cung cấp. Câu hỏi về giá chưa có trong dữ liệu, AI nói sẽ hỏi lại nhân viên và chuyển cho bạn. Khi bạn đổi giá, báo chúng tôi để cập nhật. Trong 3 ngày chạy thử, nhân viên ADS-Nolimit đọc từng hội thoại để sửa câu chưa đúng.',
+      },
+      {
+        q: 'Khách có biết đang nhắn với AI không?',
+        a: 'Có. Tin đầu tiên luôn nói rõ là trợ lý AI và khách có thể nhắn "gặp nhân viên" bất cứ lúc nào.',
+      },
+      {
+        q: 'AI có tư vấn về da, sức khỏe, thuốc không?',
+        a: 'Không. Những câu này AI chuyển ngay cho nhân viên hoặc chuyên viên của bạn.',
+      },
+      {
+        q: 'Số điện thoại khách được xử lý thế nào?',
+        a: `AI hỏi khách đồng ý trước khi lưu, nói rõ mục đích và cách xóa. Shop là bên quyết định dữ liệu, ADS-Nolimit xử lý theo hợp đồng và không dùng dữ liệu của bạn cho mục đích khác. Khách nhắn "XÓA DỮ LIỆU" là yêu cầu được chuyển cho shop xử lý. Xem <a href="${privacy}#ai-chot-don">chính sách bảo mật</a>.`,
+      },
+      {
+        q: 'Tôi có phải đưa mật khẩu Facebook không?',
+        a: 'Không. Bạn cấp quyền quản lý trang qua công cụ chính thức của Meta; chúng tôi không xin mật khẩu.',
+      },
+      {
+        q: 'Ngoài giờ làm việc, khách hỏi câu khó thì sao?',
+        a: 'AI báo khách là nhân viên sẽ trả lời từ giờ làm việc tiếp theo, và ghi lại để nhân viên của bạn xử lý.',
+      },
+      {
+        q: 'AI có tự nhắn chào hàng cho khách cũ không?',
+        a: 'Không. AI chỉ trả lời khi khách nhắn tới, theo quy định nhắn tin của Messenger. Tin khuyến mãi chỉ gửi cho khách đã đồng ý nhận riêng.',
+      },
+      {
+        q: 'Có dùng được cho Zalo không?',
+        a: 'Giai đoạn đầu dùng cho Messenger. Zalo OA là giai đoạn 2, cần bạn có gói Zalo OA "Tăng trưởng" trở lên.',
+      },
+      {
+        q: 'Tôi muốn dừng thì sao?',
+        a: 'Bạn báo trước theo hợp đồng. Khi dừng, chúng tôi xuất dữ liệu cho bạn và xóa dữ liệu bên mình theo thời hạn trong hợp đồng, có xác nhận bằng văn bản.',
+      },
+    ] as FaqItem[],
+    ctaTitle: 'Muốn xem AI trả lời thử cho shop của bạn?',
+    ctaText:
+      'Nhắn Zalo cho ADS-Nolimit, gửi kèm tên trang và ngành hàng. Chúng tôi gửi biểu mẫu dữ liệu và trả lời trong giờ làm việc.',
+    privacyLine: `Xem <a href="${privacy}#ai-chot-don">Chính sách bảo mật</a> của ADS-Nolimit: dữ liệu trong hội thoại AI chốt đơn được xử lý thế nào.`,
+  },
+  en: {
+    title: 'AI Sales Assistant for Messenger | ADS-Nolimit',
+    description:
+      'An AI assistant that answers Messenger chats from your own price list, asks consent before saving phone numbers and hands off to your staff.',
+    kicker: 'Ready-made package · Messenger first, Zalo OA later',
+    h1: 'AI Sales Assistant for spas and online shops in Vietnam',
+    lead: 'Your customers message you at night, at lunch, on weekends. Our AI assistant replies in Vietnamese using only the services, prices and policies you give us. Anything outside that scope goes straight to your staff.',
+    zalo: `Zalo: ${contact.zaloPhone}`,
+    plansBtn: 'See plans',
+    painTitle: 'You run message ads and customers write in, but…',
+    pains: [
+      {
+        icon: 'clock',
+        title: 'Messages arrive late at night or at lunch',
+        text: 'Nobody replies. By the next morning the customer has asked somewhere else.',
+      },
+      {
+        icon: 'chat',
+        title: 'The same questions all day',
+        text: 'How much, where are you, any slots left, which sizes, how much is delivery. Staff spend hours on identical answers.',
+      },
+      {
+        icon: 'lock',
+        title: 'Asking for phone numbers',
+        text: 'Without knowing how to ask in line with Vietnam’s new personal data law.',
+      },
+      {
+        icon: 'chart',
+        title: 'No clear numbers',
+        text: 'How many chats your ads bring, how many customers leave a number, how many bookings or orders.',
+      },
+    ] as Point[],
+    howTitle: 'How ADS-Nolimit does it',
+    how: [
+      {
+        title: 'You give us the data, we build the assistant.',
+        text: 'You fill in one form: services or products, prices, branches, opening hours, promotions and policies. We write the scripts for your industry.',
+      },
+      {
+        title: 'The AI only says what you have provided.',
+        text: 'It never sets prices, never promises discounts and never guarantees results. For anything outside its scope, it says a staff member will follow up and passes the chat to you.',
+      },
+      {
+        title: 'A real person steps in at the right time.',
+        text: 'Health or skin questions, complaints, refunds, payments, or a customer who wants a person: the AI hands over straight away to the staff member you choose.',
+      },
+      {
+        title: 'Always clear that it is an AI assistant.',
+        text: 'Customers always know they are chatting with an AI, with a "talk to staff" option at any time.',
+      },
+      {
+        title: 'Consent before saving a phone number.',
+        text: 'The consent message follows Vietnam’s Personal Data Protection Law 2025, and every consent is recorded as evidence for your shop.',
+      },
+    ],
+    demoTitle: 'Illustrative conversation: a spa on Messenger',
+    demoLead:
+      'A customer asks for a price at 10 pm. The AI says it is an AI assistant, answers from the spa’s own price list, asks for consent before saving a phone number, and hands over to staff when the customer asks about a skin condition.',
+    demoPoints: [
+      'Prices come from the spa’s own data, not AI guesswork',
+      'Bookings are only "logged"; spa staff call to confirm',
+      'Skin and health questions go to a real person',
+    ],
+    agentName: 'Sample Spa AI assistant',
+    chat: [
+      { from: 'customer', text: 'How much is the herbal hair wash?', time: '22:10' },
+      {
+        from: 'ai',
+        text: 'Hello! I’m the AI assistant of Sample Spa; type "talk to staff" at any time. The 60-minute herbal hair wash is $6. Which day would you like?',
+      },
+      { from: 'customer', text: 'Sunday at 3 pm please.' },
+      {
+        from: 'ai',
+        text: 'To hold the slot, Sample Spa would like to save your name and phone number, used only to contact you about this booking. You can ask us to delete it at any time. Do you agree?',
+      },
+      { from: 'customer', text: 'Yes. Ngoc, 09xx xxx 456' },
+      { from: 'event', text: 'Consent saved, booking logged: Sun 15:00', icon: 'sheet' },
+      { from: 'customer', text: 'My scalp has a fungal infection, is that OK?' },
+      {
+        from: 'ai',
+        text: 'That needs a specialist. I’m passing you to our spa staff; they will call tomorrow morning to confirm your booking and answer you.',
+      },
+      { from: 'event', text: 'Handed to spa staff', icon: 'user' },
+    ] as ChatMessage[],
+    getTitle: 'What you get',
+    get: [
+      'Messages answered straight away, even outside working hours, from the data you approve.',
+      'Your staff only handle the chats that need a person: in-depth advice, complaints, payments.',
+      'A list of customers who left a phone number with consent, with the service or product they asked about.',
+      'Plain-language reports: chats received, chats handled by AI, hand-offs and why, bookings and orders logged, and the questions the AI could not answer so you can add them.',
+      'Scripts updated every month (Standard and above).',
+    ],
+    promise:
+      'We do not promise a percentage increase in sales. Results depend on your products, prices and ads. What we promise: answers based on your data, a human hand-off for anything else, and clear numbers.',
+    stepsTitle: 'Four steps',
+    stepsLead: 'The AI only goes live with your customers after you are happy with the trial.',
+    steps: [
+      {
+        title: 'Consultation and data',
+        text: 'Message us on Zalo. We send you an industry form to fill in your prices, services and policies.',
+      },
+      {
+        title: 'Agreement and setup',
+        text: 'We sign a contract that includes personal data processing terms. You grant access to your Facebook page; we configure the assistant and test 20 sample questions.',
+      },
+      {
+        title: 'Supervised trial',
+        text: 'For 3 days the AI replies while ADS-Nolimit staff watch every conversation and fix anything that is not right.',
+      },
+      {
+        title: 'Go live and reporting',
+        text: 'We switch it on once you approve the trial. Reports arrive on Zalo daily or weekly, depending on your plan.',
+      },
+    ],
+    plansTitle: 'AI Sales Assistant plans',
+    plansLead: 'One-time setup fee, then a monthly fee. Each plan covers 1 Messenger page.',
+    recommended: 'Recommended',
+    planCta: 'Ask about this plan',
+    notes: [
+      'Facebook ad spend is not included in these prices.',
+      'Zalo OA (phase 2): for the AI to reply on Zalo you need a Zalo OA "Growth" plan or higher, at Zalo’s current prices. You pay Zalo directly; it is not an ADS-Nolimit fee.',
+      `Need several channels, stock lookups or draft orders? See the custom <a href="${agentPage}">AI Agent Sales</a> plan, or the <a href="${pricing}">full pricing</a>.`,
+    ],
+    faqTitle: 'AI Sales Assistant FAQ',
+    faq: [
+      {
+        q: 'Could the AI quote the wrong price?',
+        a: 'The AI only uses the price list you give us. If a price is not in your data, it says a staff member will check and passes the chat to you. When your prices change, tell us and we update them. During the 3-day trial, ADS-Nolimit staff read every conversation and fix anything that is not right.',
+      },
+      {
+        q: 'Do customers know they are chatting with an AI?',
+        a: 'Yes. The first message always says it is an AI assistant, and customers can type "talk to staff" at any time.',
+      },
+      {
+        q: 'Does the AI give skin, health or medicine advice?',
+        a: 'No. Those questions go straight to your staff or specialists.',
+      },
+      {
+        q: 'How are customers’ phone numbers handled?',
+        a: `The AI asks for consent before saving, and explains the purpose and how to delete it. Your shop decides how the data is used; ADS-Nolimit processes it under contract and never uses your data for anything else. A customer who types "DELETE MY DATA" has the request passed to your shop. See our <a href="${privacy}#ai-chot-don">privacy policy</a>.`,
+      },
+      {
+        q: 'Do I have to give you my Facebook password?',
+        a: 'No. You grant page access through Meta’s official tools; we never ask for passwords.',
+      },
+      {
+        q: 'What happens with a hard question outside working hours?',
+        a: 'The AI tells the customer that staff will reply from the next working hour, and logs it for your team.',
+      },
+      {
+        q: 'Will the AI send sales messages to past customers?',
+        a: 'No. The AI only replies when a customer writes in, following Messenger’s messaging rules. Promotions only go to customers who have separately agreed to receive them.',
+      },
+      {
+        q: 'Does it work on Zalo?',
+        a: 'We start with Messenger. Zalo OA is phase 2 and needs a Zalo OA "Growth" plan or higher.',
+      },
+      {
+        q: 'What if I want to stop?',
+        a: 'You give notice as set out in the contract. When you stop, we export your data to you and delete our copy within the period in the contract, confirmed in writing.',
+      },
+    ] as FaqItem[],
+    ctaTitle: 'Want to see how the AI would answer your customers?',
+    ctaText:
+      'Message ADS-Nolimit with your page name and what you sell. We send you the data form and reply during working hours.',
+    privacyLine: `See ADS-Nolimit’s <a href="${privacy}#ai-chot-don">privacy policy</a> for how data in AI Sales Assistant chats is handled.`,
+  },
+}[lang];
+
+const tones = ['tone-violet', 'tone-teal', 'tone-blue', 'tone-green'];
+---
+
+<BaseLayout title={copy.title} description={copy.description} lang={lang}>
+  <PageHero title={copy.h1} lead={copy.lead} kicker={copy.kicker}>
+    <a class="btn btn-primary" href={links.zalo} rel="noopener"><Icon name="zalo" /> {copy.zalo}</a>
+    <a class="btn btn-secondary" href="#bang-gia">{copy.plansBtn}</a>
+  </PageHero>
+
+  <section class="section" aria-labelledby="pain-title">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="pain-title">{copy.painTitle}</h2>
+      </div>
+      <ul class="cdo-pains">
+        {
+          copy.pains.map((p, i) => (
+            <li class={tones[i]} data-glow="soft">
+              <span class="icon-tile">
+                <Icon name={p.icon} />
+              </span>
+              <h3>{p.title}</h3>
+              <p>{p.text}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section class="section section--raise" aria-labelledby="how-title">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="how-title">{copy.howTitle}</h2>
+      </div>
+      <ul class="checklist cdo-how">
+        {
+          copy.how.map((h) => (
+            <li>
+              <strong>{h.title}</strong> {h.text}
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="demo-title">
+    <div class="container split cdo-demo">
+      <div>
+        <h2 id="demo-title">{copy.demoTitle}</h2>
+        <p class="lead cdo-demo-lead">{copy.demoLead}</p>
+        <ul class="checklist">{copy.demoPoints.map((pt) => <li>{pt}</li>)}</ul>
+      </div>
+      <div class="cdo-demo-chat">
+        <ChatDemo lang={lang} agentName={copy.agentName} channel="Messenger" messages={copy.chat} clock="22:10" />
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--raise" aria-labelledby="get-title">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="get-title">{copy.getTitle}</h2>
+      </div>
+      <div class="panel" data-glow>
+        <ul class="checklist">{copy.get.map((g) => <li>{g}</li>)}</ul>
+      </div>
+      <p class="note cdo-promise">{copy.promise}</p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="steps-title">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="steps-title">{copy.stepsTitle}</h2>
+        <p>{copy.stepsLead}</p>
+      </div>
+      <ProcessSteps lang={lang} steps={copy.steps} />
+    </div>
+  </section>
+
+  <section class="section section--raise" id="bang-gia" aria-labelledby="plans-title">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="plans-title">{copy.plansTitle}</h2>
+        <p>{copy.plansLead}</p>
+      </div>
+      {lang === 'en' && <p class="note cdo-currency">{currencyNote}</p>}
+      <div class="cdo-plans">
+        {
+          plans.map((plan) => (
+            <PlanCard
+              lang={lang}
+              plan={plan}
+              showLink={false}
+              kicker={plan.id === 'ai-chot-don-b' ? copy.recommended : undefined}
+              cta={{ href: primary.href, label: copy.planCta, external: true }}
+            />
+          ))
+        }
+      </div>
+      <ul class="cdo-notes">
+        {copy.notes.map((n) => <li set:html={n} />)}
+      </ul>
+      <p class="note">{getPriceNote(lang)}</p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="faq-title">
+    <div class="container faq-layout">
+      <div class="section-head">
+        <h2 id="faq-title">{copy.faqTitle}</h2>
+      </div>
+      <Faq items={copy.faq} />
+    </div>
+  </section>
+
+  <CtaBand lang={lang} title={copy.ctaTitle} text={copy.ctaText} />
+  <div class="container">
+    <p class="note cdo-privacy" set:html={copy.privacyLine} />
+  </div>
+</BaseLayout>
+
+<style>
+  .cdo-pains {
+    list-style: none;
+    display: grid;
+    gap: 2rem;
+  }
+  @media (min-width: 768px) {
+    .cdo-pains {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 2.25rem 3rem;
+    }
+  }
+  @media (min-width: 1100px) {
+    .cdo-pains {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 2.5rem;
+    }
+  }
+  .cdo-pains .icon-tile {
+    margin-bottom: 1rem;
+  }
+  .cdo-pains h3 {
+    font-size: var(--step-1);
+  }
+  .cdo-pains p {
+    margin-top: 0.45rem;
+    color: var(--text-2);
+  }
+
+  .cdo-how {
+    max-width: 60rem;
+  }
+  .cdo-how li + li {
+    margin-top: 0.4rem;
+  }
+
+  .cdo-demo {
+    align-items: center;
+  }
+  .cdo-demo-lead {
+    margin: 1.25rem 0 1.5rem;
+  }
+  .cdo-demo-chat {
+    display: flex;
+    justify-content: center;
+  }
+  @media (min-width: 960px) {
+    .cdo-demo-chat {
+      justify-content: flex-end;
+    }
+  }
+
+  .cdo-promise {
+    margin-top: 1.5rem;
+    max-width: 60rem;
+  }
+
+  .cdo-currency {
+    margin: 0 0 1.25rem;
+  }
+
+  .cdo-plans {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+  @media (min-width: 768px) {
+    .cdo-plans {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+    .cdo-plans > :global(:last-child) {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (min-width: 1100px) {
+    .cdo-plans {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .cdo-plans > :global(:last-child) {
+      grid-column: auto;
+    }
+  }
+
+  .cdo-notes {
+    margin: 1.75rem 0 1rem;
+    padding-left: 1.25rem;
+    display: grid;
+    gap: 0.5rem;
+    max-width: 60rem;
+    color: var(--text-2);
+    font-size: 0.9375rem;
+  }
+
+  .cdo-privacy {
+    margin: 1.5rem 0 2.5rem;
+  }
+</style>

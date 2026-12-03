@@ -12,8 +12,11 @@ export interface FaqItem {
 }
 
 export const getFaq = (lang: Lang = 'vi') => {
-  const starter = getPlan('ai-starter', lang);
+  const chotA = getPlan('ai-chot-don-a', lang);
+  const chotB = getPlan('ai-chot-don-b', lang);
+  const chotC = getPlan('ai-chot-don-c', lang);
   const sales = getPlan('ai-sales', lang);
+  const chotPage = localize('/ai-chot-don/', lang);
   const automation = getPlan('automation', lang);
   const note = getPriceNote(lang);
   const lead = getStarterLeadTime(lang);
@@ -23,11 +26,11 @@ export const getFaq = (lang: Lang = 'vi') => {
   const vi = {
     cost: {
       q: 'Chi phí AI Agent là bao nhiêu?',
-      a: `Gói ${starter.name}: ${priceInline(starter)} (${starter.limit?.toLowerCase()}). Gói ${sales.name}: ${priceInline(sales)} (${sales.limit?.toLowerCase()}). ${note} Xem đủ ở <a href="${pricing}">bảng giá</a>.`,
+      a: `Gói đóng gói <a href="${chotPage}">AI chốt đơn</a> cho Messenger có 3 mức. ${chotA.name}: ${priceInline(chotA)}. ${chotB.name}: ${priceInline(chotB)}. ${chotC.name}: ${priceInline(chotC)}. Cần nhiều kênh, tra tồn kho, tạo đơn nháp: gói ${sales.name} làm theo yêu cầu, ${priceInline(sales)} (${sales.limit?.toLowerCase()}). ${note} Xem đủ ở <a href="${pricing}">bảng giá</a>.`,
     },
     leadTime: {
       q: 'Bao lâu thì AI Agent chạy được?',
-      a: `Gói ${starter.name} thường triển khai trong ${lead}, tính từ khi bạn gửi đủ tài liệu: bảng giá, câu hỏi khách hay hỏi, chính sách đổi trả, giờ làm việc. Gói nhiều kênh hoặc cần kết nối tồn kho sẽ báo thời gian cụ thể sau khảo sát.`,
+      a: `Gói AI chốt đơn thường triển khai trong ${lead}, tính từ khi bạn gửi đủ tài liệu: bảng giá, câu hỏi khách hay hỏi, chính sách đổi trả, giờ làm việc. Gói nhiều kênh hoặc cần kết nối tồn kho sẽ báo thời gian cụ thể sau khảo sát.`,
     },
     data: {
       q: 'Dữ liệu khách hàng có an toàn không?',
@@ -50,11 +53,11 @@ export const getFaq = (lang: Lang = 'vi') => {
   const en = {
     cost: {
       q: 'How much does an AI agent cost?',
-      a: `${starter.name}: ${priceInline(starter, 'en')} (${starter.limit?.toLowerCase()}). ${sales.name}: ${priceInline(sales, 'en')} (${sales.limit?.toLowerCase()}). ${note} See the full <a href="${pricing}">pricing</a>.`,
+      a: `Our packaged <a href="${chotPage}">AI Sales Assistant</a> for Messenger comes in 3 plans. ${chotA.name}: ${priceInline(chotA, 'en')}. ${chotB.name}: ${priceInline(chotB, 'en')}. ${chotC.name}: ${priceInline(chotC, 'en')}. For several channels, stock lookups and draft orders, ${sales.name} is built to order: ${priceInline(sales, 'en')} (${sales.limit?.toLowerCase()}). ${note} See the full <a href="${pricing}">pricing</a>.`,
     },
     leadTime: {
       q: 'How long until the AI agent is live?',
-      a: `The ${starter.name} plan usually takes ${lead}, counted from when you send us everything we need: your price list, the questions customers ask most, your returns policy and opening hours. For several channels or a stock connection, we confirm the timeline after the assessment.`,
+      a: `The AI Sales Assistant plans usually take ${lead}, counted from when you send us everything we need: your price list, the questions customers ask most, your returns policy and opening hours. For several channels or a stock connection, we confirm the timeline after the assessment.`,
     },
     data: {
       q: 'Is my customers’ data safe?',

@@ -26,6 +26,7 @@ export interface RoutePair {
 
 export const routes: readonly RoutePair[] = [
   { vi: '/', en: '/en/' },
+  { vi: '/ai-chot-don/', en: '/en/ai-sales-assistant/' },
   { vi: '/giai-phap-ai-agent/', en: '/en/ai-agent/' },
   { vi: '/tu-dong-hoa/', en: '/en/automation/' },
   { vi: '/quang-cao/', en: '/en/advertising/' },

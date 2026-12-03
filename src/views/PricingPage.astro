@@ -8,7 +8,7 @@ import Icon from '../components/Icon.astro';
 import { primaryChannel } from '../config/site';
 import type { Lang } from '../config/i18n';
 import { localize } from '../config/i18n';
-import { getPlans, getPilotOffer, getPriceNote, currencyNote } from '../data/pricing';
+import { getListedPlans, getPilotOffer, getPriceNote, currencyNote } from '../data/pricing';
 import type { Plan } from '../data/pricing';
 
 interface Props {
@@ -16,14 +16,15 @@ interface Props {
 }
 const { lang } = Astro.props;
 
-const plans = getPlans(lang);
+const plans = getListedPlans(lang);
 const pilot = getPilotOffer(lang);
 const primary = primaryChannel[lang];
 
 // Gom các gói theo nhóm, giữ thứ tự nhóm như trong src/data/pricing.ts.
 // Nhóm có từ 2 gói: một khối riêng. Các nhóm 1 gói: gom chung một hàng ở cuối.
 const groupIds: Record<string, string> = {
-  'ai-starter': 'nhom-ai-agent',
+  'ai-chot-don-a': 'nhom-ai-chot-don',
+  'ai-sales': 'nhom-ai-agent',
   ads: 'nhom-quang-cao',
 };
 const groups: { name: string; id: string; plans: Plan[] }[] = [];
@@ -39,12 +40,12 @@ const copy = {
   vi: {
     title: 'Bảng giá dịch vụ quảng cáo, AI Agent, tự động hóa | ADS-Nolimit',
     description:
-      'Bảng giá ADS-Nolimit: AI Agent Khởi đầu, AI Agent Bán hàng, quảng cáo hiệu suất 10–15% ngân sách, tự động hóa quy trình, website, đào tạo AI cho chủ shop.',
+      'Bảng giá ADS-Nolimit: AI chốt đơn Messenger từ 490.000đ/tháng, AI Agent Bán hàng, tự động hóa quy trình, quảng cáo hiệu suất 10–15% ngân sách, website, đào tạo AI.',
     h1: 'Bảng giá',
     lead: 'Giá công khai cho từng dịch vụ để bạn ước lượng trước. Với việc làm theo yêu cầu, ADS-Nolimit báo giá cụ thể sau buổi khảo sát miễn phí.',
     primary: 'Hỏi giá qua Zalo',
     jump: 'Đi tới nhóm dịch vụ',
-    othersTitle: 'Tự động hóa, website và đào tạo',
+    othersTitle: 'Website và đào tạo',
     othersId: 'nhom-khac',
     planCta: 'Tư vấn gói này qua Zalo',
     planRequest: 'Gửi yêu cầu',
@@ -55,12 +56,12 @@ const copy = {
   en: {
     title: 'Pricing: advertising, AI agents and automation | ADS-Nolimit',
     description:
-      'ADS-Nolimit pricing in US dollars: AI Agent Starter, AI Agent Sales, performance advertising at 10–15% of ad spend, workflow automation, websites and AI training for shop owners.',
+      'ADS-Nolimit pricing in US dollars: AI Sales Assistant for Messenger from $19/month, AI Agent Sales, workflow automation, performance advertising at 10–15% of ad spend, websites and AI training.',
     h1: 'Pricing',
     lead: 'Public prices for every service, so you can estimate before we talk. For custom work, ADS-Nolimit sends an exact quote after a free assessment.',
     primary: 'Ask about pricing on Telegram',
     jump: 'Jump to a service group',
-    othersTitle: 'Automation, websites and training',
+    othersTitle: 'Websites and training',
     othersId: 'nhom-khac',
     planCta: 'Ask about this plan',
     planRequest: 'Send a request',
@@ -77,7 +78,7 @@ const jumpLinks = [
 const cta = { href: primary.href, label: copy.planCta, external: true };
 // Gửi yêu cầu qua trang tài khoản, chọn sẵn gói (chưa đăng nhập thì qua trang đăng nhập rồi quay lại).
 const requestFor = (plan: Plan) => ({
-  href: `${localize('/tai-khoan/', lang)}?plan=${plan.id}#${lang === 'en' ? 'services' : 'dich-vu'}`,
+  href: `${localize('/tai-khoan/', lang)}?plan=${plan.requestId}#${lang === 'en' ? 'services' : 'dich-vu'}`,
   label: copy.planRequest,
 });
 ---
@@ -122,7 +123,7 @@ const requestFor = (plan: Plan) => ({
           <h2 class="group-title" id={`${group.id}-title`}>
             {group.name}
           </h2>
-          <div class="plans">
+          <div class:list={['plans', { 'plans--three': group.plans.length >= 3 }]}>
             {group.plans.map((plan) => (
               <PlanCard lang={lang} plan={plan} cta={cta} request={requestFor(plan)} />
             ))}
@@ -143,7 +144,7 @@ const requestFor = (plan: Plan) => ({
           <h2 class="group-title" id={`${copy.othersId}-title`}>
             {copy.othersTitle}
           </h2>
-          <div class="plans plans--three">
+          <div class:list={['plans', { 'plans--three': singles.length >= 3 }]}>
             {singles.map((group) => (
               <PlanCard lang={lang} plan={group.plans[0]} kicker={group.name} cta={cta} request={requestFor(group.plans[0])} />
             ))}

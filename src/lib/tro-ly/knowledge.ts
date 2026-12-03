@@ -6,7 +6,7 @@
 import { site, contact, links } from '../../config/site';
 import type { Lang } from '../../config/i18n';
 import { localize } from '../../config/i18n';
-import { getPlans, getPriceNote, getPilotOffer, getStarterLeadTime } from '../../data/pricing';
+import { getListedPlans, getPriceNote, getPilotOffer, getStarterLeadTime } from '../../data/pricing';
 import { getFaq } from '../../data/faq';
 import type { FaqItem } from '../../data/faq';
 import { stripHtml } from './strip';
@@ -16,6 +16,7 @@ const full = (path: string, lang: Lang) => site.url + localize(path, lang);
 const pages: Record<Lang, [string, string][]> = {
   vi: [
     ['Trang chủ', '/'],
+    ['AI chốt đơn Messenger (gói A/B/C)', '/ai-chot-don/'],
     ['Giải pháp AI Agent', '/giai-phap-ai-agent/'],
     ['Quảng cáo Facebook, Google, TikTok', '/quang-cao/'],
     ['Tự động hóa quy trình', '/tu-dong-hoa/'],
@@ -30,6 +31,7 @@ const pages: Record<Lang, [string, string][]> = {
   ],
   en: [
     ['Home', '/'],
+    ['AI Sales Assistant for Messenger (plans A/B/C)', '/ai-chot-don/'],
     ['AI agent solutions', '/giai-phap-ai-agent/'],
     ['Facebook, Google & TikTok ads', '/quang-cao/'],
     ['Workflow automation', '/tu-dong-hoa/'],
@@ -63,7 +65,7 @@ const head: Record<Lang, (lead: string) => string[]> = {
     '- Khách thuê tài khoản quảng cáo / chạy quảng cáo với ADS-Nolimit xem báo cáo quảng cáo (số dư, chi tiêu từng ngày) cập nhật mỗi giờ, và tạo lệnh "Nạp thêm ngân sách" quảng cáo bằng mã VietQR; chuyển đúng số tiền và nội dung thì hệ thống tự xác nhận.',
     '- Một tài khoản quảng cáo có thể cho tối đa 10 người cùng xem (ví dụ cổ đông của công ty khách), do ADS-Nolimit cấp quyền.',
     '- Có thể cài trang tài khoản thành ứng dụng trên điện thoại và máy tính (nút "Cài ứng dụng" trong trang tài khoản).',
-    `- Gói AI Agent Khởi đầu thường triển khai trong ${lead}, tính từ khi khách gửi đủ tài liệu.`,
+    `- Gói AI chốt đơn thường triển khai trong ${lead}, tính từ khi khách gửi đủ dữ liệu; Zalo OA là giai đoạn 2.`,
   ],
   en: (lead) => [
     `# ${site.name}`,
@@ -83,7 +85,7 @@ const head: Record<Lang, (lead: string) => string[]> = {
     '- Clients who rent ad accounts or run ads with ADS-Nolimit see ad reports (balance, daily spend) updated hourly, and can create an "Add ad budget" request with a VietQR code; the right amount and transfer note are confirmed automatically.',
     '- One ad account can be shared with up to 10 extra viewers (for example a client company’s shareholders), granted by ADS-Nolimit.',
     '- The account page can be installed as an app on phones and computers ("Install app" button in the account).',
-    `- The AI Agent Starter plan usually goes live in ${lead}, counted from when the client sends all materials.`,
+    `- The AI Sales Assistant plans usually go live in ${lead}, counted from when the client sends all their data; Zalo OA comes in phase 2.`,
   ],
 };
 
@@ -96,7 +98,7 @@ const faqList = (lang: Lang): FaqItem[] => {
 export const knowledgeText = (lang: Lang): string => {
   const lines = head[lang](getStarterLeadTime(lang));
   lines.push('', lang === 'vi' ? '## Dịch vụ và bảng giá' : '## Services and prices');
-  for (const p of getPlans(lang)) {
+  for (const p of getListedPlans(lang)) {
     lines.push('', `### ${p.name} (${p.group})`, p.summary);
     for (const pr of p.prices) lines.push(`- ${pr.label}: ${pr.value}${pr.unit ? ` ${pr.unit}` : ''}`);
     if (p.limit) lines.push(`- ${lang === 'vi' ? 'Giới hạn' : 'Limit'}: ${p.limit}`);

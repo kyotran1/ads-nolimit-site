@@ -1,7 +1,7 @@
 ---
 /** Bảng giá rút gọn cho trang chủ. Dữ liệu từ src/data/pricing.ts */
 import Icon from './Icon.astro';
-import { getPlans, getPilotOffer, getPriceNote } from '../data/pricing';
+import { getListedPlans, getPilotOffer, getPriceNote } from '../data/pricing';
 import { localize } from '../config/i18n';
 import type { Lang } from '../config/i18n';
 
@@ -10,7 +10,7 @@ interface Props {
 }
 const { lang = 'vi' } = Astro.props;
 
-const rows = getPlans(lang).filter((p) => p.showOnHome);
+const rows = getListedPlans(lang).filter((p) => p.showOnHome);
 const pilot = getPilotOffer(lang);
 const pricing = localize('/bang-gia/', lang);
 const linkFor = (href: string, id: string) =>
