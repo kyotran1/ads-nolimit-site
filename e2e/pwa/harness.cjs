@@ -182,7 +182,7 @@ const FAKE_GAPI = `(function () {
   if (cb && window[cb]) window[cb]();
 })();`;
 
-const tinyPng = fs.readFileSync('/home/claude/ads-nolimit-v4/public/favicon-32.png');
+const tinyPng = fs.readFileSync(path.join(__dirname, '../../public/favicon-32.png'));
 
 /** Rewrite the fake ID token's aud/iss to the emulator project (signature is not checked by the emulator). */
 const emuAuthHeader = (h) => {
