@@ -1,5 +1,6 @@
 // V4.8: gói cũ "AI Agent Khởi đầu" (ai-starter, pricing.ts `retired`) không còn cho đặt mới ở /tai-khoan/#dich-vu,
-// nhưng đơn hàng và yêu cầu tư vấn cũ của gói đó vẫn hiện đúng tên; ?plan=ai-starter không chọn được gói.
+// nhưng đơn hàng và yêu cầu tư vấn cũ của gói đó vẫn hiện đúng tên; ?plan=ai-starter và ?plan=ai-chot-don-* không chọn
+// được gói, chỉ hiện dòng báo đặt qua tư vấn (3 gói AI chốt đơn chưa có trong catalog / planIds()).
 // Chạy trong emulators:exec (từ thư mục firebase/), cần bản build đang được phục vụ (vd python3 -m http.server 4330 trong dist/):
 //   npx firebase --config ../firebase.json emulators:exec --only firestore --project demo-ads-nolimit "WEB_PORT=4330 EMU_PORT=8080 SHOTS_DIR=<thư mục ảnh> node ../e2e/goi-cu/e2e-goi-cu.cjs"
 const H = __dirname + '/../pwa/';
@@ -44,13 +45,21 @@ const ok = (c, m) => { if (c) { pass++; console.log('ĐẠT  ', m); } else { fai
     const ordText = await page.evaluate(() => document.querySelector('[data-view="orders"]')?.innerText ?? document.body.innerText);
     ok(ordText.includes(oldName), `${lang}: đơn cũ gói Khởi đầu vẫn hiện tên "${oldName}"`);
 
-    // 4) Link cũ ?plan=ai-starter: mở mục Dịch vụ nhưng không chọn gói nào; ?plan=ai-sales vẫn chọn được
-    await page.goto(BASE + path + '?plan=ai-starter', { waitUntil: 'load' });
-    await page.waitForSelector('#acc-app:not([hidden])');
-    await page.waitForTimeout(1500);
-    const sel1 = await page.evaluate(() => [...document.querySelectorAll('#svc-picker [aria-checked="true"]')].map((e) => e.dataset.card));
-    const title1 = await page.evaluate(() => document.getElementById('svc-detail-title').textContent.trim());
-    ok(!sel1.length && !title1, `${lang}: ?plan=ai-starter không chọn gói nào (chọn: ${sel1.join(',') || 'không'})`);
+    // 4) Link tới gói không đặt trên trang (gói cũ ai-starter, 3 gói AI chốt đơn chỉ đặt qua tư vấn):
+    //    mở mục Dịch vụ, không chọn gói nào, hiện một dòng báo đặt qua tư vấn; ?plan=ai-sales vẫn chọn được
+    for (const id of ['ai-starter', 'ai-chot-don-a', 'ai-chot-don-b', 'ai-chot-don-c']) {
+      await page.goto(BASE + path + '?plan=' + id, { waitUntil: 'load' });
+      await page.waitForSelector('#acc-app:not([hidden])');
+      await page.waitForTimeout(1500);
+      const r1 = await page.evaluate(() => ({
+        sel: [...document.querySelectorAll('#svc-picker [aria-checked="true"]')].map((e) => e.dataset.card),
+        title: document.getElementById('svc-detail-title').textContent.trim(),
+        notice: (document.getElementById('acc-notice')?.textContent || '').trim(),
+        services: !document.querySelector('[data-view="services"]').hidden,
+      }));
+      ok(!r1.sel.length && !r1.title && r1.services, `${lang}: ?plan=${id} mở mục Dịch vụ, không chọn gói nào (chọn: ${r1.sel.join(',') || 'không'})`);
+      ok(/tư vấn|consultation/.test(r1.notice), `${lang}: ?plan=${id} có dòng báo đặt qua tư vấn ("${r1.notice.slice(0, 60)}")`);
+    }
     await page.goto(BASE + path + '?plan=ai-sales', { waitUntil: 'load' });
     await page.waitForSelector('#acc-app:not([hidden])');
     await page.waitForTimeout(1500);
@@ -60,7 +69,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('ĐẠT  ', m); } else { fai
     await page.waitForSelector('#acc-app:not([hidden])');
     await page.waitForTimeout(1500);
     const sel3 = await page.evaluate(() => [...document.querySelectorAll('#svc-picker [aria-checked="true"]')].map((e) => e.dataset.card));
-    ok(sel3.join() === 'other', `${lang}: ?plan=other (nút "Gửi yêu cầu" của gói AI chốt đơn) chọn thẻ Khác`);
+    ok(sel3.join() === 'other', `${lang}: ?plan=other chọn thẻ Khác`);
 
     ok(!errs.length, `${lang}: không lỗi JS ${errs.join(' | ')}`);
     await ctx.close();

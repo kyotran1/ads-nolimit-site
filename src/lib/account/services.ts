@@ -55,10 +55,11 @@ const setTabStops = () => {
   cardEls.forEach((c) => (c.tabIndex = c === active ? 0 : -1));
 };
 
-export const selectCard = (id: string, opts: { focus?: boolean; scroll?: boolean } = {}) => {
+/** Chọn một thẻ dịch vụ. Trả false khi không có thẻ đặt được với id này. */
+export const selectCard = (id: string, opts: { focus?: boolean; scroll?: boolean } = {}): boolean => {
   const card = allCards.find((c) => c.id === id);
-  // Gói cũ đã thay (vd ?plan=ai-starter từ link cũ): không có thẻ trên trang → không chọn
-  if (!card || card.retired) return;
+  // Gói cũ đã thay (vd ?plan=ai-starter từ link cũ) hoặc gói chỉ đặt qua tư vấn (AI chốt đơn): không chọn
+  if (!card || card.retired) return false;
   selectedId = id;
   cardEls.forEach((el) => {
     const on = el.dataset.card === id;
@@ -70,6 +71,7 @@ export const selectCard = (id: string, opts: { focus?: boolean; scroll?: boolean
   renderDetail();
   // Điện thoại: khung đặt nằm dưới danh sách → cuộn tới
   if (opts.scroll && window.matchMedia('(max-width: 1099.98px)').matches) detail.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  return true;
 };
 
 picker.addEventListener('click', (event) => {

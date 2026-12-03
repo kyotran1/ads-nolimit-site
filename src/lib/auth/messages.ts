@@ -266,6 +266,10 @@ const text = {
     en: 'Your account is ready. We could not send the verification email yet: use “Resend verification email” below.',
   },
   welcomeGoogle: { vi: 'Chào mừng bạn đến với ADS-Nolimit!', en: 'Welcome to ADS-Nolimit!' },
+  planConsultOnly: {
+    vi: 'Gói bạn chọn được đặt qua tư vấn: nhắn Zalo hoặc Telegram của ADS-Nolimit, hoặc chọn thẻ "Khác" bên dưới để gửi yêu cầu.',
+    en: 'The plan you picked is ordered through a consultation: message ADS-Nolimit on Telegram or Zalo, or choose "Other" below to send a request.',
+  },
   verifyResent: {
     vi: 'Đã gửi lại email xác minh tới {email}. Bạn mở email và bấm link, rồi bấm “Tôi đã xác minh”.',
     en: 'Verification email sent to {email}. Click the link in it, then press “I have verified”.',

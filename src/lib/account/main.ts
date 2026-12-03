@@ -132,7 +132,8 @@ const readParams = (user: User): Route | null => {
   const plan = params.get('plan');
   let route: Route | null = null;
   if (plan && /^[a-z0-9-]{1,40}$/.test(plan)) {
-    selectCard(plan);
+    // Link tới gói không đặt trên trang (vd AI chốt đơn, gói cũ): báo một dòng thay vì im lặng
+    if (!selectCard(plan) && !welcome) say(notice, m('planConsultOnly'), { kind: 'info' });
     route = { section: 'services', sub: '' };
   }
   if (params.has('welcome') || params.has('plan')) {
