@@ -34,11 +34,15 @@ export const getFaq = (lang: Lang = 'vi') => {
     },
     data: {
       q: 'Dữ liệu khách hàng có an toàn không?',
-      a: `AI Agent chỉ hỏi những thông tin cần cho việc chăm sóc khách, như tên và số điện thoại. Thông tin được lưu vào Google Sheet hoặc tài khoản do chính doanh nghiệp sở hữu; ADS-Nolimit chỉ dùng quyền truy cập để cài đặt, bảo trì, và bạn có thể thu hồi quyền bất cứ lúc nào. Khi khách yêu cầu xóa dữ liệu, bạn xóa được ngay. Xem thêm <a href="${privacy}">chính sách bảo mật</a>.`,
+      a: `Với gói làm theo yêu cầu (AI Agent Bán hàng, Tự động hóa theo yêu cầu): AI Agent chỉ hỏi những thông tin cần cho việc chăm sóc khách, như tên và số điện thoại. Thông tin được lưu vào Google Sheet hoặc tài khoản do chính doanh nghiệp sở hữu; ADS-Nolimit chỉ dùng quyền truy cập để cài đặt, bảo trì, và bạn có thể thu hồi quyền bất cứ lúc nào. Khi khách yêu cầu xóa dữ liệu, bạn xóa được ngay. Gói AI chốt đơn xử lý dữ liệu theo cách khác, xem câu hỏi về AI chốt đơn bên dưới.`,
+    },
+    chotData: {
+      q: 'Dữ liệu hội thoại của gói AI chốt đơn được xử lý thế nào?',
+      a: `Với gói AI chốt đơn, cửa hàng là bên quyết định việc dùng dữ liệu của khách, ADS-Nolimit xử lý dữ liệu theo hợp đồng với cửa hàng. Thu những dữ liệu gì, xử lý ở đâu, lưu bao lâu và cách yêu cầu xóa được ghi ở <a href="${privacy}#ai-chot-don">mục AI chốt đơn của chính sách bảo mật</a>.`,
     },
     tech: {
       q: 'Tôi không rành công nghệ, có dùng được không?',
-      a: 'Được. ADS-Nolimit cài đặt toàn bộ. Bạn chỉ cần gửi tài liệu bán hàng, duyệt kịch bản trả lời và nhận thông báo khách mới qua Telegram hoặc Zalo như nhắn tin bình thường.',
+      a: 'Được. ADS-Nolimit cài đặt toàn bộ. Bạn chỉ cần gửi tài liệu bán hàng và duyệt kịch bản trả lời. Với gói làm theo yêu cầu (AI Agent Bán hàng, Tự động hóa theo yêu cầu), bạn nhận thông báo khách mới qua Telegram hoặc Zalo như nhắn tin bình thường; gói AI chốt đơn gửi báo cáo qua Zalo.',
     },
     wrongAnswer: {
       q: 'Nếu AI trả lời sai thì sao?',
@@ -61,11 +65,15 @@ export const getFaq = (lang: Lang = 'vi') => {
     },
     data: {
       q: 'Is my customers’ data safe?',
-      a: `The AI agent only asks for what customer care needs, such as a name and phone number. Details are saved to a Google Sheet or another account your business owns. ADS-Nolimit uses its access only to set up and maintain the agent, and you can revoke that access at any time. If a customer asks for their data to be deleted, you can delete it straight away. See our <a href="${privacy}">privacy policy</a>.`,
+      a: `For custom plans (AI Agent Sales, custom workflow automation): the AI agent only asks for what customer care needs, such as a name and phone number. Details are saved to a Google Sheet or another account your business owns. ADS-Nolimit uses its access only to set up and maintain the agent, and you can revoke that access at any time. If a customer asks for their data to be deleted, you can delete it straight away. The AI Sales Assistant handles data differently; see the AI Sales Assistant question below.`,
+    },
+    chotData: {
+      q: 'How is conversation data handled in the AI Sales Assistant?',
+      a: `With the AI Sales Assistant, the shop decides how its customers’ data is used, and ADS-Nolimit processes the data under its contract with that shop. What is collected, where it is processed, how long it is kept and how to ask for deletion are set out in the <a href="${privacy}#ai-chot-don">AI Sales Assistant section of our privacy policy</a>.`,
     },
     tech: {
       q: 'I’m not technical. Can I still use it?',
-      a: 'Yes. ADS-Nolimit handles the whole setup. You send us your sales documents, approve the reply scripts, and get new-lead alerts on Telegram or Zalo like any other message.',
+      a: 'Yes. ADS-Nolimit handles the whole setup. You send us your sales documents and approve the reply scripts. With custom plans (AI Agent Sales, custom workflow automation) you get new-lead alerts on Telegram or Zalo like any other message; the AI Sales Assistant sends its reports on Zalo.',
     },
     wrongAnswer: {
       q: 'What if the AI gives a wrong answer?',
@@ -80,7 +88,7 @@ export const getFaq = (lang: Lang = 'vi') => {
   const items = lang === 'en' ? en : vi;
   return {
     ...items,
-    home: [items.cost, items.leadTime, items.data, items.tech] as FaqItem[],
-    agent: [items.cost, items.leadTime, items.wrongAnswer, items.data, items.tech] as FaqItem[],
+    home: [items.cost, items.leadTime, items.data, items.chotData, items.tech] as FaqItem[],
+    agent: [items.cost, items.leadTime, items.wrongAnswer, items.data, items.chotData, items.tech] as FaqItem[],
   };
 };
