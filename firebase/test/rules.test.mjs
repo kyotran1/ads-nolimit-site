@@ -176,8 +176,23 @@ describe('requests/{id} — yêu cầu dịch vụ', () => {
     await assertSucceeds(addDoc(collection(as(ALICE), 'requests'), rest));
   });
   test('mọi id gói trong pricing.ts đều tạo được', async () => {
-    for (const planId of ['ai-starter', 'ai-sales', 'ads', 'agency-account', 'automation', 'web', 'training', 'other']) {
+    for (const planId of ['ai-starter', 'ai-sales', 'ads', 'agency-account', 'automation', 'web', 'training', 'other', 'khoa-ai-agent', 'khoa-me-bim-tiktok']) {
       await assertSucceeds(addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE, { planId })));
+    }
+  });
+  test('V4.9 đăng ký trước 2 khóa học (vi + en, không contact): được', async () => {
+    await assertSucceeds(addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE, { planId: 'khoa-ai-agent', note: '' })));
+    const { contact, ...rest } = newRequest(ALICE, { planId: 'khoa-me-bim-tiktok', lang: 'en' });
+    await assertSucceeds(addDoc(collection(as(ALICE), 'requests'), rest));
+  });
+  test('V4.9 đăng ký trước khóa học: chưa đăng nhập / mang uid người khác / trạng thái khác new: bị chặn', async () => {
+    await assertFails(addDoc(collection(env.unauthenticatedContext().firestore(), 'requests'), newRequest(ALICE, { planId: 'khoa-ai-agent' })));
+    await assertFails(addDoc(collection(as(ALICE), 'requests'), newRequest(BOB, { planId: 'khoa-ai-agent' })));
+    await assertFails(addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE, { planId: 'khoa-me-bim-tiktok', status: 'contacted' })));
+  });
+  test('V4.9 id gần giống khóa học hoặc gói AI chốt đơn (chưa có trong luật): bị chặn', async () => {
+    for (const planId of ['khoa-hoc', 'khoa-ai-agent-2', 'ai-chot-don-b']) {
+      await assertFails(addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE, { planId })));
     }
   });
   test('tạo yêu cầu với trạng thái done: bị chặn', async () => {
