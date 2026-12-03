@@ -77,7 +77,7 @@ export const renderSecurity = (user: User) => {
 
 /* ---------- Nối / bỏ nối Facebook ---------- */
 
-const fbBox = byId('fb-box');
+const fbBox = byId('sec-fbl');
 const fbState = byId('fb-state');
 const fbLink = document.getElementById('fb-link') as HTMLButtonElement | null; // chỉ có khi cờ Facebook bật
 const fbUnlink = byId<HTMLButtonElement>('fb-unlink');

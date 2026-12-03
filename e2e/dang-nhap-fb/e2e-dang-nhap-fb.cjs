@@ -256,7 +256,7 @@ const hashTo = async (page, h) => { await page.evaluate((x) => (location.hash = 
     eq(await visible(page, '#mailgap'), 0, 'khối mới ẩn');
     eq(await visible(page, '#acc-verify'), 1, 'nút gửi lại email xác minh hiện');
     eq(await alertText(page, '#acc-provider'), 'Email & mật khẩu', 'cách đăng nhập');
-    eq(await visible(page, '#fb-box'), 1, 'cờ bật: có hộp Facebook');
+    eq(await visible(page, '#sec-fbl'), 1, 'cờ bật: có hộp Facebook');
     eq(await visible(page, '#fb-link'), 1, 'có nút Nối Facebook');
     eq(await visible(page, '#fb-unlink'), 0, 'chưa nối thì không có nút bỏ nối');
     await ctx.close();
@@ -847,7 +847,7 @@ const hashTo = async (page, h) => { await page.evaluate((x) => (location.hash = 
       await page.click('#signin-form button[type=submit]');
       await page.waitForURL(/\/tai-khoan\//); await page.waitForSelector('#acc-app:not([hidden])'); await page.waitForTimeout(600);
       await hashTo(page, 'bao-mat');
-      eq(await visible(page, '#fb-box'), on ? 1 : 0, `hộp Facebook ở Bảo mật (${on ? 'đã bật' : 'chưa bật'})`);
+      eq(await visible(page, '#sec-fbl'), on ? 1 : 0, `hộp Facebook ở Bảo mật (${on ? 'đã bật' : 'chưa bật'})`);
       eq(await visible(page, '#fb-link'), on ? 1 : 0, `nút Nối Facebook (${on ? 'đã bật' : 'chưa bật'})`);
       if (on) await shot(page, 'che-do-thu-bao-mat-430-toi', { fullPage: true });
       await ctx.close();
