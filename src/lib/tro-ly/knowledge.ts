@@ -22,6 +22,7 @@ const pages: Record<Lang, [string, string][]> = {
     ['Tự động hóa quy trình', '/tu-dong-hoa/'],
     ['Thiết kế website & phần mềm bán hàng', '/thiet-ke-website/'],
     ['Công cụ & phần mềm AI', '/phan-mem/'],
+    ['Khóa học AI tự học qua video (đang mở đăng ký trước)', '/khoa-hoc/'],
     ['Bảng giá', '/bang-gia/'],
     ['Dự án đã làm', '/du-an/'],
     ['Về chúng tôi', '/ve-chung-toi/'],
@@ -37,6 +38,7 @@ const pages: Record<Lang, [string, string][]> = {
     ['Workflow automation', '/tu-dong-hoa/'],
     ['Websites & sales software', '/thiet-ke-website/'],
     ['AI tools & software', '/phan-mem/'],
+    ['AI video courses (Vietnamese only, pre-registration)', '/khoa-hoc/'],
     ['Pricing', '/bang-gia/'],
     ['Projects', '/du-an/'],
     ['About us', '/ve-chung-toi/'],
@@ -111,6 +113,11 @@ export const knowledgeText = (lang: Lang): string => {
     lines.push(`- ${pilot.title}: ${pilot.text}`);
     lines.push(lang === 'vi' ? '- Ưu đãi thí điểm KHÔNG áp dụng cho 3 gói AI chốt đơn.' : '- The pilot offer does NOT apply to the 3 AI Sales Assistant plans.');
   }
+  lines.push(
+    lang === 'vi'
+      ? '- 2 khóa học "Làm chủ AI Agent trong 14 ngày" và "Mẹ bỉm xây kênh TikTok cùng AI": ĐANG MỞ ĐĂNG KÝ TRƯỚC, CHƯA THU TIỀN, chưa có video. Dự kiến mở học đầu năm 2027; người đăng ký trước được báo ngày cụ thể. Đăng ký trước bằng nút "Đăng ký trước" (cần tài khoản) hoặc nhắn Zalo. Khóa học không cam kết thu nhập, lượt xem hay đơn hàng.'
+      : '- Two self-paced video courses (taught in Vietnamese only): pre-registration is open and NO payment is taken yet; no videos yet. Expected start early 2027. Prices are only published in VND on the Vietnamese pages. No promise of income, views or orders.',
+  );
   lines.push(
     lang === 'vi'
       ? '- Gói AI chốt đơn: Nếu vượt số hội thoại của gói, ADS-Nolimit báo cho bạn và đề nghị gói phù hợp hơn cho tháng sau; không tự tính thêm phí.'
