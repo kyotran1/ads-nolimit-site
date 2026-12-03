@@ -34,7 +34,7 @@ export const getFaq = (lang: Lang = 'vi') => {
     },
     data: {
       q: 'Dữ liệu khách hàng có an toàn không?',
-      a: `Với gói làm theo yêu cầu (AI Agent Bán hàng, Tự động hóa theo yêu cầu): AI Agent chỉ hỏi những thông tin cần cho việc chăm sóc khách, như tên và số điện thoại. Thông tin được lưu vào Google Sheet hoặc tài khoản do chính doanh nghiệp sở hữu; ADS-Nolimit chỉ dùng quyền truy cập để cài đặt, bảo trì, và bạn có thể thu hồi quyền bất cứ lúc nào. Khi khách yêu cầu xóa dữ liệu, bạn xóa được ngay. Gói AI chốt đơn xử lý dữ liệu theo cách khác, xem câu hỏi về AI chốt đơn bên dưới.`,
+      a: `Với gói làm theo yêu cầu (AI Agent Bán hàng, Tự động hóa theo yêu cầu): AI Agent chỉ hỏi những thông tin cần cho việc chăm sóc khách, như tên và số điện thoại. Thông tin được lưu vào Google Sheet hoặc tài khoản do chính doanh nghiệp sở hữu; ADS-Nolimit chỉ dùng quyền truy cập để cài đặt, bảo trì, và bạn có thể thu hồi quyền bất cứ lúc nào. Khi khách yêu cầu xóa dữ liệu, bạn xóa được ngay. Gói AI chốt đơn xử lý dữ liệu theo cách khác, xem <a href="${privacy}#ai-chot-don">mục AI chốt đơn của chính sách bảo mật</a>.`,
     },
     chotData: {
       q: 'Dữ liệu hội thoại của gói AI chốt đơn được xử lý thế nào?',
@@ -65,7 +65,7 @@ export const getFaq = (lang: Lang = 'vi') => {
     },
     data: {
       q: 'Is my customers’ data safe?',
-      a: `For custom plans (AI Agent Sales, custom workflow automation): the AI agent only asks for what customer care needs, such as a name and phone number. Details are saved to a Google Sheet or another account your business owns. ADS-Nolimit uses its access only to set up and maintain the agent, and you can revoke that access at any time. If a customer asks for their data to be deleted, you can delete it straight away. The AI Sales Assistant handles data differently; see the AI Sales Assistant question below.`,
+      a: `For custom plans (AI Agent Sales, custom workflow automation): the AI agent only asks for what customer care needs, such as a name and phone number. Details are saved to a Google Sheet or another account your business owns. ADS-Nolimit uses its access only to set up and maintain the agent, and you can revoke that access at any time. If a customer asks for their data to be deleted, you can delete it straight away. The AI Sales Assistant handles data differently; see the <a href="${privacy}#ai-chot-don">AI Sales Assistant section of our privacy policy</a>.`,
     },
     chotData: {
       q: 'How is conversation data handled in the AI Sales Assistant?',
