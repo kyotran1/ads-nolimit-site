@@ -36,4 +36,4 @@ Với chủ shop, "dữ liệu cá nhân" ở rất gần: tên, số điện th
 4. **Có trang chính sách bảo mật** nói rõ cửa hàng thu thập gì, để làm gì, và khách liên hệ ai để yêu cầu xóa.
 5. **Nếu dùng AI Agent trả lời khách**, nên cho khách biết họ đang nói chuyện với trợ lý AI, và lưu thông tin khách vào tài khoản do chính cửa hàng quản lý.
 
-Khi ADS-Nolimit triển khai AI Agent, thông tin khách được lưu trong Google Sheet hoặc tài khoản do doanh nghiệp sở hữu, để chủ shop xóa được ngay khi khách yêu cầu. Xem thêm phần bảo mật dữ liệu ở trang [giải pháp AI Agent](/giai-phap-ai-agent/).
+Với gói AI Agent làm theo yêu cầu, thông tin khách được lưu trong Google Sheet hoặc tài khoản do doanh nghiệp sở hữu, để chủ shop xóa được ngay khi khách yêu cầu. Gói AI chốt đơn xử lý dữ liệu theo [mục AI chốt đơn của chính sách bảo mật](/chinh-sach-bao-mat/#ai-chot-don). Xem thêm phần bảo mật dữ liệu ở trang [giải pháp AI Agent](/giai-phap-ai-agent/).

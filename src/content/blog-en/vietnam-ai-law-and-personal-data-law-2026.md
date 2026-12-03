@@ -36,4 +36,4 @@ These are steps worth taking to stay ahead, not a complete list of legal obligat
 4. **Have a privacy policy page** that says what your shop collects, why, and who customers can contact to ask for deletion.
 5. **If you use an AI agent to answer customers**, let them know they are talking to an AI assistant, and store their details in accounts your shop manages itself.
 
-When ADS-Nolimit sets up an AI agent, customer details are saved to a Google Sheet or another account owned by the business, so the shop owner can delete them straight away when asked. See the data protection section on our [AI agent page](/en/ai-agent/).
+With a custom AI agent plan, customer details are saved to a Google Sheet or another account owned by the business, so the shop owner can delete them straight away when asked. The AI Sales Assistant handles data as set out in the [AI Sales Assistant section of our privacy policy](/en/privacy/#ai-chot-don). See the data protection section on our [AI agent page](/en/ai-agent/).
