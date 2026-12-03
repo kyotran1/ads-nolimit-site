@@ -1,7 +1,7 @@
 ---
 /**
  * Nhãn "Mới" phía trên tiêu đề trang chủ (tham khảo aitranslator.vn, Chủ tịch duyệt 26/11/2026).
- * Có trợ lý AI → nhãn mở khung chat; chưa có → giới thiệu báo cáo quảng cáo cập nhật mỗi giờ.
+ * Có trợ lý AI → nhãn mở khung chat; chưa có → giới thiệu báo cáo quảng cáo cập nhật nhiều lần mỗi ngày.
  * Đổi tin mới: sửa `news` bên dưới.
  */
 import Icon from './Icon.astro';
@@ -17,7 +17,7 @@ const tag = lang === 'en' ? 'New' : 'Mới';
 const news = aiChat.endpoint
   ? { text: lang === 'en' ? 'Ask our AI assistant anything, 24/7' : 'Hỏi trợ lý AI của ADS-Nolimit bất cứ lúc nào', href: '#', chat: true }
   : {
-      text: lang === 'en' ? 'Ad reports updated every hour in your account' : 'Báo cáo quảng cáo cập nhật mỗi giờ ngay trong tài khoản',
+      text: lang === 'en' ? 'Ad reports refreshed several times a day in your account' : 'Báo cáo quảng cáo cập nhật nhiều lần mỗi ngày ngay trong tài khoản',
       href: localize('/quang-cao/', lang),
       chat: false,
     };
