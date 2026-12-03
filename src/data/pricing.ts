@@ -588,7 +588,8 @@ export const monthlyText = (plan: Plan) => {
   return `${plan.monthly.value}${plan.monthly.unit ?? ''}`;
 };
 
-const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+// Không hạ chữ đầu của từ viết tắt ("AI tools" giữ nguyên, không thành "aI tools")
+const lowerFirst = (s: string) => (/^[A-Z]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
 
 /**
  * Chuỗi giá gọn trên một dòng.
