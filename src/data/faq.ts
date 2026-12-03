@@ -3,7 +3,7 @@
  */
 import type { Lang } from '../config/i18n';
 import { localize } from '../config/i18n';
-import { getPlan, priceInline, getPriceNote, getStarterLeadTime } from './pricing';
+import { getPlan, priceInline, getPriceNote, getLeadTime } from './pricing';
 
 export interface FaqItem {
   q: string;
@@ -19,14 +19,14 @@ export const getFaq = (lang: Lang = 'vi') => {
   const chotPage = localize('/ai-chot-don/', lang);
   const automation = getPlan('automation', lang);
   const note = getPriceNote(lang);
-  const lead = getStarterLeadTime(lang);
+  const lead = getLeadTime(lang);
   const pricing = localize('/bang-gia/', lang);
   const privacy = localize('/chinh-sach-bao-mat/', lang);
 
   const vi = {
     cost: {
       q: 'Chi phí AI Agent là bao nhiêu?',
-      a: `Gói đóng gói <a href="${chotPage}">AI chốt đơn</a> cho Messenger có 3 mức. ${chotA.name}: ${priceInline(chotA)}. ${chotB.name}: ${priceInline(chotB)}. ${chotC.name}: ${priceInline(chotC)}. Cần nhiều kênh, tra tồn kho, tạo đơn nháp: gói ${sales.name} làm theo yêu cầu, ${priceInline(sales)} (${sales.limit?.toLowerCase()}). ${note} Xem đủ ở <a href="${pricing}">bảng giá</a>.`,
+      a: `Gói làm sẵn <a href="${chotPage}">AI chốt đơn</a> cho Messenger có 3 mức. ${chotA.name}: ${priceInline(chotA)}. ${chotB.name}: ${priceInline(chotB)}. ${chotC.name}: ${priceInline(chotC)}. Cần nhiều kênh, tra tồn kho, tạo đơn nháp: gói ${sales.name} làm theo yêu cầu, ${priceInline(sales)} (${sales.limit?.toLowerCase()}). ${note} Xem đủ ở <a href="${pricing}">bảng giá</a>.`,
     },
     leadTime: {
       q: 'Bao lâu thì AI Agent chạy được?',

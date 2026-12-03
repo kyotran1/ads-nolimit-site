@@ -72,10 +72,12 @@ interface PlanSpec {
    */
   retired?: boolean;
   /**
-   * id gửi kèm link "Gửi yêu cầu" (/tai-khoan/?plan=…). Mặc định = `id`. Gói chưa có trong planIds() của
-   * firestore.rules thì trỏ về 'other' để yêu cầu không bị luật từ chối.
+   * Có link "Gửi yêu cầu" (/tai-khoan/?plan=<id>) không. Mặc định có. Gói chưa có trong planIds() của
+   * firestore.rules và catalog.ts (3 gói AI chốt đơn) đặt `false`: chỉ còn nút tư vấn Zalo/Telegram và "Xem chi tiết".
    */
-  requestId?: string;
+  requestable?: boolean;
+  /** Gói khuyên dùng (nhãn "Khuyên dùng" trên trang AI chốt đơn) */
+  recommended?: boolean;
 }
 
 /** Thuê bao tháng của 3 gói AI chốt đơn: nhãn dùng chung. */
@@ -105,7 +107,7 @@ const specs: PlanSpec[] = [
     ],
     href: '/ai-chot-don/',
     showOnHome: true,
-    requestId: 'other',
+    requestable: false,
   },
   {
     id: 'ai-chot-don-b',
@@ -128,7 +130,8 @@ const specs: PlanSpec[] = [
     ],
     href: '/ai-chot-don/',
     showOnHome: true,
-    requestId: 'other',
+    requestable: false,
+    recommended: true,
   },
   {
     id: 'ai-chot-don-c',
@@ -162,7 +165,7 @@ const specs: PlanSpec[] = [
     ],
     href: '/ai-chot-don/',
     showOnHome: true,
-    requestId: 'other',
+    requestable: false,
   },
   {
     id: 'ai-starter',
@@ -191,7 +194,6 @@ const specs: PlanSpec[] = [
     ],
     href: '/giai-phap-ai-agent/',
     showOnHome: false,
-    pilot: true,
     // Thay bằng 3 gói AI chốt đơn (V4.8). Giữ cho catalog / tài khoản khách, xem ghi chú đầu file.
     retired: true,
   },
@@ -363,8 +365,11 @@ export interface Plan {
   pilot: boolean;
   /** Gói cũ, không hiện trên trang công khai */
   retired: boolean;
-  /** id cho link "Gửi yêu cầu" ở trang tài khoản */
-  requestId: string;
+  /** Có link "Gửi yêu cầu" ở trang tài khoản */
+  requestable: boolean;
+  recommended: boolean;
+  /** Dòng giá thuê bao/duy trì hằng tháng đầu tiên (đơn vị /tháng, /month), nếu có */
+  monthly?: PriceLine;
 }
 
 const fromWord: Text = { vi: 'từ', en: 'from' };
@@ -395,11 +400,18 @@ const toPlan = (spec: PlanSpec, lang: Lang): Plan => ({
   showOnHome: spec.showOnHome,
   pilot: Boolean(spec.pilot),
   retired: Boolean(spec.retired),
-  requestId: spec.requestId ?? spec.id,
+  requestable: spec.requestable !== false,
+  recommended: Boolean(spec.recommended),
 });
 
+/** Thêm dòng giá hằng tháng (tìm theo đơn vị, không theo vị trí trong `prices`). */
+const withMonthly = (plan: Plan, spec: PlanSpec, lang: Lang): Plan => {
+  const i = spec.prices.findIndex((p) => p.amount !== undefined && p.unit?.vi === '/tháng');
+  return i < 0 ? plan : { ...plan, monthly: plan.prices[i] };
+};
+
 /** MỌI gói, kể cả gói cũ đã thay (catalog bán bằng số dư cần). Trang công khai dùng getListedPlans(). */
-export const getPlans = (lang: Lang = 'vi'): Plan[] => specs.map((s) => toPlan(s, lang));
+export const getPlans = (lang: Lang = 'vi'): Plan[] => specs.map((s) => withMonthly(toPlan(s, lang), s, lang));
 
 /** Gói hiện trên trang công khai (bảng giá, trang chủ, trợ lý AI): bỏ gói cũ `retired`. */
 export const getListedPlans = (lang: Lang = 'vi'): Plan[] => getPlans(lang).filter((p) => !p.retired);
@@ -407,7 +419,7 @@ export const getListedPlans = (lang: Lang = 'vi'): Plan[] => getPlans(lang).filt
 export const getPlan = (id: string, lang: Lang = 'vi'): Plan => {
   const spec = specs.find((p) => p.id === id);
   if (!spec) throw new Error(`Không tìm thấy gói giá "${id}" trong src/data/pricing.ts`);
-  return toPlan(spec, lang);
+  return withMonthly(toPlan(spec, lang), spec, lang);
 };
 
 /**
@@ -458,7 +470,13 @@ export const currencyNote = 'All prices are in US dollars (USD).';
 
 /** Thời gian triển khai gói AI chốt đơn (trước V4.8: AI Agent Khởi đầu) — dùng trong FAQ, các bước triển khai. */
 const leadTime: Text = { vi: '7–14 ngày', en: '7–14 days' };
-export const getStarterLeadTime = (lang: Lang = 'vi') => leadTime[lang];
+export const getLeadTime = (lang: Lang = 'vi') => leadTime[lang];
+
+/** "490.000đ/tháng" / "$19/month": giá hằng tháng của một gói, báo lỗi khi build nếu gói không có. */
+export const monthlyText = (plan: Plan) => {
+  if (!plan.monthly) throw new Error(`Gói "${plan.id}" không có giá hằng tháng trong src/data/pricing.ts`);
+  return `${plan.monthly.value}${plan.monthly.unit ?? ''}`;
+};
 
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 

@@ -8,7 +8,7 @@ import Icon from '../components/Icon.astro';
 import { primaryChannel } from '../config/site';
 import type { Lang } from '../config/i18n';
 import { localize } from '../config/i18n';
-import { getListedPlans, getPilotOffer, getPriceNote, currencyNote } from '../data/pricing';
+import { getListedPlans, getPlan, getPilotOffer, getPriceNote, currencyNote, monthlyText } from '../data/pricing';
 import type { Plan } from '../data/pricing';
 
 interface Props {
@@ -19,6 +19,8 @@ const { lang } = Astro.props;
 const plans = getListedPlans(lang);
 const pilot = getPilotOffer(lang);
 const primary = primaryChannel[lang];
+// Giá trong mô tả trang lấy từ pricing.ts (không ghi cứng)
+const fromChot = monthlyText(getPlan('ai-chot-don-a', lang));
 
 // Gom các gói theo nhóm, giữ thứ tự nhóm như trong src/data/pricing.ts.
 // Nhóm có từ 2 gói: một khối riêng. Các nhóm 1 gói: gom chung một hàng ở cuối.
@@ -40,7 +42,7 @@ const copy = {
   vi: {
     title: 'Bảng giá dịch vụ quảng cáo, AI Agent, tự động hóa | ADS-Nolimit',
     description:
-      'Bảng giá ADS-Nolimit: AI chốt đơn Messenger từ 490.000đ/tháng, AI Agent Bán hàng, tự động hóa quy trình, quảng cáo hiệu suất 10–15% ngân sách, website, đào tạo AI.',
+      `Bảng giá ADS-Nolimit: AI chốt đơn Messenger từ ${fromChot}, AI Agent Bán hàng, tự động hóa, quảng cáo 10–15% ngân sách, website, đào tạo AI.`,
     h1: 'Bảng giá',
     lead: 'Giá công khai cho từng dịch vụ để bạn ước lượng trước. Với việc làm theo yêu cầu, ADS-Nolimit báo giá cụ thể sau buổi khảo sát miễn phí.',
     primary: 'Hỏi giá qua Zalo',
@@ -56,7 +58,7 @@ const copy = {
   en: {
     title: 'Pricing: advertising, AI agents and automation | ADS-Nolimit',
     description:
-      'ADS-Nolimit pricing in US dollars: AI Sales Assistant for Messenger from $19/month, AI Agent Sales, workflow automation, performance advertising at 10–15% of ad spend, websites and AI training.',
+      `ADS-Nolimit pricing in USD: AI Sales Assistant for Messenger from ${fromChot}, AI agents, automation, ads at 10–15% of spend, websites, AI training.`,
     h1: 'Pricing',
     lead: 'Public prices for every service, so you can estimate before we talk. For custom work, ADS-Nolimit sends an exact quote after a free assessment.',
     primary: 'Ask about pricing on Telegram',
@@ -77,10 +79,11 @@ const jumpLinks = [
 ];
 const cta = { href: primary.href, label: copy.planCta, external: true };
 // Gửi yêu cầu qua trang tài khoản, chọn sẵn gói (chưa đăng nhập thì qua trang đăng nhập rồi quay lại).
-const requestFor = (plan: Plan) => ({
-  href: `${localize('/tai-khoan/', lang)}?plan=${plan.requestId}#${lang === 'en' ? 'services' : 'dich-vu'}`,
+const requestFor = (plan: Plan) =>
+  plan.requestable ? {
+  href: `${localize('/tai-khoan/', lang)}?plan=${plan.id}#${lang === 'en' ? 'services' : 'dich-vu'}`,
   label: copy.planRequest,
-});
+} : undefined;
 ---
 
 <BaseLayout title={copy.title} description={copy.description} lang={lang}>
@@ -100,15 +103,6 @@ const requestFor = (plan: Plan) => ({
         }
       </ul>
     </nav>
-    {
-      pilot.active && (
-        <p class="pilot pilot-top">
-          <span>
-            <strong>{pilot.title}:</strong> {pilot.text}
-          </span>
-        </p>
-      )
-    }
     {lang === 'en' && <p class="note currency">{currencyNote}</p>}
   </div>
 
@@ -123,6 +117,14 @@ const requestFor = (plan: Plan) => ({
           <h2 class="group-title" id={`${group.id}-title`}>
             {group.name}
           </h2>
+          {/* Ưu đãi thí điểm nằm trong nhóm có gói được ưu đãi (AI Agent Bán hàng), không đứng trên nhóm AI chốt đơn */}
+          {pilot.active && group.plans.some((p) => p.pilot) && (
+            <p class="pilot pilot-group">
+              <span>
+                <strong>{pilot.title}:</strong> {pilot.text}
+              </span>
+            </p>
+          )}
           <div class:list={['plans', { 'plans--three': group.plans.length >= 3 }]}>
             {group.plans.map((plan) => (
               <PlanCard lang={lang} plan={plan} cta={cta} request={requestFor(plan)} />
@@ -191,8 +193,8 @@ const requestFor = (plan: Plan) => ({
     background: rgb(var(--ov) / 0.07);
   }
 
-  .pilot-top {
-    margin-top: 1.5rem;
+  .pilot-group {
+    margin: -0.5rem 0 1.5rem;
   }
   .currency {
     margin-top: 1rem;

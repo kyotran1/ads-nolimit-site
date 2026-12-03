@@ -6,7 +6,7 @@
 import { site, contact, links } from '../../config/site';
 import type { Lang } from '../../config/i18n';
 import { localize } from '../../config/i18n';
-import { getListedPlans, getPriceNote, getPilotOffer, getStarterLeadTime } from '../../data/pricing';
+import { getListedPlans, getPriceNote, getPilotOffer, getLeadTime } from '../../data/pricing';
 import { getFaq } from '../../data/faq';
 import type { FaqItem } from '../../data/faq';
 import { stripHtml } from './strip';
@@ -96,7 +96,7 @@ const faqList = (lang: Lang): FaqItem[] => {
 
 /** Văn bản kiến thức của một ngôn ngữ (Markdown gọn). */
 export const knowledgeText = (lang: Lang): string => {
-  const lines = head[lang](getStarterLeadTime(lang));
+  const lines = head[lang](getLeadTime(lang));
   lines.push('', lang === 'vi' ? '## Dịch vụ và bảng giá' : '## Services and prices');
   for (const p of getListedPlans(lang)) {
     lines.push('', `### ${p.name} (${p.group})`, p.summary);
@@ -107,7 +107,10 @@ export const knowledgeText = (lang: Lang): string => {
   }
   lines.push('', `- ${getPriceNote(lang)}`);
   const pilot = getPilotOffer(lang);
-  if (pilot.active) lines.push(`- ${pilot.title}: ${pilot.text}`);
+  if (pilot.active) {
+    lines.push(`- ${pilot.title}: ${pilot.text}`);
+    lines.push(lang === 'vi' ? '- Ưu đãi thí điểm KHÔNG áp dụng cho 3 gói AI chốt đơn.' : '- The pilot offer does NOT apply to the 3 AI Sales Assistant plans.');
+  }
   lines.push('', lang === 'vi' ? '## Hỏi đáp' : '## FAQ');
   const seen = new Set<string>();
   for (const item of faqList(lang)) {

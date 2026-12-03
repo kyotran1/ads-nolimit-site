@@ -13,7 +13,7 @@ import type { IconName } from '../components/Icon.astro';
 import { primaryChannel } from '../config/site';
 import { localize } from '../config/i18n';
 import type { Lang } from '../config/i18n';
-import { getPlan, getPilotOffer, getPriceNote, getStarterLeadTime } from '../data/pricing';
+import { getPlan, getPilotOffer, getPriceNote, getLeadTime, monthlyText } from '../data/pricing';
 import { getFaq } from '../data/faq';
 
 interface Props {
@@ -25,15 +25,16 @@ const chotA = getPlan('ai-chot-don-a', lang);
 const chotB = getPlan('ai-chot-don-b', lang);
 const sales = getPlan('ai-sales', lang);
 const chotPage = localize('/ai-chot-don/', lang);
+const fromChot = monthlyText(chotA);
 const pilot = getPilotOffer(lang);
-const lead = getStarterLeadTime(lang);
+const lead = getLeadTime(lang);
 const primary = primaryChannel[lang];
 const lawPost = localize('/blog/luat-tri-tue-nhan-tao-va-bao-ve-du-lieu-ca-nhan-2026/', lang);
 
 const copy = {
   vi: {
     title: 'Giải pháp AI Agent bán hàng & chăm sóc khách | ADS-Nolimit',
-    description: `AI Agent trả lời khách 24/7 trên Messenger, Zalo OA, website theo tài liệu của cửa hàng; xin số điện thoại, lưu Google Sheet, báo khách mới. AI chốt đơn Messenger từ ${chotA.prices[1].value}${chotA.prices[1].unit}.`,
+    description: `AI chốt đơn Messenger từ ${fromChot}. AI Agent theo yêu cầu trả lời khách 24/7 trên Messenger, Zalo OA, website theo tài liệu cửa hàng, lưu khách mới.`,
     h1: 'AI Agent: nhân viên trực tin nhắn không nghỉ, trả lời theo tài liệu của chính bạn',
     lead: 'AI Agent trả lời khách trên Messenger, Zalo OA hoặc website. Nó dựa vào bảng giá, chính sách và câu hỏi thường gặp của cửa hàng, giữ lại thông tin khách và báo bạn khi có khách mới.',
     plansBtn: 'Xem gói & giá',
@@ -125,10 +126,10 @@ const copy = {
         text: 'Để tạo câu trả lời, nội dung tin nhắn được xử lý bởi dịch vụ AI. ADS-Nolimit nói rõ dùng dịch vụ nào ngay ở bước thiết kế.',
       },
     ] as { icon: IconName; title: string; text: string }[],
-    securityNote: `Khi khách yêu cầu xóa dữ liệu, bạn xóa được ngay trong bảng tính của mình. Đọc thêm: <a href="${lawPost}">chủ shop cần biết gì về Luật AI và Luật Bảo vệ dữ liệu cá nhân</a>.`,
+    securityNote: `Với gói AI Agent theo yêu cầu lưu khách vào bảng tính của bạn: khi khách yêu cầu xóa dữ liệu, bạn xóa được ngay trong bảng tính của mình. Đọc thêm: <a href="${lawPost}">chủ shop cần biết gì về Luật AI và Luật Bảo vệ dữ liệu cá nhân</a>.`,
     plansTitle: 'Gói & giá',
     plansLead: 'Phí cài đặt trả khi triển khai, phí hằng tháng trả trong giới hạn hội thoại của gói.',
-    plansChot: `Bắt đầu nhanh với Messenger: <a href="${chotPage}">AI chốt đơn</a> đóng gói sẵn 3 mức, từ ${chotA.prices[1].value}${chotA.prices[1].unit}. Cần nhiều kênh, tra tồn kho, tạo đơn nháp: gói ${sales.name} làm theo yêu cầu.`,
+    plansChot: `Bắt đầu nhanh với Messenger: <a href="${chotPage}">AI chốt đơn</a> đóng gói sẵn 3 mức, từ ${fromChot}. Cần nhiều kênh, tra tồn kho, tạo đơn nháp: gói ${sales.name} làm theo yêu cầu.`,
     planCta: 'Tư vấn gói này qua Zalo',
     faqTitle: 'Câu hỏi thường gặp về AI Agent',
     ctaTitle: 'Muốn biết AI Agent trả lời khách của bạn thế nào?',
@@ -137,7 +138,7 @@ const copy = {
   },
   en: {
     title: 'AI agents for sales & customer care | ADS-Nolimit',
-    description: `AI agents that answer customers 24/7 on Messenger, Zalo OA and your website using your own documents. They collect phone numbers, save leads to Google Sheets and alert your team. AI Sales Assistant for Messenger from ${chotA.prices[1].value}${chotA.prices[1].unit}.`,
+    description: `AI Sales Assistant for Messenger from ${fromChot}. Custom AI agents answer 24/7 on Messenger, Zalo OA and your website from your own documents.`,
     h1: 'AI agents: a chat assistant that never clocks off and answers from your own documents',
     lead: 'An AI agent answers customers on Messenger, Zalo OA or your website. It works from your price list, policies and FAQs, keeps every customer’s details and tells you when a new lead comes in.',
     plansBtn: 'See plans & pricing',
@@ -229,10 +230,10 @@ const copy = {
         text: 'To write replies, message content is processed by an AI service. We tell you exactly which one at the design stage.',
       },
     ] as { icon: IconName; title: string; text: string }[],
-    securityNote: `If a customer asks for their data to be deleted, you can delete it straight away in your own spreadsheet. Read more: <a href="${lawPost}">what shop owners need to know about Vietnam’s AI and personal data laws</a>.`,
+    securityNote: `With a custom AI agent that saves leads to your own spreadsheet, if a customer asks for their data to be deleted, you can delete it straight away in your own spreadsheet. Read more: <a href="${lawPost}">what shop owners need to know about Vietnam’s AI and personal data laws</a>.`,
     plansTitle: 'Plans & pricing',
     plansLead: 'You pay the setup fee once at launch, then a monthly fee that covers the conversations included in your plan.',
-    plansChot: `Start fast on Messenger: the packaged <a href="${chotPage}">AI Sales Assistant</a> comes in 3 plans, from ${chotA.prices[1].value}${chotA.prices[1].unit}. For several channels, stock lookups and draft orders, ${sales.name} is built to order.`,
+    plansChot: `Start fast on Messenger: the packaged <a href="${chotPage}">AI Sales Assistant</a> comes in 3 plans, from ${fromChot}. For several channels, stock lookups and draft orders, ${sales.name} is built to order.`,
     planCta: 'Ask about this plan',
     faqTitle: 'AI agent FAQ',
     ctaTitle: 'Want to see how an AI agent would answer your customers?',
@@ -322,20 +323,21 @@ const tones = ['tone-teal', 'tone-violet', 'tone-blue', 'tone-green'];
         <h2 id="plans-title">{copy.plansTitle}</h2>
         <p>{copy.plansLead}</p>
       </div>
+      <p class="plans-chot" set:html={copy.plansChot} />
+      <div class="grid-2 plans">
+        <PlanCard lang={lang} plan={chotB} cta={{ href: primary.href, label: copy.planCta, external: true }} />
+        <PlanCard lang={lang} plan={sales} showLink={false} cta={{ href: primary.href, label: copy.planCta, external: true }} />
+      </div>
+      {/* Ưu đãi thí điểm chỉ cho AI Agent Bán hàng: đặt dưới thẻ, không đứng trên thẻ AI chốt đơn */}
       {
         pilot.active && (
-          <p class="pilot pilot-top">
+          <p class="pilot pilot-below">
             <span>
               <strong>{pilot.title}:</strong> {pilot.text}
             </span>
           </p>
         )
       }
-      <p class="plans-chot" set:html={copy.plansChot} />
-      <div class="grid-2 plans">
-        <PlanCard lang={lang} plan={chotB} cta={{ href: primary.href, label: copy.planCta, external: true }} />
-        <PlanCard lang={lang} plan={sales} showLink={false} cta={{ href: primary.href, label: copy.planCta, external: true }} />
-      </div>
       <p class="note">{getPriceNote(lang)}</p>
     </div>
   </section>
@@ -409,8 +411,8 @@ const tones = ['tone-teal', 'tone-violet', 'tone-blue', 'tone-green'];
     margin-top: 2.5rem;
   }
 
-  .pilot-top {
-    margin: 0 0 1.25rem;
+  .pilot-below {
+    margin: 1.25rem 0 0;
   }
   .plans-chot {
     margin: 0 0 1.25rem;

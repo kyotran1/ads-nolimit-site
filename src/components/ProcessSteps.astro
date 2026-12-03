@@ -3,7 +3,7 @@
  * 4 bước làm việc: Khảo sát → Thiết kế → Triển khai → Đo và tối ưu.
  * Có thể truyền `steps` riêng cho từng trang.
  */
-import { getStarterLeadTime } from '../data/pricing';
+import { getLeadTime } from '../data/pricing';
 import type { Lang } from '../config/i18n';
 
 interface Step {
@@ -17,7 +17,7 @@ interface Props {
 }
 
 const { lang = 'vi' } = Astro.props;
-const lead = getStarterLeadTime(lang);
+const lead = getLeadTime(lang);
 
 const defaults: Record<Lang, Step[]> = {
   vi: [
