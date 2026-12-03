@@ -141,6 +141,9 @@ export const catalogProducts = (): ProductDoc[] => {
   for (const card of cards) {
     for (const s of card.sellable ?? []) {
       const raw = getRawPrice(card.id, s.priceIndex);
+      // Khóa học đăng ký trước KHÔNG được bán bằng số dư (V4.9 giai đoạn 1): chặn ngay lúc build
+      if (getPlans('vi').find((p) => p.id === card.id)?.preorder)
+        throw new Error(`catalog: gói "${card.id}" đang đăng ký trước (preorder) — không được khai báo sellable`);
       if (raw.amount === undefined || raw.usd === undefined || raw.from)
         throw new Error(`catalog: dòng giá ${s.priceIndex} của "${card.id}" không phải giá cố định, không bán bằng số dư được`);
       const doc: ProductDoc = {
@@ -202,6 +205,8 @@ export interface PickerCard {
   href?: string;
   /** buy: có thể thanh toán bằng số dư; quote: chỉ yêu cầu tư vấn; budget: nạp ngân sách quảng cáo; other: khác */
   mode: 'buy' | 'quote' | 'budget' | 'other';
+  /** V4.9: khóa học đang mở đăng ký trước (chưa thu tiền): khung đặt ghi "Đăng ký trước", không cho gửi trùng */
+  preorder?: boolean;
   products: PickerProduct[];
   /**
    * Gói cũ đã thay (pricing.ts `retired`, V4.8): KHÔNG hiện trong ô chọn đặt mới, nhưng vẫn nằm trong dữ liệu ô chọn
@@ -271,6 +276,7 @@ export const pickerGroups = (lang: Lang): PickerGroup[] => {
       mode: products.length ? 'buy' : 'quote',
       products,
       ...(plan.retired ? { retired: true } : {}),
+      ...(plan.preorder ? { preorder: true } : {}),
     };
   };
   return groups

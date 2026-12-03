@@ -43,6 +43,24 @@ const requestAlert = byId('request-alert');
 const requestStatus = byId('request-status');
 
 let selectedId = '';
+let lastDetailId = '';
+
+/* V4.9: khung gửi của khóa học đăng ký trước */
+const consultTitle = requestForm.querySelector<HTMLElement>('.svc-consult-title')!;
+const consultTitleDefault = consultTitle.textContent ?? '';
+const sendButton = requestForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+// setBusy() thay nút bằng bản sao → luôn tìm lại nhãn trong nút, không giữ tham chiếu cũ
+const sendLabel = () => requestForm.querySelector<HTMLElement>('.svc-send-label');
+const sendLabelDefault = sendLabel()?.textContent ?? '';
+const setSendLabel = (t: string) => {
+  const el = sendLabel();
+  if (el) el.textContent = t;
+};
+/** id khóa đã gửi đăng ký trước trong phiên này (trước khi danh sách nạp lại xong) */
+const sentPreorders = new Set<string>();
+/** Khách đã có yêu cầu (chưa hủy) cho khóa này → không gửi trùng */
+const alreadyPreordered = (planId: string) =>
+  sentPreorders.has(planId) || state.requests.some((r) => r.planId === planId && r.status !== 'cancelled');
 const qty = new Map<string, number>();
 
 /** Yêu cầu tư vấn dùng id gói trong firestore.rules (planIds); thẻ "Nạp ngân sách" → gói tài khoản Agency. */
@@ -284,12 +302,22 @@ const renderDetail = () => {
   detailTitle.textContent = card.name;
   rPlan.value = planIdFor(card.id);
   rNoteOptional.hidden = card.mode === 'other';
-  say(requestAlert, '');
-  say(requestStatus, '');
+  // Chỉ xóa thông báo khi đổi sang thẻ khác (vẽ lại cùng thẻ sau khi gửi thì giữ câu xác nhận)
+  if (lastDetailId !== card.id) {
+    say(requestAlert, '');
+    say(requestStatus, '');
+    lastDetailId = card.id;
+  }
+  const pre = Boolean(card.preorder);
+  // Nhãn khung gửi: khóa học đăng ký trước → "Đăng ký trước"; còn lại giữ chữ gốc của trang
+  consultTitle.textContent = pre ? tx('preorderTitle') : consultTitleDefault;
+  const done = pre && alreadyPreordered(card.id);
+  setSendLabel(pre ? (done ? tx('preorderDone') : tx('preorderTitle')) : sendLabelDefault);
+  if (sendButton) sendButton.disabled = done;
 
   const parts: (Node | null)[] = [
     h('p', { class: 'svc-summary', text: card.summary }),
-    h('p', { class: 'svc-price' }, h('span', { text: `${tx('priceGuide')}: ` }), h('strong', { text: card.priceLine })),
+    h('p', { class: 'svc-price' }, h('span', { text: `${tx(pre ? 'preorderPrice' : 'priceGuide')}: ` }), h('strong', { text: card.priceLine })),
   ];
   if (card.features.length) parts.push(h('ul', { class: 'checklist svc-features' }, ...card.features.slice(0, 5).map((f) => h('li', { text: f }))));
   if (card.href) parts.push(h('a', { class: 'text-link svc-more', href: card.href }, tx('seeDetails'), icon('arrow')));
@@ -302,7 +330,7 @@ const renderDetail = () => {
     parts.push(budgetForm());
     requestForm.hidden = true;
   } else {
-    parts.push(h('p', { class: 'svc-quote' }, icon('info'), h('span', { text: tx('quoteOnly') })));
+    parts.push(h('p', { class: 'svc-quote' }, icon('info'), h('span', { text: tx(pre ? 'preorderNote' : 'quoteOnly') })));
     requestForm.hidden = false;
   }
   detailBody.replaceChildren(...parts.filter((p): p is Node => p !== null));
@@ -328,6 +356,9 @@ requestForm.addEventListener('submit', async (event) => {
     say(requestAlert, m('planRequired'));
     return;
   }
+  const card = allCards.find((c) => c.id === selectedId);
+  // Đã đăng ký trước khóa này: chặn gửi trùng ở giao diện (luật không đổi)
+  if (card?.preorder && alreadyPreordered(card.id)) return;
   checkLength(rNote, MAX_NOTE);
   if (!rNote.value && rPlan.value === 'other') fieldError(rNote, m('noteRequiredOther'));
   checkLength(rContact, MAX_TEXT);
@@ -349,12 +380,18 @@ requestForm.addEventListener('submit', async (event) => {
     await addDoc(collection(db, 'requests'), data);
     rNote.value = '';
     updateNoteCount();
-    say(requestStatus, m('requestSent'));
+    say(requestStatus, card?.preorder ? tx('preorderSent') : m('requestSent'));
+    if (card?.preorder) sentPreorders.add(card.id);
     void reload('requests');
   } catch (err) {
     say(requestAlert, dataErrorMessage(err));
   } finally {
     setBusy(submit, false);
+    // khóa nút "Đã đăng ký trước" ngay, không chờ nạp lại danh sách (sau setBusy vì setBusy trả nút về như cũ)
+    if (card?.preorder && sentPreorders.has(card.id)) {
+      setSendLabel(tx('preorderDone'));
+      if (submit) submit.disabled = true;
+    }
   }
 });
 
@@ -402,6 +439,9 @@ const cancelControls = (item: ServiceRequest, li: HTMLLIElement): HTMLDivElement
         li.replaceWith(updated);
         updated.focus();
         say(requestsStatus, m('requestCancelled'));
+        // hủy đăng ký trước → cho đăng ký lại
+        sentPreorders.delete(item.planId);
+        if (selectedId === item.planId) renderDetail();
       } catch (err) {
         say(requestsAlert, dataErrorMessage(err));
         showStart(true);
@@ -427,7 +467,10 @@ const renderRequests = () => {
 };
 
 on(['requests'], () => {
-  if (isVisible('services')) renderRequests();
+  if (isVisible('services')) {
+    renderRequests();
+    if (selectedId) renderDetail();
+  }
 });
 on(['products', 'wallet'], () => {
   if (isVisible('services') && selectedId) renderDetail();

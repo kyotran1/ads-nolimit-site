@@ -207,6 +207,18 @@ const text = {
   orConsult: { vi: 'Chưa chắc gói nào hợp? Gửi yêu cầu tư vấn miễn phí.', en: 'Not sure which option fits? Ask for a free consultation.' },
   seeDetails: { vi: 'Xem chi tiết dịch vụ', en: 'See service details' },
   priceGuide: { vi: 'Giá tham khảo', en: 'Guide price' },
+  // V4.9: khóa học đang mở đăng ký trước (thẻ có cờ preorder)
+  preorderNote: {
+    vi: 'Đang mở đăng ký trước — chưa thu tiền. Gửi đăng ký, ADS-Nolimit sẽ báo bạn khi khóa học mở.',
+    en: 'Pre-registration open — no payment taken yet. Pre-register and ADS-Nolimit will tell you when the course opens.',
+  },
+  preorderPrice: { vi: 'Học phí khi mở bán', en: 'Fee when sales open' },
+  preorderTitle: { vi: 'Đăng ký trước', en: 'Pre-register' },
+  preorderDone: { vi: 'Đã đăng ký trước', en: 'Already pre-registered' },
+  preorderSent: {
+    vi: 'Đã ghi nhận đăng ký trước. ADS-Nolimit sẽ báo ngày mở học cho bạn.',
+    en: 'Your pre-registration is recorded. ADS-Nolimit will tell you the start date.',
+  },
 
   // khóa học
   lessonsCount: { vi: '{n} bài học', en: '{n} lessons' },

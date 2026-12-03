@@ -130,7 +130,7 @@ const copy = {
         </div>
         <Field id="r-contact" name="contact" label={copy.contactPref} optional={copy.optional} maxlength={120} hint={copy.contactHint} />
         <div class="acc-actions">
-          <button type="submit" class="btn btn-primary"><Icon name="mail" />{copy.send}</button>
+          <button type="submit" class="btn btn-primary"><Icon name="mail" /><span class="svc-send-label">{copy.send}</span></button>
         </div>
         <div id="request-status" class="auth-alert" role="status"></div>
       </form>

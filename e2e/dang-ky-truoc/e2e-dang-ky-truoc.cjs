@@ -12,10 +12,22 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('ĐẠT  ', m); } else { fail++; console.log('KHÔNG', m); } };
 
 const cases = [
-  { lang: 'vi', page: '/khoa-hoc/lam-chu-ai-agent/', id: 'khoa-ai-agent', name: 'Làm chủ AI Agent trong 14 ngày', account: '/tai-khoan/' },
-  { lang: 'vi', page: '/khoa-hoc/me-bim-xay-kenh-tiktok/', id: 'khoa-me-bim-tiktok', name: 'Mẹ bỉm xây kênh TikTok cùng AI', account: '/tai-khoan/' },
-  { lang: 'en', page: null, id: 'khoa-me-bim-tiktok', name: 'Moms Building a TikTok Channel with AI', account: '/en/account/' },
+  { lang: 'vi', page: '/khoa-hoc/lam-chu-ai-agent/', id: 'khoa-ai-agent', name: 'Làm chủ AI Agent trong 14 ngày', account: '/tai-khoan/', price: ['899.000đ', '350.000đ/tháng'] },
+  { lang: 'vi', page: '/khoa-hoc/me-bim-xay-kenh-tiktok/', id: 'khoa-me-bim-tiktok', name: 'Mẹ bỉm xây kênh TikTok cùng AI', account: '/tai-khoan/', price: ['2.999.999đ', '699.999đ/tháng'] },
+  { lang: 'en', page: null, id: 'khoa-me-bim-tiktok', name: 'Moms Building a TikTok Channel with AI', account: '/en/account/', price: ['2,999,999 VND', '699,999 VND/month'] },
 ];
+// Chữ mong đợi ở khung đặt của thẻ khóa học (Q1 kiểm tra độc lập V4.9)
+const T = {
+  vi: { label: 'Đang mở đăng ký trước — chưa thu tiền', priceLabel: 'Học phí khi mở bán', button: 'Đăng ký trước', done: 'Đã đăng ký trước', sent: 'Đã ghi nhận đăng ký trước. ADS-Nolimit sẽ báo ngày mở học cho bạn.', quote: 'báo giá theo nhu cầu' },
+  en: { label: 'Pre-registration open — no payment taken yet', priceLabel: 'Fee when sales open', button: 'Pre-register', done: 'Already pre-registered', sent: 'Your pre-registration is recorded. ADS-Nolimit will tell you the start date.', quote: 'quoted to fit your needs' },
+};
+const detail = (page) => page.evaluate(() => ({
+  text: document.getElementById('svc-detail').innerText,
+  title: document.querySelector('#request-form .svc-consult-title').textContent.trim(),
+  button: document.querySelector('#request-form .svc-send-label').textContent.trim(),
+  disabled: document.querySelector('#request-form button[type="submit"]').disabled,
+  status: document.getElementById('request-status').textContent.trim(),
+}));
 
 (async () => {
   await emu.clear();
@@ -59,6 +71,11 @@ const cases = [
     }));
     ok(sel.checked.join() === c.id && sel.formShown && sel.plan === c.id, `${c.lang}: thẻ ${c.id} được chọn sẵn, hiện khung gửi yêu cầu (planId=${sel.plan})`);
     ok(sel.buyButtons === 0, `${c.lang}: không có nút thanh toán bằng số dư cho khóa học`);
+    const tt = T[c.lang];
+    const d0 = await detail(page);
+    ok(d0.text.includes(tt.label) && !d0.text.includes(tt.quote), `${c.lang}: khung đặt ghi "${tt.label}", không còn câu "báo giá theo nhu cầu"`);
+    ok(d0.text.includes(tt.priceLabel) && c.price.every((p) => d0.text.includes(p)) && !/\$|USD/.test(d0.text), `${c.lang}: "${tt.priceLabel}" ${c.price.join(' + ')}, không USD`);
+    ok(d0.title === tt.button && d0.button === tt.button && !d0.disabled, `${c.lang}: tiêu đề khung và nút ghi "${tt.button}" (${d0.title} / ${d0.button})`);
 
     // 3) Gửi yêu cầu
     await page.fill('#r-note', 'Đăng ký trước khóa học (kiểm thử)');
@@ -68,6 +85,19 @@ const cases = [
     ok(reqs.length === 1 && reqs[0].planId === c.id && reqs[0].status === 'new' && reqs[0].lang === c.lang, `${c.lang}: Firestore requests/ có 1 yêu cầu planId=${reqs[0]?.planId} status=${reqs[0]?.status} lang=${reqs[0]?.lang}`);
     const listed = await page.evaluate(() => document.getElementById('req-list').innerText);
     ok(listed.includes(c.name), `${c.lang}: "Yêu cầu tư vấn đã gửi" hiện tên khóa "${c.name}"`);
+    const d1 = await detail(page);
+    ok(d1.status === tt.sent, `${c.lang}: câu xác nhận "${d1.status}"`);
+    ok(d1.button === tt.done && d1.disabled, `${c.lang}: nút thành "${tt.done}" và bị khóa`);
+    // bấm lại (gửi trùng) → không có yêu cầu thứ hai
+    await page.$eval('#request-form', (f) => f.requestSubmit());
+    await page.waitForTimeout(1500);
+    ok((await emu.all('requests')).filter((x) => x.uid === u.uid).length === 1, `${c.lang}: gửi lại không tạo yêu cầu trùng`);
+    // mở lại trang: vẫn "Đã đăng ký trước"
+    await page.goto(BASE + target, { waitUntil: 'load' });
+    await page.waitForSelector('#acc-app:not([hidden])');
+    await page.waitForTimeout(2000);
+    const d2 = await detail(page);
+    ok(d2.button === tt.done && d2.disabled, `${c.lang}: mở lại trang vẫn "${tt.done}"`);
     ok(!errs.length, `${c.lang}: không lỗi JS ${errs.join(' | ')}`);
     await ctx.close();
   }
