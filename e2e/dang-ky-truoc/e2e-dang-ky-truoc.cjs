@@ -66,7 +66,7 @@ const cases = [
     await page.waitForTimeout(2500);
     const reqs = (await emu.all('requests')).filter((d) => d.uid === u.uid);
     ok(reqs.length === 1 && reqs[0].planId === c.id && reqs[0].status === 'new' && reqs[0].lang === c.lang, `${c.lang}: Firestore requests/ có 1 yêu cầu planId=${reqs[0]?.planId} status=${reqs[0]?.status} lang=${reqs[0]?.lang}`);
-    const listed = await page.evaluate(() => document.querySelector('[data-view="services"]').innerText);
+    const listed = await page.evaluate(() => document.getElementById('req-list').innerText);
     ok(listed.includes(c.name), `${c.lang}: "Yêu cầu tư vấn đã gửi" hiện tên khóa "${c.name}"`);
     ok(!errs.length, `${c.lang}: không lỗi JS ${errs.join(' | ')}`);
     await ctx.close();

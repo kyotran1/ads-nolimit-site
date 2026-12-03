@@ -32,7 +32,8 @@ const ok = (c, m) => { if (c) { pass++; console.log('ĐẠT  ', m); } else { fai
     await page.waitForTimeout(1500);
     const cards = await page.evaluate(() => [...document.querySelectorAll('#svc-picker [data-card]')].map((e) => e.dataset.card));
     ok(!cards.includes('ai-starter'), `${lang}: ô chọn dịch vụ không có gói cũ ai-starter (${cards.join(', ')})`);
-    ok(cards.includes('ai-sales') && cards.includes('other') && cards.length === 8, `${lang}: còn đủ 8 thẻ khác`);
+    const expected = ['ai-sales', 'ads', 'agency-account', 'ad-budget', 'automation', 'web', 'training', 'khoa-ai-agent', 'khoa-me-bim-tiktok', 'other'];
+    ok(expected.every((id) => cards.includes(id)) && cards.length === expected.length, `${lang}: còn đủ ${expected.length} thẻ khác (kể cả 2 khóa học V4.9)`);
 
     // 2) Yêu cầu cũ hiện đúng tên gói (không hiện id thô)
     const reqText = await page.evaluate(() => document.querySelector('[data-view="services"]').innerText);
