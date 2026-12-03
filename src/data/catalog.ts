@@ -199,6 +199,11 @@ export interface PickerCard {
   /** buy: có thể thanh toán bằng số dư; quote: chỉ yêu cầu tư vấn; budget: nạp ngân sách quảng cáo; other: khác */
   mode: 'buy' | 'quote' | 'budget' | 'other';
   products: PickerProduct[];
+  /**
+   * Gói cũ đã thay (pricing.ts `retired`, V4.8): KHÔNG hiện trong ô chọn đặt mới, nhưng vẫn nằm trong dữ liệu ô chọn
+   * để đơn hàng / yêu cầu cũ còn hiện đúng tên. Bảng products/ (catalogProducts) không đổi → không phải "Đồng bộ bảng giá".
+   */
+  retired?: boolean;
 }
 
 export interface PickerGroup {
@@ -260,6 +265,7 @@ export const pickerGroups = (lang: Lang): PickerGroup[] => {
       href: plan.href,
       mode: products.length ? 'buy' : 'quote',
       products,
+      ...(plan.retired ? { retired: true } : {}),
     };
   };
   return groups

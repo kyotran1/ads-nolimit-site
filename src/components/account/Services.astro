@@ -71,7 +71,7 @@ const copy = {
               {g.label}
             </h2>
             <div class="picker-cards">
-              {g.cards.map((c) => (
+              {g.cards.filter((c) => !c.retired).map((c) => (
                 <div
                   class:list={['pick-card', tones[c.group]]}
                   role="radio"

@@ -57,7 +57,8 @@ const setTabStops = () => {
 
 export const selectCard = (id: string, opts: { focus?: boolean; scroll?: boolean } = {}) => {
   const card = allCards.find((c) => c.id === id);
-  if (!card) return;
+  // Gói cũ đã thay (vd ?plan=ai-starter từ link cũ): không có thẻ trên trang → không chọn
+  if (!card || card.retired) return;
   selectedId = id;
   cardEls.forEach((el) => {
     const on = el.dataset.card === id;
