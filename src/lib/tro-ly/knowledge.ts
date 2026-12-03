@@ -111,6 +111,11 @@ export const knowledgeText = (lang: Lang): string => {
     lines.push(`- ${pilot.title}: ${pilot.text}`);
     lines.push(lang === 'vi' ? '- Ưu đãi thí điểm KHÔNG áp dụng cho 3 gói AI chốt đơn.' : '- The pilot offer does NOT apply to the 3 AI Sales Assistant plans.');
   }
+  lines.push(
+    lang === 'vi'
+      ? '- Gói AI chốt đơn: Nếu vượt số hội thoại của gói, ADS-Nolimit báo cho bạn và đề nghị gói phù hợp hơn cho tháng sau; không tự tính thêm phí.'
+      : '- AI Sales Assistant plans: If you go over your plan’s conversation limit, ADS-Nolimit lets you know and suggests a better-fitting plan for the next month; we never add extra charges on our own.',
+  );
   lines.push('', lang === 'vi' ? '## Hỏi đáp' : '## FAQ');
   const seen = new Set<string>();
   for (const item of faqList(lang)) {

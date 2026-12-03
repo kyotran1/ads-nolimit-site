@@ -83,15 +83,15 @@ const copy = {
       },
       {
         title: 'Chuyển người thật đúng lúc.',
-        text: 'Khách hỏi về sức khỏe, da, khiếu nại, đòi hoàn tiền, thanh toán, hoặc muốn gặp người: AI chuyển ngay cho nhân viên bạn chỉ định.',
+        text: 'Khách hỏi về sức khỏe, da, khiếu nại, đòi hoàn tiền, thanh toán, hoặc muốn gặp người: AI chuyển ngay cho nhân viên bạn chỉ định (ngoài giờ: ghi lại để nhân viên trả lời từ giờ làm việc kế tiếp).',
       },
       {
         title: 'Nói rõ là trợ lý AI.',
         text: 'Khi triển khai, trợ lý luôn giới thiệu mình là AI, và khách có thể yêu cầu gặp nhân viên bất cứ lúc nào.',
       },
       {
-        title: 'Xin đồng ý trước khi lưu số điện thoại.',
-        text: 'Khi triển khai, trợ lý sẽ hỏi khách đồng ý trước khi lưu số điện thoại, và lưu lại mỗi lần đồng ý làm bằng chứng cho shop. Câu xin đồng ý được luật sư rà soát trước khi chạy cho khách.',
+        title: 'Xin đồng ý trước khi lưu số điện thoại (gói Chuẩn trở lên).',
+        text: 'Khi triển khai, trợ lý sẽ hỏi khách đồng ý trước khi lưu số điện thoại, và lưu lại mỗi lần đồng ý làm bằng chứng cho shop. Câu xin đồng ý sẽ được luật sư rà soát trước khi chạy cho khách.',
       },
     ],
     demoTitle: 'Hội thoại minh họa: spa trên Messenger',
@@ -102,7 +102,7 @@ const copy = {
       'Lịch chỉ được "ghi nhận", nhân viên spa gọi xác nhận lại',
       'Câu hỏi về da, sức khỏe được chuyển cho người thật',
     ],
-    demoNote: 'Câu xin đồng ý trong hội thoại đã được rút gọn; câu thật đầy đủ hơn (thời hạn lưu, cách xóa, đường dẫn chính sách) và được luật sư rà soát trước khi chạy.',
+    demoNote: 'Hội thoại theo gói Chuẩn (gói Khởi động không lưu số điện thoại). Câu xin đồng ý trong hội thoại đã được rút gọn; câu thật đầy đủ hơn (thời hạn lưu, cách xóa, đường dẫn chính sách) và sẽ được luật sư rà soát trước khi chạy.',
     agentName: 'Spa Mẫu · trợ lý AI',
     chat: [
       { from: 'customer', text: 'Gội đầu dưỡng sinh bên mình giá sao vậy?', time: '22:10' },
@@ -128,8 +128,9 @@ const copy = {
     get: [
       'Tin nhắn được trả lời ngay cả ngoài giờ làm việc, theo đúng dữ liệu bạn duyệt.',
       'Nhân viên chỉ phải xử lý những ca cần người: tư vấn chuyên sâu, khiếu nại, thanh toán.',
-      'Danh sách khách để lại số điện thoại có đồng ý, kèm dịch vụ/sản phẩm họ quan tâm.',
-      'Báo cáo bằng tiếng Việt dễ hiểu: bao nhiêu khách nhắn, AI trả lời được bao nhiêu, bao nhiêu ca chuyển nhân viên và vì sao, bao nhiêu lịch/đơn được ghi nhận, câu nào AI chưa trả lời được để bạn bổ sung.',
+      'Danh sách khách để lại số điện thoại có đồng ý, kèm dịch vụ/sản phẩm họ quan tâm (gói Chuẩn trở lên).',
+      'Báo cáo bằng tiếng Việt dễ hiểu (cuối tuần ở gói Khởi động, cuối ngày từ gói Chuẩn): bao nhiêu khách nhắn, AI trả lời được bao nhiêu, bao nhiêu ca chuyển nhân viên và vì sao, câu nào AI chưa trả lời được để bạn bổ sung.',
+      'Số tin nhắn quảng cáo mang về và số lịch/đơn AI ghi nhận (gói Trọn gói kèm quảng cáo).',
       'Kịch bản được chỉnh lại hằng tháng (gói Chuẩn trở lên).',
     ],
     promise:
@@ -159,6 +160,7 @@ const copy = {
     recommended: 'Khuyên dùng',
     planCta: 'Tư vấn gói này qua Zalo',
     notes: [
+      'Nếu vượt số hội thoại của gói, ADS-Nolimit báo cho bạn và đề nghị gói phù hợp hơn cho tháng sau; không tự tính thêm phí.',
       'Zalo OA (giai đoạn 2): muốn AI trả lời trên Zalo cần gói Zalo OA "Tăng trưởng" trở lên, giá theo bảng giá hiện hành của Zalo. Khoản này bạn trả trực tiếp cho Zalo, không phải phí của ADS-Nolimit.',
       `Cần nhiều kênh, tra tồn kho, tạo đơn nháp? Xem gói <a href="${agentPage}">AI Agent Bán hàng</a> làm theo yêu cầu, hoặc <a href="${pricing}">bảng giá đầy đủ</a>.`,
     ],
@@ -178,7 +180,7 @@ const copy = {
       },
       {
         q: 'Số điện thoại khách được xử lý thế nào?',
-        a: `Khi triển khai, AI sẽ hỏi khách đồng ý trước khi lưu, nói rõ mục đích và cách xóa. Shop là bên quyết định dữ liệu, ADS-Nolimit xử lý theo hợp đồng và không dùng dữ liệu của bạn cho mục đích khác. Khách có thể yêu cầu xóa dữ liệu bằng cách nhắn "XÓA DỮ LIỆU"; yêu cầu sẽ được chuyển cho shop xử lý. Xem <a href="${privacy}#ai-chot-don">chính sách bảo mật</a>.`,
+        a: `Gói Khởi động không lưu số điện thoại. Từ gói Chuẩn, khi triển khai, AI sẽ hỏi khách đồng ý trước khi lưu, nói rõ mục đích và cách xóa. Shop là bên quyết định dữ liệu, ADS-Nolimit xử lý theo hợp đồng và không dùng dữ liệu của bạn cho mục đích khác. Khách có thể yêu cầu xóa dữ liệu bằng cách nhắn "XÓA DỮ LIỆU"; yêu cầu sẽ được chuyển cho shop xử lý. Xem <a href="${privacy}#ai-chot-don">chính sách bảo mật</a>.`,
       },
       {
         q: 'Tôi có phải đưa mật khẩu Facebook không?',
@@ -190,7 +192,7 @@ const copy = {
       },
       {
         q: 'AI có tự nhắn chào hàng cho khách cũ không?',
-        a: 'Không. AI chỉ trả lời khi khách nhắn tới, theo quy định nhắn tin của Messenger. Tin khuyến mãi chỉ gửi cho khách đã đồng ý nhận riêng.',
+        a: 'Không. AI chỉ trả lời khi khách nhắn tới, theo quy định nhắn tin của Messenger. Các gói AI chốt đơn không gửi tin khuyến mãi.',
       },
       {
         q: 'Có dùng được cho Zalo không?',
@@ -250,15 +252,15 @@ const copy = {
       },
       {
         title: 'A real person steps in at the right time.',
-        text: 'Health or skin questions, complaints, refunds, payments, or a customer who wants a person: the AI hands over straight away to the staff member you choose.',
+        text: 'Health or skin questions, complaints, refunds, payments, or a customer who wants a person: the AI hands over straight away to the staff member you choose (outside working hours: it logs the chat for staff to answer from the next working hour).',
       },
       {
         title: 'Always clear that it is an AI assistant.',
         text: 'Once live, the assistant always introduces itself as an AI, and customers can ask for a member of staff at any time.',
       },
       {
-        title: 'Consent before saving a phone number.',
-        text: 'Once live, the assistant asks for consent before saving a phone number and records each consent as evidence for your shop. The consent wording is reviewed by a lawyer before it runs for any client.',
+        title: 'Consent before saving a phone number (Standard and above).',
+        text: 'Once live, the assistant asks for consent before saving a phone number and records each consent as evidence for your shop. The consent wording will be reviewed by a lawyer before it runs for any client.',
       },
     ],
     demoTitle: 'Illustrative conversation: a spa on Messenger',
@@ -269,7 +271,7 @@ const copy = {
       'Bookings are only "logged"; spa staff call to confirm',
       'Skin and health questions go to a real person',
     ],
-    demoNote: 'Translated from Vietnamese for this page. The consent message is shortened; the real one is longer (retention, how to delete, policy link) and reviewed by a lawyer before it runs.',
+    demoNote: 'Translated from Vietnamese for this page. This conversation follows the Standard plan (Starter does not save phone numbers). The consent message is shortened; the real one is longer (retention, how to delete, policy link) and will be reviewed by a lawyer before it runs.',
     agentName: 'Sample Spa · AI',
     chat: [
       { from: 'customer', text: 'How much is the herbal hair wash?', time: '22:10' },
@@ -295,8 +297,9 @@ const copy = {
     get: [
       'Messages answered straight away, even outside working hours, from the data you approve.',
       'Your staff only handle the chats that need a person: in-depth advice, complaints, payments.',
-      'A list of customers who left a phone number with consent, with the service or product they asked about.',
-      'Plain-language reports: chats received, chats handled by AI, hand-offs and why, bookings and orders logged, and the questions the AI could not answer so you can add them.',
+      'A list of customers who left a phone number with consent, with the service or product they asked about (Standard and above).',
+      'Plain-language reports (weekly on Starter, daily from Standard): chats received, chats handled by AI, hand-offs and why, and the questions the AI could not answer so you can add them.',
+      'Chats brought in by your ads and bookings or orders logged by the AI (Full package with ads).',
       'Scripts updated every month (Standard and above).',
     ],
     promise:
@@ -326,6 +329,7 @@ const copy = {
     recommended: 'Recommended',
     planCta: 'Ask about this plan',
     notes: [
+      'If you go over your plan’s conversation limit, ADS-Nolimit lets you know and suggests a better-fitting plan for the next month; we never add extra charges on our own.',
       'Zalo OA (phase 2): for the AI to reply on Zalo you need a Zalo OA "Growth" plan or higher, at Zalo’s current prices. You pay Zalo directly; it is not an ADS-Nolimit fee.',
       `Need several channels, stock lookups or draft orders? See the custom <a href="${agentPage}">AI Agent Sales</a> plan, or the <a href="${pricing}">full pricing</a>.`,
     ],
@@ -345,7 +349,7 @@ const copy = {
       },
       {
         q: 'How are customers’ phone numbers handled?',
-        a: `Once live, the AI will ask for consent before saving, and explain the purpose and how to delete it. Your shop decides how the data is used; ADS-Nolimit processes it under contract and never uses your data for anything else. Customers can ask for deletion by typing "DELETE MY DATA"; the request is passed to your shop. See our <a href="${privacy}#ai-chot-don">privacy policy</a>.`,
+        a: `The Starter plan does not save phone numbers. From Standard up, once live, the AI will ask for consent before saving, and explain the purpose and how to delete it. Your shop decides how the data is used; ADS-Nolimit processes it under contract and never uses your data for anything else. Customers can ask for deletion by typing "DELETE MY DATA"; the request is passed to your shop. See our <a href="${privacy}#ai-chot-don">privacy policy</a>.`,
       },
       {
         q: 'Do I have to give you my Facebook password?',
@@ -357,7 +361,7 @@ const copy = {
       },
       {
         q: 'Will the AI send sales messages to past customers?',
-        a: 'No. The AI only replies when a customer writes in, following Messenger’s messaging rules. Promotions only go to customers who have separately agreed to receive them.',
+        a: 'No. The AI only replies when a customer writes in, following Messenger’s messaging rules. The AI Sales Assistant plans do not send promotional messages.',
       },
       {
         q: 'Does it work on Zalo?',
