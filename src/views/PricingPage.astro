@@ -28,6 +28,7 @@ const groupIds: Record<string, string> = {
   'ai-chot-don-a': 'nhom-ai-chot-don',
   'ai-sales': 'nhom-ai-agent',
   ads: 'nhom-quang-cao',
+  training: 'nhom-dao-tao',
 };
 const groups: { name: string; id: string; plans: Plan[] }[] = [];
 for (const plan of plans) {
@@ -47,10 +48,11 @@ const copy = {
     lead: 'Giá công khai cho từng dịch vụ để bạn ước lượng trước. Với việc làm theo yêu cầu, ADS-Nolimit báo giá cụ thể sau buổi khảo sát miễn phí.',
     primary: 'Hỏi giá qua Zalo',
     jump: 'Đi tới nhóm dịch vụ',
-    othersTitle: 'Website và đào tạo',
+    othersTitle: 'Website & phần mềm',
     othersId: 'nhom-khac',
     planCta: 'Tư vấn gói này qua Zalo',
     planRequest: 'Gửi yêu cầu',
+    planPreorder: 'Đăng ký trước',
     ctaTitle: 'Chưa chắc gói nào hợp?',
     ctaText:
       'Nhắn Zalo cho ADS-Nolimit: bạn bán gì, khách nhắn qua kênh nào, mỗi ngày khoảng bao nhiêu tin. Chúng tôi gợi ý gói vừa đủ dùng.',
@@ -63,10 +65,11 @@ const copy = {
     lead: 'Public prices for every service, so you can estimate before we talk. For custom work, ADS-Nolimit sends an exact quote after a free assessment.',
     primary: 'Ask about pricing on Telegram',
     jump: 'Jump to a service group',
-    othersTitle: 'Websites and training',
+    othersTitle: 'Websites & software',
     othersId: 'nhom-khac',
     planCta: 'Ask about this plan',
     planRequest: 'Send a request',
+    planPreorder: 'Pre-register',
     ctaTitle: 'Not sure which plan fits?',
     ctaText:
       'Tell us what you sell, where customers message you and roughly how many messages you get a day. We will suggest the plan that is just enough.',
@@ -82,7 +85,7 @@ const cta = { href: primary.href, label: copy.planCta, external: true };
 const requestFor = (plan: Plan) =>
   plan.requestable ? {
   href: `${localize('/tai-khoan/', lang)}?plan=${plan.id}#${lang === 'en' ? 'services' : 'dich-vu'}`,
-  label: copy.planRequest,
+  label: plan.preorder ? copy.planPreorder : copy.planRequest,
 } : undefined;
 ---
 

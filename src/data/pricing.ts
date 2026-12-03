@@ -78,6 +78,13 @@ interface PlanSpec {
   requestable?: boolean;
   /** Gói khuyên dùng (nhãn "Khuyên dùng" trên trang AI chốt đơn) */
   recommended?: boolean;
+  /**
+   * Chỉ bán bằng tiếng Việt (V4.9, 2 khóa học): KHÔNG có giá USD, không hiện trên trang tiếng Anh
+   * (getListedPlans('en') bỏ qua); ở trang tài khoản tiếng Anh hiện giá VNĐ, link về /en/courses/.
+   */
+  viOnly?: boolean;
+  /** Đang mở đăng ký trước, chưa thu tiền: link gửi yêu cầu ghi "Đăng ký trước" */
+  preorder?: boolean;
 }
 
 /** Thuê bao tháng của 3 gói AI chốt đơn: nhãn dùng chung. */
@@ -85,6 +92,26 @@ const chotMonthly = { label: { vi: 'Thuê bao', en: 'Monthly' }, unit: { vi: '/t
 const chotGroup: Text = { vi: 'AI chốt đơn (Messenger)', en: 'AI Sales Assistant (Messenger)' };
 /** AI Agent nhiều kênh + tự động hóa: dịch vụ làm theo yêu cầu, gom chung một nhóm trên trang Bảng giá. */
 const customGroup: Text = { vi: 'AI Agent & tự động hóa theo yêu cầu', en: 'Custom AI agents & automation' };
+
+/* ---------- V4.9: chữ dùng chung của 2 khóa học ---------- */
+const trainingGroup: Text = { vi: 'Đào tạo', en: 'Training' };
+const preorderLabel: Text = { vi: 'Đang mở đăng ký trước — chưa thu tiền', en: 'Pre-registration open — no payment taken yet' };
+const toolsFree: PriceSpec = {
+  label: { vi: 'Bộ công cụ AI', en: 'AI tools' },
+  text: { vi: 'Miễn phí 1 tháng đầu', en: 'Free for the first month' },
+};
+const toolsMonthly = {
+  label: { vi: 'Từ tháng 2, nếu dùng tiếp', en: 'From month 2, if you continue' },
+  unit: { vi: '/tháng', en: '/month' },
+};
+const noAutoCharge: Text = {
+  vi: 'Không tự trừ tiền. Hết tháng miễn phí, công cụ tạm khóa; muốn dùng tiếp thì bạn tự nạp và bấm gia hạn. Video và tài liệu giữ mãi.',
+  en: 'No automatic charges. When the free month ends the tools pause; to keep using them you top up and renew yourself. Videos and materials stay yours.',
+};
+const startDate: Text = {
+  vi: 'Dự kiến mở học: đầu năm 2027. Người đăng ký trước được báo ngày cụ thể.',
+  en: 'Expected start: early 2027. Pre-registered learners will be told the exact date.',
+};
 
 const specs: PlanSpec[] = [
   {
@@ -326,7 +353,7 @@ const specs: PlanSpec[] = [
   {
     id: 'training',
     name: { vi: 'Đào tạo AI cho chủ shop', en: 'AI training for shop owners' },
-    group: { vi: 'Đào tạo', en: 'Training' },
+    group: trainingGroup,
     summary: {
       vi: 'Workshop 1 buổi, mang về bộ mẫu câu lệnh dùng được ngay.',
       en: 'A one-session workshop. You leave with prompt templates you can use right away.',
@@ -335,9 +362,81 @@ const specs: PlanSpec[] = [
     features: [
       { vi: 'Workshop 1 buổi', en: 'One-session workshop' },
       { vi: 'Kèm bộ mẫu câu lệnh', en: 'Set of prompt templates included' },
+      {
+        vi: 'Học trực tiếp có người hướng dẫn (khác với khóa tự học qua video)',
+        en: 'Taught live by an instructor (unlike the self-paced video courses)',
+      },
     ],
     href: '/bang-gia/#training',
     showOnHome: true,
+  },
+  // ---------- V4.9: 2 khóa tự học qua video (Dự án D) — giai đoạn 1: đăng ký trước, CHƯA thu tiền ----------
+  // Giá đúng lời Chủ tịch 04/12/2026. Không có giá USD (viOnly). Không có trong catalog.ts (không bán bằng số dư).
+  {
+    id: 'khoa-ai-agent',
+    name: { vi: 'Làm chủ AI Agent trong 14 ngày', en: 'Master AI Agents in 14 Days' },
+    group: trainingGroup,
+    summary: {
+      vi: 'Khóa tự học qua video: 15 video + tài liệu, kèm bộ công cụ AI của ADS-Nolimit.',
+      en: 'Self-paced video course in Vietnamese: 15 videos and materials, with ADS-Nolimit’s AI tools.',
+    },
+    prices: [
+      { label: { vi: 'Học phí', en: 'Course fee' }, amount: 899_000 },
+      { ...toolsFree },
+      { ...toolsMonthly, amount: 350_000 },
+    ],
+    limit: preorderLabel,
+    features: [
+      {
+        vi: '15 video bài giảng và tài liệu (thẻ công thức, mẫu câu lệnh, bảng tính): giữ mãi',
+        en: '15 video lessons and materials (prompt cards, templates, spreadsheets): yours to keep',
+      },
+      {
+        vi: 'Bộ công cụ AI miễn phí 1 tháng đầu, tính từ ngày kích hoạt; phí tháng là cho phần mềm và công cụ, không phải cho video',
+        en: 'AI tools free for the first month from activation; the monthly fee covers software and tools, not the videos',
+      },
+      noAutoCharge,
+      startDate,
+    ],
+    href: '/khoa-hoc/lam-chu-ai-agent/',
+    showOnHome: false,
+    viOnly: true,
+    preorder: true,
+  },
+  {
+    id: 'khoa-me-bim-tiktok',
+    name: { vi: 'Mẹ bỉm xây kênh TikTok cùng AI', en: 'Moms Building a TikTok Channel with AI' },
+    group: trainingGroup,
+    summary: {
+      vi: 'Khóa tự học qua video: 20 video + tài liệu + 5 công cụ AI. Không cam kết lượt xem, người theo dõi hay thu nhập.',
+      en: 'Self-paced video course in Vietnamese: 20 videos, materials and 5 AI tools. No promise of views, followers or income.',
+    },
+    prices: [
+      { label: { vi: 'Học phí', en: 'Course fee' }, amount: 2_999_999 },
+      { ...toolsFree },
+      { ...toolsMonthly, amount: 699_999 },
+    ],
+    limit: preorderLabel,
+    features: [
+      {
+        vi: '20 video bài giảng và tài liệu (thẻ công thức, mẫu câu lệnh, bảng tính): giữ mãi',
+        en: '20 video lessons and materials (prompt cards, templates, spreadsheets): yours to keep',
+      },
+      {
+        vi: '5 công cụ AI; công cụ tạo video từ 1 ảnh có hạn mức (dự kiến 10 lượt trong tháng miễn phí, 20 lượt mỗi tháng trả phí, tối đa 3 lượt/ngày; con số chốt khi mở bán)',
+        en: '5 AI tools; the one-photo product video tool has a limit (planned: 10 runs in the free month, 20 per paid month, up to 3 a day; final numbers set at launch)',
+      },
+      {
+        vi: 'Bộ công cụ AI miễn phí 1 tháng đầu, tính từ ngày kích hoạt; mua cả hai khóa chỉ trả một phí tháng 699.999đ cho toàn bộ công cụ',
+        en: 'AI tools free for the first month from activation; buy both courses and one monthly fee of 699,999 VND covers all tools',
+      },
+      noAutoCharge,
+      startDate,
+    ],
+    href: '/khoa-hoc/me-bim-xay-kenh-tiktok/',
+    showOnHome: false,
+    viOnly: true,
+    preorder: true,
   },
 ];
 
@@ -368,6 +467,8 @@ export interface Plan {
   /** Có link "Gửi yêu cầu" ở trang tài khoản */
   requestable: boolean;
   recommended: boolean;
+  viOnly: boolean;
+  preorder: boolean;
   /** Dòng giá thuê bao/duy trì hằng tháng đầu tiên (đơn vị /tháng, /month), nếu có */
   monthly?: PriceLine;
 }
@@ -389,19 +490,27 @@ const toPlan = (spec: PlanSpec, lang: Lang): Plan => ({
     label: p.label[lang],
     value:
       p.amount !== undefined
-        ? `${p.from ? `${fromWord[lang]} ` : ''}${money({ amount: p.amount, usd: requireUsd(spec.id, p) }, lang)}`
+        ? `${p.from ? `${fromWord[lang]} ` : ''}${
+            spec.viOnly
+              ? lang === 'en'
+                ? `${new Intl.NumberFormat('en-US').format(p.amount)} VND` // khóa học: không công bố giá USD
+                : vnd(p.amount)
+              : money({ amount: p.amount, usd: requireUsd(spec.id, p) }, lang)
+          }`
         : (p.text?.[lang] ?? ''),
     unit: p.unit?.[lang],
     bare: p.bare,
   })),
   limit: spec.limit?.[lang],
   features: spec.features.map((f) => f[lang]),
-  href: localize(spec.href, lang),
+  href: spec.viOnly && lang === 'en' ? localize('/khoa-hoc/', lang) : localize(spec.href, lang),
   showOnHome: spec.showOnHome,
   pilot: Boolean(spec.pilot),
   retired: Boolean(spec.retired),
   requestable: spec.requestable !== false,
   recommended: Boolean(spec.recommended),
+  viOnly: Boolean(spec.viOnly),
+  preorder: Boolean(spec.preorder),
 });
 
 /** Thêm dòng giá hằng tháng (tìm theo đơn vị, không theo vị trí trong `prices`). */
@@ -414,7 +523,8 @@ const withMonthly = (plan: Plan, spec: PlanSpec, lang: Lang): Plan => {
 export const getPlans = (lang: Lang = 'vi'): Plan[] => specs.map((s) => withMonthly(toPlan(s, lang), s, lang));
 
 /** Gói hiện trên trang công khai (bảng giá, trang chủ, trợ lý AI): bỏ gói cũ `retired`. */
-export const getListedPlans = (lang: Lang = 'vi'): Plan[] => getPlans(lang).filter((p) => !p.retired);
+export const getListedPlans = (lang: Lang = 'vi'): Plan[] =>
+  getPlans(lang).filter((p) => !p.retired && !(lang === 'en' && p.viOnly));
 
 export const getPlan = (id: string, lang: Lang = 'vi'): Plan => {
   const spec = specs.find((p) => p.id === id);

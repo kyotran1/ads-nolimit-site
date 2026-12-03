@@ -80,6 +80,10 @@ const cards: CardSpec[] = [
     icon: 'school',
     sellable: [{ id: 'training-workshop', priceIndex: 0, maxQty: 20, qtyUnit: { vi: 'người', en: 'people' } }],
   },
+  // V4.9: 2 khóa học, giai đoạn 1 chỉ đăng ký trước → thẻ KHÔNG có `sellable` (chỉ "Gửi yêu cầu", không thanh toán
+  // bằng số dư, không thêm gì vào products/). Id phải có trong planIds() của firestore.rules.
+  { id: 'khoa-ai-agent', group: 'training', icon: 'school' },
+  { id: 'khoa-me-bim-tiktok', group: 'training', icon: 'school' },
   { id: 'other', group: 'other', icon: 'spark' },
 ];
 
@@ -259,7 +263,8 @@ export const pickerGroups = (lang: Lang): PickerGroup[] => {
       group: spec.group,
       icon: spec.icon,
       name: plan.name,
-      summary: plan.summary,
+      // Khóa học đăng ký trước: nhãn "Đang mở đăng ký trước — chưa thu tiền" đứng đầu
+      summary: plan.preorder && plan.limit ? `${plan.limit}. ${plan.summary}` : plan.summary,
       priceLine: priceInline(plan, lang),
       features: plan.features,
       href: plan.href,
