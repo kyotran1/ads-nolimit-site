@@ -58,6 +58,10 @@ const { title, lead, kicker } = Astro.props;
     font-size: 0.9375rem;
     color: var(--green-ink);
   }
+  /* Giao diện sáng: chữ xanh lá trên nền tím nhạt của đầu trang chỉ đạt 3,8 → dùng màu chữ phụ (C.15). */
+  :global(:root[data-theme='light']) .kicker {
+    color: var(--text-2);
+  }
 
   .page-lead {
     margin-top: 1.25rem;
