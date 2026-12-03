@@ -427,8 +427,8 @@ const specs: PlanSpec[] = [
         en: '5 AI tools; the one-photo product video tool has a limit (planned: 10 runs in the free month, 20 per paid month, up to 3 a day; final numbers set at launch)',
       },
       {
-        vi: 'Bộ công cụ AI miễn phí 1 tháng đầu, tính từ ngày kích hoạt; mua cả hai khóa chỉ trả một phí tháng 699.999đ cho toàn bộ công cụ',
-        en: 'AI tools free for the first month from activation; buy both courses and one monthly fee of 699,999 VND covers all tools',
+        vi: 'Bộ công cụ AI miễn phí 1 tháng đầu, tính từ ngày kích hoạt; phí tháng là cho phần mềm và công cụ tạo video, không phải cho video bài giảng',
+        en: 'AI tools free for the first month from activation; the monthly fee covers software and the video tool, not the video lessons',
       },
       noAutoCharge,
       startDate,

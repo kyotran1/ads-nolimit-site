@@ -116,7 +116,7 @@ export const knowledgeText = (lang: Lang): string => {
   lines.push(
     lang === 'vi'
       ? '- 2 khóa học "Làm chủ AI Agent trong 14 ngày" và "Mẹ bỉm xây kênh TikTok cùng AI": ĐANG MỞ ĐĂNG KÝ TRƯỚC, CHƯA THU TIỀN, chưa có video. Dự kiến mở học đầu năm 2027; người đăng ký trước được báo ngày cụ thể. Đăng ký trước bằng nút "Đăng ký trước" (cần tài khoản) hoặc nhắn Zalo. Khóa học không cam kết thu nhập, lượt xem hay đơn hàng.'
-      : '- Two self-paced video courses (taught in Vietnamese only): pre-registration is open and NO payment is taken yet; no videos yet. Expected start early 2027. Prices are only published in VND on the Vietnamese pages. No promise of income, views or orders.',
+      : '- Two self-paced video courses (taught in Vietnamese only): pre-registration is open and NO payment is taken yet; no videos yet. Expected start early 2027. Course prices are in VND; there are no USD prices for the courses. No promise of income, views or orders.',
   );
   lines.push(
     lang === 'vi'
