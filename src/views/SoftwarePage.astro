@@ -9,7 +9,7 @@ import type { IconName } from '../components/Icon.astro';
 import { localize } from '../config/i18n';
 import { contact, links } from '../config/site';
 import type { Lang } from '../config/i18n';
-import { getPlan, priceInline } from '../data/pricing';
+import { getPlan, priceInline, monthlyText } from '../data/pricing';
 
 interface Props {
   lang: Lang;
@@ -43,7 +43,7 @@ const copy = {
   vi: {
     title: 'Công cụ & phần mềm AI | ADS-Nolimit',
     description:
-      'Công cụ và phần mềm AI của ADS-Nolimit: AI Agent, tự động hóa quy trình, phần mềm bán hàng online. ADS-NOLIMIT AI Office và hai phần mềm máy tính sắp ra mắt.',
+      'Công cụ AI của ADS-Nolimit: AI Agent, tự động hóa, phần mềm bán hàng online. ADS-NOLIMIT AI Office và hai phần mềm máy tính sắp ra mắt.',
     h1: 'Công cụ & phần mềm AI cho cá nhân và doanh nghiệp',
     lead: 'Những công cụ ADS-Nolimit đang cung cấp để bạn tự động hóa việc phức tạp, và các phần mềm do chính ADS-Nolimit phát triển, sắp ra mắt.',
     soonTitle: 'Phần mềm máy tính đang phát triển',
@@ -67,14 +67,15 @@ const copy = {
     soonSubject: (name: string) => `Đăng ký nhận tin ${name} của ADS-Nolimit`,
     soonBody: (name: string) => ['Chào ADS-Nolimit,', '', `Tôi muốn nhận tin khi ${name} ra mắt.`, '', 'Họ tên:', 'Số điện thoại / Zalo:', 'Lĩnh vực kinh doanh:'],
     soonFine: 'Email đăng ký chỉ dùng để báo tin ra mắt.',
+    soonBrands: 'Claude, ChatGPT, Gemini, Telegram, Zalo, Viber, Chrome là thương hiệu của chủ sở hữu tương ứng; phần mềm của ADS-Nolimit không liên kết với các hãng này.',
     toolsTitle: 'Đang cung cấp',
     tools: [
       {
         icon: 'chat',
         tone: 'tone-violet',
         title: 'AI Agent bán hàng & chăm sóc khách',
-        text: 'Trợ lý AI trả lời tin nhắn trên Messenger, Zalo OA, website theo tài liệu của doanh nghiệp.',
-        meta: `Từ gói ${chotA.name}: ${priceInline(chotA, lang)}`,
+        text: 'Trợ lý AI trả lời tin nhắn theo tài liệu của doanh nghiệp. Bắt đầu với Messenger; Zalo OA, website ở gói theo yêu cầu.',
+        meta: `Từ ${monthlyText(chotA)} (AI chốt đơn, Messenger)`,
         href: L('/giai-phap-ai-agent/'),
       },
       {
@@ -133,14 +134,15 @@ const copy = {
     soonSubject: (name: string) => `ADS-Nolimit launch updates: ${name}`,
     soonBody: (name: string) => ['Hello ADS-Nolimit,', '', `Please let me know when ${name} launches.`, '', 'Name:', 'Phone / Telegram / Zalo:', 'Line of business:'],
     soonFine: 'Your email is only used to tell you about the launch.',
+    soonBrands: 'Claude, ChatGPT, Gemini, Telegram, Zalo, Viber and Chrome are trademarks of their respective owners; ADS-Nolimit’s software is not affiliated with them.',
     toolsTitle: 'Available now',
     tools: [
       {
         icon: 'chat',
         tone: 'tone-violet',
         title: 'AI agents for sales & customer care',
-        text: 'An AI assistant that answers messages on Messenger, Zalo OA and your website, based on your business documents.',
-        meta: `From ${chotA.name}: ${priceInline(chotA, lang)}`,
+        text: 'An AI assistant that answers messages from your business documents. Start on Messenger; Zalo OA and your website come with custom plans.',
+        meta: `From ${monthlyText(chotA)} (AI Sales Assistant, Messenger)`,
         href: L('/giai-phap-ai-agent/'),
       },
       {
@@ -250,6 +252,7 @@ const privacyLabel = lang === 'en' ? 'Privacy policy' : 'Chính sách bảo mậ
           ))
         }
       </ul>
+      <p class="soon-brands">{copy.soonBrands}</p>
     </div>
   </section>
 
@@ -324,6 +327,11 @@ const privacyLabel = lang === 'en' ? 'Privacy policy' : 'Chính sách bảo mậ
     padding-top: 0.5rem;
   }
   .soon-fine {
+    font-size: 0.8125rem;
+    color: var(--text-3);
+  }
+  .soon-brands {
+    margin-top: 1.25rem;
     font-size: 0.8125rem;
     color: var(--text-3);
   }

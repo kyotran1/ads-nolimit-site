@@ -21,7 +21,7 @@ import type { IconName } from '../components/Icon.astro';
 import { site, links } from '../config/site';
 import { localize } from '../config/i18n';
 import type { Lang } from '../config/i18n';
-import { getPlan, priceInline } from '../data/pricing';
+import { getPlan, priceInline, monthlyText } from '../data/pricing';
 import { getFaq } from '../data/faq';
 
 interface Props {
@@ -32,6 +32,7 @@ const L = (href: string) => localize(href, lang);
 
 const ads = getPlan('ads', lang);
 const chotA = getPlan('ai-chot-don-a', lang);
+const fromChot = monthlyText(chotA);
 const automation = getPlan('automation', lang);
 const training = getPlan('training', lang);
 const web = getPlan('web', lang);
@@ -88,9 +89,9 @@ const copy = {
         tone: 'violet',
         icon: 'chat',
         title: 'AI Agent bán hàng & chăm sóc khách',
-        text: 'Trả lời tin nhắn trên Messenger, Zalo OA hoặc website theo tài liệu của chính bạn, kể cả lúc nửa đêm.',
-        points: ['Trả lời câu hỏi thường gặp', 'Xin số điện thoại, lưu khách vào Google Sheet', 'Báo khách mới qua Telegram/Zalo'],
-        price: `${chotA.name}: ${priceInline(chotA, lang)}`,
+        text: 'Trả lời tin nhắn theo tài liệu của chính bạn, kể cả lúc nửa đêm. Bắt đầu với Messenger; Zalo OA, website ở gói theo yêu cầu.',
+        points: ['Trả lời câu hỏi thường gặp', 'Chuyển nhân viên khi cần', 'Báo cáo định kỳ'],
+        price: `Từ ${fromChot} (AI chốt đơn, Messenger)`,
         href: L('/giai-phap-ai-agent/'),
       },
       {
@@ -116,7 +117,7 @@ const copy = {
       {
         icon: 'chat' as IconName,
         title: 'AI chốt đơn Messenger',
-        text: `Gói đóng gói sẵn: AI trả lời theo dữ liệu shop, chuyển nhân viên khi cần. Từ ${chotA.prices[1].value}${chotA.prices[1].unit}.`,
+        text: `Gói làm sẵn: AI trả lời theo dữ liệu shop, chuyển nhân viên khi cần. Từ ${fromChot}.`,
         href: L('/ai-chot-don/'),
       },
       {
@@ -212,9 +213,9 @@ const copy = {
         tone: 'violet',
         icon: 'chat',
         title: 'AI agents for sales & customer care',
-        text: 'Answers messages on Messenger, Zalo OA or your website using your own documents, even at midnight.',
-        points: ['Answers common questions', 'Collects phone numbers into Google Sheets', 'New-lead alerts via Telegram or Zalo'],
-        price: `${chotA.name}: ${priceInline(chotA, lang)}`,
+        text: 'Answers messages from your own documents, even at midnight. Start on Messenger; Zalo OA and your website come with custom plans.',
+        points: ['Answers common questions', 'Hands off to staff when needed', 'Regular reports'],
+        price: `From ${fromChot} (AI Sales Assistant, Messenger)`,
         href: L('/giai-phap-ai-agent/'),
       },
       {
@@ -240,7 +241,7 @@ const copy = {
       {
         icon: 'chat' as IconName,
         title: 'AI Sales Assistant for Messenger',
-        text: `A ready-made package: the AI answers from your shop’s data and hands off to staff when needed. From ${chotA.prices[1].value}${chotA.prices[1].unit}.`,
+        text: `A ready-made package: the AI answers from your shop’s data and hands off to staff when needed. From ${fromChot}.`,
         href: L('/ai-chot-don/'),
       },
       {
