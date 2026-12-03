@@ -1,0 +1,406 @@
+---
+/**
+ * Trang khóa học tự học qua video (V4.9, Dự án D) — chỉ tiếng Việt:
+ *   /khoa-hoc/lam-chu-ai-agent/        (gói khoa-ai-agent)
+ *   /khoa-hoc/me-bim-xay-kenh-tiktok/  (gói khoa-me-bim-tiktok)
+ * Giai đoạn 1: ĐĂNG KÝ TRƯỚC, CHƯA THU TIỀN. Nút chính → /tai-khoan/?plan=<id>#dich-vu (luồng "Gửi yêu cầu").
+ * Giá lấy từ src/data/pricing.ts. Không lời chứng thực, không số học viên, không ảnh người thật,
+ * không hứa thu nhập / lượt xem. Không ghi tên pháp nhân, không ghi thông tin chuyển khoản.
+ */
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
+import PlanCard from '../components/PlanCard.astro';
+import Faq from '../components/Faq.astro';
+import type { FaqItem } from '../data/faq';
+import CtaBand from '../components/CtaBand.astro';
+import Icon from '../components/Icon.astro';
+import { links, contact } from '../config/site';
+import { getPlan } from '../data/pricing';
+
+interface Props {
+  course: 'khoa-ai-agent' | 'khoa-me-bim-tiktok';
+}
+const { course } = Astro.props;
+const plan = getPlan(course, 'vi');
+const preorderHref = `/tai-khoan/?plan=${plan.id}#dich-vu`;
+const privacy = '/chinh-sach-bao-mat/#khoa-hoc';
+
+interface Copy {
+  title: string;
+  description: string;
+  h1: string;
+  lead: string;
+  sub?: string;
+  subNote?: string;
+  who: string[];
+  before?: { title: string; items: string[] };
+  get: string[];
+  tools?: { title: string; items: string[] };
+  outcomes: string[];
+  videos: { title?: string; items: string[] }[];
+  feeNote?: string;
+  faq: FaqItem[];
+  ctaTitle: string;
+  ctaText: string;
+}
+
+const noAuto =
+  'Không tự trừ tiền. Hết tháng miễn phí, công cụ tạm khóa; muốn dùng tiếp thì bạn tự nạp và bấm gia hạn. Video và tài liệu giữ mãi.';
+
+const data: Record<Props['course'], Copy> = {
+  'khoa-ai-agent': {
+    title: 'Khóa học Làm chủ AI Agent trong 14 ngày | ADS-Nolimit',
+    description:
+      'Khóa tự học 15 video + tài liệu, giao việc cho Claude, ChatGPT, Gemini đúng cách, kèm bộ công cụ AI miễn phí tháng đầu. Đang mở đăng ký trước, chưa thu tiền.',
+    h1: 'Làm chủ AI Agent trong 14 ngày',
+    lead: '15 video tự học từ cơ bản đến thành thạo, giúp bạn giao việc cho Claude, ChatGPT, Gemini đúng cách, kèm bộ công cụ AI của ADS-Nolimit dùng miễn phí tháng đầu.',
+    sub: 'AI Agent (tác nhân AI): trợ lý AI có thể tự làm một việc nhiều bước theo yêu cầu của bạn.',
+    who: [
+      'Chủ shop, nhân viên văn phòng, người làm tự do mới bắt đầu dùng AI.',
+      'Người muốn dùng AI hằng ngày nhưng chưa biết hỏi sao cho đúng.',
+      'Không cần biết lập trình. Cần máy tính Windows để dùng phần mềm đi kèm.',
+    ],
+    get: [
+      '15 video bài giảng (dự kiến khoảng 170 phút), xếp theo lộ trình 14 ngày.',
+      'Tài liệu: thẻ công thức câu lệnh, bộ mẫu câu lệnh, danh sách kiểm, bảng tính, mẫu quy trình làm việc.',
+      'Video và tài liệu: bạn giữ mãi.',
+      'Bạn dùng tài khoản AI của chính mình (bản miễn phí của các hãng dùng được cho phần lớn bài học).',
+    ],
+    tools: {
+      title: 'Bộ công cụ AI (miễn phí 1 tháng đầu, tính từ ngày kích hoạt)',
+      items: [
+        'Phần mềm gom các ứng dụng AI: Claude, ChatGPT, Gemini trong một cửa sổ, kèm kho câu lệnh mẫu.',
+        'Phần mềm gom ứng dụng làm việc: Zalo, Telegram, Canva và danh sách việc trong một cửa sổ.',
+        'Phí tháng (nếu dùng tiếp) là cho phần mềm và công cụ, không phải cho video.',
+      ],
+    },
+    outcomes: [
+      'Viết câu lệnh rõ ràng theo công thức 5 phần.',
+      'Giao AI soạn bài bán hàng, trả lời khách, tóm tắt tài liệu, lập lịch nội dung.',
+      'Giao AI một việc nhiều bước và tự kiểm lại kết quả.',
+      'Viết một quy trình làm việc có AI cho việc lặp lại của bạn.',
+    ],
+    videos: [
+      {
+        items: [
+          'AI và AI Agent là gì',
+          'Tạo tài khoản AI an toàn',
+          'Cài phần mềm gom các ứng dụng AI',
+          'Công thức câu lệnh 5 phần',
+          'Hỏi lại, sửa và kiểm tra kết quả',
+          'Kho câu lệnh mẫu',
+          'Một việc, ba AI: chọn AI nào',
+          'Làm việc với tệp PDF, bảng tính',
+          'Nội dung bán hàng và lịch đăng 7 ngày',
+          'Trả lời khách nhanh, không hứa sai',
+          'Giao AI một việc nhiều bước',
+          'Gom việc hằng ngày vào một cửa sổ',
+          'Ảnh đăng bài với AI và Canva',
+          'Viết quy trình làm việc có AI',
+          'Tổng kết và kế hoạch 30 ngày',
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: 'Khóa học đã có video chưa?',
+        a: 'Chưa. Khóa học đang mở đăng ký trước, chưa thu tiền. Dự kiến mở học: đầu năm 2027. Người đăng ký trước được báo ngày cụ thể.',
+      },
+      {
+        q: 'Tôi có chắc chắn kiếm được tiền nhờ khóa học không?',
+        a: 'Không. Khóa học dạy cách dùng AI để làm việc nhanh và gọn hơn, không hứa thu nhập hay doanh số. Kết quả tùy công việc của bạn và cách bạn áp dụng.',
+      },
+      {
+        q: 'Tôi không rành máy tính, có học được không?',
+        a: 'Bạn cần biết gõ chữ, dùng Zalo hoặc Facebook. Mỗi video đi từng bước, có bài tập ngắn.',
+      },
+      {
+        q: 'Tôi có phải mua tài khoản Claude, ChatGPT, Gemini trả phí không?',
+        a: 'Không bắt buộc. Bản miễn phí dùng được cho phần lớn bài học. Một số tính năng nâng cao chỉ có ở bản trả phí của từng hãng; video sẽ nói rõ khi gặp.',
+      },
+      { q: 'Phần mềm đi kèm chạy trên máy nào?', a: 'Máy tính Windows. Chưa có bản cho máy Mac và điện thoại.' },
+      {
+        q: 'Hết tháng miễn phí có bị trừ tiền không?',
+        a: `Không. ${noAuto}`,
+      },
+      {
+        q: 'Khóa học này khác workshop "Đào tạo AI cho chủ shop" thế nào?',
+        a: 'Workshop là buổi học trực tiếp có người hướng dẫn. Khóa học này là khóa tự học qua video theo lộ trình 14 ngày, kèm bộ công cụ.',
+      },
+      {
+        q: 'Đăng ký trước có phải trả tiền không?',
+        a: 'Không. Đăng ký trước chỉ để ADS-Nolimit báo bạn khi khóa học mở và gửi thông tin học phí. Chưa thu tiền ở bước này.',
+      },
+    ],
+    ctaTitle: 'Muốn được báo khi khóa học mở?',
+    ctaText: 'Bấm "Đăng ký trước" trong trang tài khoản, hoặc nhắn Zalo cho ADS-Nolimit. Chưa thu tiền ở bước này.',
+  },
+  'khoa-me-bim-tiktok': {
+    title: 'Khóa học Mẹ bỉm xây kênh TikTok cùng AI | ADS-Nolimit',
+    description:
+      'Khóa tự học 20 video + tài liệu + 5 công cụ AI cho mẹ bỉm làm nội dung và tiếp thị liên kết TikTok theo quy định. Đang mở đăng ký trước, chưa thu tiền.',
+    h1: 'Mẹ bỉm xây kênh TikTok cùng AI',
+    lead: '20 video hướng dẫn mẹ bỉm dùng AI để lên ý tưởng, chọn sản phẩm, làm video và gắn giỏ hàng TikTok theo quy định, kèm 5 công cụ AI và lộ trình 30 ngày.',
+    sub: 'Học cách làm video theo công thức của các video triệu view, với lộ trình xây kênh 90 ngày.',
+    subNote: 'Lượt xem phụ thuộc nhiều yếu tố. Khóa học không cam kết số lượt xem, người theo dõi hay thu nhập.',
+    who: [
+      'Mẹ bỉm sữa, phụ nữ ở nhà chăm con muốn làm nội dung và tiếp thị liên kết (affiliate) trên TikTok.',
+      'Có 1–2 giờ rảnh mỗi ngày, điện thoại quay video, máy tính Windows.',
+      'Đủ 18 tuổi (điều kiện của TikTok Shop).',
+    ],
+    before: {
+      title: 'Điều cần biết trước khi đăng ký',
+      items: [
+        'Điều kiện làm tiếp thị liên kết do TikTok Shop quy định và có thể thay đổi. Theo TikTok Shop Việt Nam công bố tại thời điểm viết (12/2026): chủ tài khoản đủ 18 tuổi, tài khoản tiếp thị liên kết cần ít nhất 1.000 người theo dõi để nhận hoa hồng từ video.',
+        'Nếu kênh của bạn mới bắt đầu, bạn có thể chưa có hoa hồng ngay; phần đầu lộ trình tập trung xây kênh. Khóa học hướng dẫn bạn tự kiểm quy định mới nhất.',
+        'Video do AI tạo có hình ảnh, âm thanh như thật phải gắn nhãn AI. Không dùng AI tạo hình em bé, trẻ em.',
+        'Một số nhóm hàng không được quảng cáo, ví dụ: sữa thay thế sữa mẹ cho trẻ dưới 24 tháng, bình bú, vú ngậm nhân tạo.',
+        'Bạn vẫn phải tự dùng thử sản phẩm và tự quay sản phẩm thật. AI giúp làm nhanh, không làm thay hoàn toàn.',
+      ],
+    },
+    get: [
+      '20 video bài giảng (dự kiến khoảng 225 phút), lộ trình tự học 30 ngày.',
+      'Tài liệu: thẻ công thức, mẫu câu lệnh, bảng tính, phiếu tự kiểm điều kiện, danh sách kiểm quy định, mẫu tin nhắn gửi shop, khung kịch bản, mẫu báo cáo tuần.',
+      'Video và tài liệu: bạn giữ mãi.',
+      'Kèm bộ công cụ AI của ADS-Nolimit (gồm cả công cụ của khóa "Làm chủ AI Agent trong 14 ngày"), miễn phí 1 tháng đầu.',
+    ],
+    tools: {
+      title: '5 công cụ AI',
+      items: [
+        'Công cụ 1–4 (máy lên ý tưởng video, sổ dò sản phẩm xu hướng, bảng chấm điểm sản phẩm, lộ trình kênh 90 ngày): mẫu câu lệnh và bảng tính, chạy trên tài khoản AI của chính bạn.',
+        'Công cụ 5, tạo video giới thiệu sản phẩm từ 1 tấm ảnh: có hạn mức, dự kiến 10 lượt trong tháng miễn phí, 20 lượt mỗi tháng trả phí, tối đa 3 lượt/ngày; con số chốt khi mở bán.',
+        'Phí tháng (nếu dùng tiếp) là cho phần mềm và công cụ tạo video, không phải cho video bài giảng.',
+      ],
+    },
+    outcomes: [
+      'Tự kiểm tài khoản đã đủ điều kiện gắn giỏ hàng chưa.',
+      'Có 30 ý tưởng video, 3 sản phẩm đã chấm điểm, lịch đăng 90 ngày.',
+      'Làm phim ngắn bằng AI có gắn nhãn AI.',
+      'Làm video giới thiệu sản phẩm theo quy định quảng cáo: không nói quá công dụng, ghi rõ là quảng cáo.',
+    ],
+    videos: [
+      {
+        title: 'Hiểu luật chơi',
+        items: ['Bản đồ khóa học', 'Điều kiện gắn giỏ hàng TikTok tại Việt Nam', 'Quảng cáo theo quy định', 'Gắn nhãn nội dung AI', 'Bản quyền ảnh, nhạc và hình ảnh của con'],
+      },
+      { title: 'Dựng kênh', items: ['Chọn ngách và hồ sơ kênh', 'Cài bộ công cụ', 'Máy lên ý tưởng video'] },
+      { title: 'Chọn sản phẩm', items: ['Sổ dò sản phẩm xu hướng', 'Chấm điểm sản phẩm', 'Làm việc với shop'] },
+      {
+        title: 'Làm video',
+        items: ['Kịch bản 3 giây đầu', 'Dựng phim ngắn bằng AI', 'Video sản phẩm từ 1 tấm ảnh', 'Quay sản phẩm thật', 'Đăng bài, gắn giỏ hàng, gắn nhãn'],
+      },
+      { title: 'Vận hành', items: ['Lộ trình 90 ngày', 'Đọc số liệu hằng tuần', 'Bình luận, vi phạm, an toàn cho con', 'Tổng kết'] },
+    ],
+    feeNote: 'Khóa học không cam kết lượt xem, người theo dõi hay thu nhập. Mua cả hai khóa: một phí tháng 699.999đ dùng được toàn bộ công cụ.',
+    faq: [
+      {
+        q: 'Tôi có chắc chắn kiếm được tiền không?',
+        a: 'Không. Không ai hứa được điều đó. Thu nhập từ tiếp thị liên kết (nếu có) tùy sản phẩm, nội dung, thời gian bạn bỏ ra, quy định của TikTok và nhiều yếu tố khác. Khóa học dạy cách làm bài bản và theo quy định, không cam kết thu nhập, lượt xem hay đơn hàng.',
+      },
+      {
+        q: 'Khóa học đã có video chưa?',
+        a: 'Chưa. Khóa học đang mở đăng ký trước, chưa thu tiền. Dự kiến mở học: đầu năm 2027. Người đăng ký trước được báo ngày cụ thể.',
+      },
+      {
+        q: 'Tài khoản TikTok của tôi mới, chưa có người theo dõi thì sao?',
+        a: 'Bạn vẫn học được, nhưng có thể chưa có hoa hồng ngay. Theo TikTok Shop Việt Nam công bố tại thời điểm viết, tài khoản tiếp thị liên kết cần ít nhất 1.000 người theo dõi mới nhận hoa hồng từ video; quy định có thể thay đổi. Phần đầu lộ trình tập trung xây kênh.',
+      },
+      {
+        q: 'Video AI có bị TikTok phạt không?',
+        a: 'TikTok yêu cầu gắn nhãn nội dung AI có hình ảnh, âm thanh như thật, và cấm một số loại nội dung AI (ví dụ hình trẻ em do AI tạo). Khóa học có bài hướng dẫn gắn nhãn.',
+      },
+      {
+        q: 'Tôi có phải lộ mặt không?',
+        a: 'Không bắt buộc. Bạn có thể quay tay cầm sản phẩm, cảnh dùng thật. Nhưng bạn phải tự dùng thử sản phẩm trước khi giới thiệu.',
+      },
+      {
+        q: 'Tôi có nên quay con mình không?',
+        a: 'Khóa học khuyên không để lộ mặt, tên, trường học, nơi ở của con. Không dùng AI để tạo hình em bé hay trẻ em.',
+      },
+      {
+        q: 'Công cụ tạo video từ ảnh dùng được bao nhiêu lần?',
+        a: 'Có hạn mức để giữ chất lượng dịch vụ: dự kiến 10 lượt trong tháng miễn phí, 20 lượt mỗi tháng trả phí, tối đa 3 lượt/ngày. Con số chốt khi mở bán.',
+      },
+      { q: 'Hết tháng miễn phí có bị trừ tiền không?', a: `Không. ${noAuto}` },
+      {
+        q: 'Đăng ký trước có phải trả tiền không?',
+        a: 'Không. Đăng ký trước chỉ để ADS-Nolimit báo bạn khi khóa học mở và gửi thông tin học phí. Chưa thu tiền ở bước này.',
+      },
+    ],
+    ctaTitle: 'Muốn được báo khi khóa học mở?',
+    ctaText: 'Bấm "Đăng ký trước" trong trang tài khoản, hoặc nhắn Zalo cho ADS-Nolimit. Chưa thu tiền ở bước này.',
+  },
+};
+const copy = data[course];
+---
+
+<BaseLayout title={copy.title} description={copy.description} lang="vi">
+  <PageHero title={copy.h1} lead={copy.lead}>
+    <a class="btn btn-primary" href={preorderHref}><Icon name="school" /> Đăng ký trước</a>
+    <a class="btn btn-secondary" href={links.zalo} rel="noopener"><Icon name="zalo" /> Hỏi qua Zalo {contact.zaloPhone}</a>
+  </PageHero>
+
+  <div class="container crs-top">
+    <p class="crs-status">
+      <span class="tag tag--sun">Đang mở đăng ký trước — chưa thu tiền</span>
+      <span class="crs-date">Dự kiến mở học: đầu năm 2027. Người đăng ký trước được báo ngày cụ thể.</span>
+    </p>
+    {copy.sub && <p class="crs-sub">{copy.sub}</p>}
+    {copy.subNote && <p class="note crs-subnote">{copy.subNote}</p>}
+  </div>
+
+  <section class="section" aria-labelledby="who-title">
+    <div class="container grid-2 crs-grid">
+      <div class="panel" data-glow>
+        <h2 id="who-title" class="crs-h">Khóa học dành cho ai</h2>
+        <ul class="checklist">{copy.who.map((w) => <li>{w}</li>)}</ul>
+      </div>
+      <div class="panel" data-glow>
+        <h2 class="crs-h">Học xong bạn làm được</h2>
+        <ul class="checklist">{copy.outcomes.map((o) => <li>{o}</li>)}</ul>
+      </div>
+    </div>
+  </section>
+
+  {
+    copy.before && (
+      <section class="section section--raise" aria-labelledby="before-title">
+        <div class="container">
+          <div class="section-head">
+            <h2 id="before-title">{copy.before.title}</h2>
+          </div>
+          <ul class="checklist crs-list">{copy.before.items.map((b) => <li>{b}</li>)}</ul>
+        </div>
+      </section>
+    )
+  }
+
+  <section class="section" aria-labelledby="get-title">
+    <div class="container grid-2 crs-grid">
+      <div class="panel" data-glow>
+        <h2 id="get-title" class="crs-h">Bạn nhận được gì</h2>
+        <ul class="checklist">{copy.get.map((g) => <li>{g}</li>)}</ul>
+      </div>
+      {
+        copy.tools && (
+          <div class="panel" data-glow>
+            <h2 class="crs-h">{copy.tools.title}</h2>
+            <ul class="checklist">{copy.tools.items.map((t) => <li>{t}</li>)}</ul>
+          </div>
+        )
+      }
+    </div>
+  </section>
+
+  <section class="section section--raise" aria-labelledby="videos-title">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="videos-title">Danh sách video (rút gọn)</h2>
+      </div>
+      {
+        copy.videos.map((v, gi) => (
+          <div class="crs-vgroup">
+            {v.title && <h3 class="crs-vtitle">{v.title}</h3>}
+            <ol class="crs-videos" start={copy.videos.slice(0, gi).reduce((n, x) => n + x.items.length, 0) + 1}>
+              {v.items.map((it) => (
+                <li>{it}</li>
+              ))}
+            </ol>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="section" id="hoc-phi" aria-labelledby="fee-title">
+    <div class="container crs-fee">
+      <div class="section-head">
+        <h2 id="fee-title">Học phí và công cụ</h2>
+        <p>Đang mở đăng ký trước — chưa thu tiền. Học phí dưới đây áp dụng khi khóa học mở bán.</p>
+      </div>
+      <div class="crs-plan">
+        <PlanCard lang="vi" plan={plan} showLink={false} request={{ href: preorderHref, label: 'Đăng ký trước' }} />
+      </div>
+      {copy.feeNote && <p class="crs-feenote">{copy.feeNote}</p>}
+      <p class="note">{noAuto}</p>
+    </div>
+  </section>
+
+  <section class="section section--raise" aria-labelledby="faq-title">
+    <div class="container faq-layout">
+      <div class="section-head">
+        <h2 id="faq-title">Câu hỏi thường gặp</h2>
+        <p class="note">Đăng ký trước cần tài khoản trên web. Xem <a href={privacy}>chính sách bảo mật</a>.</p>
+      </div>
+      <Faq items={copy.faq} />
+    </div>
+  </section>
+
+  <CtaBand lang="vi" title={copy.ctaTitle} text={copy.ctaText} />
+</BaseLayout>
+
+<style>
+  .crs-top {
+    padding-top: clamp(1.25rem, 1rem + 1vw, 2rem);
+  }
+  .crs-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+  }
+  .crs-date {
+    color: var(--text-2);
+    font-weight: 600;
+  }
+  .crs-sub {
+    margin-top: 1rem;
+    font-size: var(--step-1);
+    max-width: 48rem;
+  }
+  .crs-subnote {
+    margin-top: 0.5rem;
+  }
+  .crs-h {
+    font-size: var(--step-1);
+    margin-bottom: 1.25rem;
+  }
+  .crs-grid {
+    align-items: stretch;
+  }
+  .crs-list {
+    max-width: 60rem;
+  }
+  .crs-list li + li {
+    margin-top: 0.4rem;
+  }
+  .crs-vgroup + .crs-vgroup {
+    margin-top: 1.5rem;
+  }
+  .crs-vtitle {
+    font-size: var(--step-1);
+    margin-bottom: 0.75rem;
+  }
+  .crs-videos {
+    display: grid;
+    gap: 0.4rem 2rem;
+    padding-left: 1.5rem;
+    color: var(--text-2);
+  }
+  @media (min-width: 768px) {
+    .crs-videos {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .crs-plan {
+    max-width: 36rem;
+  }
+  .crs-feenote {
+    margin-top: 1.25rem;
+    font-weight: 700;
+    max-width: 60rem;
+  }
+  .crs-fee .note {
+    margin-top: 0.75rem;
+  }
+</style>

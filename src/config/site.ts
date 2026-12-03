@@ -116,6 +116,7 @@ export const solutionsNav = [
   { href: '/quang-cao/', label: { vi: 'Quảng cáo hiệu suất', en: 'Performance advertising' } },
   { href: '/thiet-ke-website/', label: { vi: 'Website & phần mềm bán hàng', en: 'Websites & sales software' } },
   { href: '/phan-mem/', label: { vi: 'Công cụ & phần mềm AI', en: 'AI tools & software' } },
+  { href: '/khoa-hoc/', label: { vi: 'Khóa học AI qua video', en: 'AI video courses' } },
 ] as const;
 
 export const mainNav = [

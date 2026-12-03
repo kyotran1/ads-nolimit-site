@@ -1,0 +1,167 @@
+---
+/**
+ * Mục lục khóa học (V4.9): /khoa-hoc/ (tiếng Việt) và /en/courses/ (trang ngắn: khóa học chỉ có tiếng Việt,
+ * KHÔNG công bố giá USD). 2 khóa tự học qua video đang mở đăng ký trước, chưa thu tiền + workshop học trực tiếp.
+ */
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
+import CtaBand from '../components/CtaBand.astro';
+import Icon from '../components/Icon.astro';
+import type { Lang } from '../config/i18n';
+import { getPlan, priceInline } from '../data/pricing';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const courses = (['khoa-ai-agent', 'khoa-me-bim-tiktok'] as const).map((id) => getPlan(id, 'vi'));
+const workshop = getPlan('training', 'vi');
+---
+
+{
+  lang === 'en' ? (
+    <BaseLayout
+      title="Courses (Vietnamese only) | ADS-Nolimit"
+      description="ADS-Nolimit's self-paced AI video courses are currently available in Vietnamese only. Pre-registration is open; no payment is taken yet."
+      lang="en"
+    >
+      <PageHero
+        title="Courses are available in Vietnamese only"
+        lead="Our self-paced AI video courses are taught in Vietnamese. Pre-registration is open; no payment is taken yet. Expected start: early 2027."
+      >
+        <a class="btn btn-primary" href="/khoa-hoc/" lang="vi" hreflang="vi">
+          Xem khóa học (tiếng Việt) <Icon name="arrow" />
+        </a>
+      </PageHero>
+      <CtaBand lang="en" />
+    </BaseLayout>
+  ) : (
+    <BaseLayout
+      title="Khóa học AI tự học qua video | ADS-Nolimit"
+      description="2 khóa tự học qua video của ADS-Nolimit: Làm chủ AI Agent trong 14 ngày và Mẹ bỉm xây kênh TikTok cùng AI. Đang mở đăng ký trước, chưa thu tiền."
+      lang="vi"
+    >
+      <PageHero
+        title="Khóa học AI tự học qua video"
+        lead="Video và tài liệu bạn giữ mãi, kèm bộ công cụ AI của ADS-Nolimit dùng miễn phí 1 tháng đầu. Đang mở đăng ký trước, chưa thu tiền."
+      />
+
+      <section class="section" aria-labelledby="ds-title">
+        <div class="container">
+          <p class="idx-status">
+            <span class="tag tag--sun">Đang mở đăng ký trước — chưa thu tiền</span>
+            <span class="idx-date">Dự kiến mở học: đầu năm 2027. Người đăng ký trước được báo ngày cụ thể.</span>
+          </p>
+          <h2 id="ds-title" class="visually-hidden">Danh sách khóa học</h2>
+          <ul class="idx-list">
+            {courses.map((c) => (
+              <li>
+                <a class="idx-card card tone-violet" href={c.href} data-glow>
+                  <span class="icon-tile">
+                    <Icon name="school" />
+                  </span>
+                  <span class="idx-body">
+                    <strong class="idx-name">{c.name}</strong>
+                    <span class="idx-sum">{c.summary}</span>
+                    <span class="idx-price">{priceInline(c, 'vi')}</span>
+                    <span class="idx-more">
+                      Xem khóa học <Icon name="arrow" />
+                    </span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p class="note idx-note">
+            Không tự trừ tiền. Hết tháng miễn phí, công cụ tạm khóa; muốn dùng tiếp thì bạn tự nạp và bấm gia hạn. Video
+            và tài liệu giữ mãi. Mua cả hai khóa: một phí tháng 699.999đ dùng được toàn bộ công cụ.
+          </p>
+        </div>
+      </section>
+
+      <section class="section section--raise" aria-labelledby="ws-title">
+        <div class="container">
+          <div class="section-head">
+            <h2 id="ws-title">Muốn học trực tiếp có người hướng dẫn?</h2>
+            <p>
+              {workshop.name}: workshop 1 buổi, học trực tiếp có người hướng dẫn (khác với khóa tự học qua video).{' '}
+              {priceInline(workshop, 'vi')}.
+            </p>
+          </div>
+          <a class="text-link" href="/bang-gia/#training">
+            Xem workshop trong bảng giá <Icon name="arrow" />
+          </a>
+        </div>
+      </section>
+
+      <CtaBand
+        lang="vi"
+        title="Chưa chắc khóa nào hợp?"
+        text="Nhắn Zalo cho ADS-Nolimit: bạn đang làm gì, muốn dùng AI vào việc nào. Chúng tôi gợi ý khóa vừa đủ dùng."
+      />
+    </BaseLayout>
+  )
+}
+
+<style>
+  .idx-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .idx-date {
+    color: var(--text-2);
+    font-weight: 600;
+  }
+  .idx-list {
+    list-style: none;
+    display: grid;
+    gap: 1rem;
+  }
+  @media (min-width: 820px) {
+    .idx-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+  }
+  .idx-card {
+    display: flex;
+    gap: 1.1rem;
+    align-items: flex-start;
+    height: 100%;
+  }
+  .idx-body {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .idx-name {
+    font-size: var(--step-1);
+  }
+  .idx-sum {
+    color: var(--text-2);
+  }
+  .idx-price {
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .idx-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--green-ink);
+    font-weight: 600;
+  }
+  .idx-more :global(svg) {
+    width: 1rem;
+    height: 1rem;
+  }
+  .idx-note {
+    margin-top: 1.5rem;
+    max-width: 60rem;
+  }
+</style>

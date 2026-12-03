@@ -34,6 +34,8 @@ export const routes: readonly RoutePair[] = [
   { vi: '/phan-mem/', en: '/en/software/' },
   { vi: '/bang-gia/', en: '/en/pricing/' },
   { vi: '/du-an/', en: '/en/projects/' },
+  // V4.9: khóa học chỉ có tiếng Việt; /en/courses/ là trang ngắn dẫn sang bản tiếng Việt
+  { vi: '/khoa-hoc/', en: '/en/courses/' },
   { vi: '/blog/', en: '/en/blog/' },
   { vi: '/blog/ai-agent-la-gi/', en: '/en/blog/what-is-an-ai-agent/' },
   {
@@ -95,6 +97,8 @@ export const counterpart = (path: string, target: Lang): string => {
   const pair = pairFor(path);
   if (pair) return pair[target];
   if (/^(\/en)?\/blog\//.test(normalizePath(path))) return target === 'en' ? '/en/blog/' : '/blog/';
+  // Trang từng khóa học chỉ có tiếng Việt → nút EN dẫn về trang ngắn /en/courses/
+  if (/^\/khoa-hoc\//.test(normalizePath(path))) return target === 'en' ? '/en/courses/' : normalizePath(path);
   return homeOf[target];
 };
 
