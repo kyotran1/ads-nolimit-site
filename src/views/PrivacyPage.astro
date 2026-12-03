@@ -181,30 +181,36 @@ const termsPage = { vi: localize('/dieu-khoan/', 'vi'), en: localize('/dieu-khoa
 
             <h3 id="ai-chot-don">Dữ liệu trong hội thoại AI chốt đơn</h3>
             <p>
-              Mục này áp dụng khi bạn nhắn tin với trợ lý AI chốt đơn mà ADS-Nolimit cài cho trang Messenger của một cửa
-              hàng (spa, shop…). Cửa hàng là bên quyết định việc dùng dữ liệu của khách; ADS-Nolimit xử lý dữ liệu theo hợp
-              đồng với cửa hàng đó.
+              Mục này nói cách ADS-Nolimit làm khi triển khai trợ lý AI chốt đơn cho trang Messenger của một cửa hàng (spa,
+              shop…). Cửa hàng là bên quyết định việc dùng dữ liệu của khách; ADS-Nolimit xử lý dữ liệu theo hợp đồng với cửa
+              hàng đó.
             </p>
             <ul>
               <li>
-                <strong>Thu những gì:</strong> nội dung tin nhắn bạn gửi trong cuộc trò chuyện; tên và số điện thoại
-                <strong>chỉ khi bạn đồng ý</strong> (trợ lý hỏi trước khi lưu, bạn có thể từ chối và vẫn được nhân viên hỗ
-                trợ); bản ghi việc bạn đồng ý (thời điểm và nội dung câu hỏi) để làm bằng chứng cho cửa hàng.
+                <strong>Thu những gì:</strong> nội dung tin nhắn bạn gửi trong cuộc trò chuyện. Tên và số điện thoại
+                <strong>chỉ được lưu khi bạn đồng ý</strong>: trợ lý sẽ hỏi trước khi lưu, bạn có thể từ chối và vẫn được nhân
+                viên hỗ trợ. Mỗi lần đồng ý sẽ được ghi lại (thời điểm và nội dung câu hỏi) để làm bằng chứng cho cửa hàng.
               </li>
               <li>
                 <strong>Dùng để làm gì:</strong> trả lời câu hỏi của bạn, ghi nhận lịch hẹn hoặc đơn hàng để nhân viên cửa
-                hàng liên hệ xác nhận, chuyển cuộc trò chuyện cho nhân viên khi cần, và báo cáo số liệu cho cửa hàng. Để tạo
-                câu trả lời, nội dung tin nhắn được xử lý bởi dịch vụ AI của bên thứ ba. Không dùng để gửi quảng cáo nếu bạn
-                chưa đồng ý riêng; ADS-Nolimit không dùng dữ liệu này cho mục đích riêng của mình.
+                hàng liên hệ xác nhận, chuyển cuộc trò chuyện cho nhân viên khi cần, và báo cáo số liệu cho cửa hàng. Không
+                dùng để gửi quảng cáo nếu bạn chưa đồng ý riêng; ADS-Nolimit không dùng dữ liệu này cho mục đích riêng của
+                mình.
               </li>
               <li>
-                <strong>Lưu bao lâu:</strong> theo thỏa thuận với từng cửa hàng. Khi cửa hàng ngừng dùng dịch vụ,
-                ADS-Nolimit trả lại dữ liệu cho cửa hàng và xóa bản của mình theo thời hạn trong hợp đồng.
+                <strong>Nơi xử lý:</strong> hội thoại đi qua nền tảng nhắn tin (Messenger của Meta) và được xử lý bởi nhà
+                cung cấp mô hình AI để tạo câu trả lời. Máy chủ của các bên này có thể đặt ngoài Việt Nam. ADS-Nolimit báo
+                cho cửa hàng tên nhà cung cấp AI được dùng trước khi triển khai.
+              </li>
+              <li>
+                <strong>Lưu bao lâu:</strong> theo thỏa thuận với từng cửa hàng; dự kiến nội dung tin nhắn 90 ngày, thông tin
+                khách (tên, số điện thoại) 12 tháng kể từ lần trao đổi cuối. Khi cửa hàng ngừng dùng dịch vụ, ADS-Nolimit trả
+                lại dữ liệu cho cửa hàng và xóa bản của mình theo thời hạn trong hợp đồng.
               </li>
               <li>
                 <strong>Quyền yêu cầu xóa:</strong> bạn có thể yêu cầu xem, sửa, xóa dữ liệu hoặc rút lại đồng ý bất cứ lúc
-                nào, bằng cách nhắn "XÓA DỮ LIỆU" trong cuộc trò chuyện hoặc liên hệ cửa hàng. Yêu cầu được chuyển cho cửa
-                hàng xử lý, ADS-Nolimit hỗ trợ thực hiện.
+                nào, bằng cách nhắn "XÓA DỮ LIỆU" trong cuộc trò chuyện hoặc liên hệ cửa hàng. Yêu cầu sẽ được chuyển cho
+                cửa hàng xử lý, ADS-Nolimit hỗ trợ thực hiện.
               </li>
               <li>
                 <strong>Liên hệ:</strong> cửa hàng bạn đang nhắn tin, hoặc email ADS-Nolimit
@@ -218,7 +224,7 @@ const termsPage = { vi: localize('/dieu-khoan/', 'vi'), en: localize('/dieu-khoa
               <li>
                 Cho bạn đăng nhập, lưu hồ sơ, gửi và theo dõi yêu cầu dịch vụ; hỗ trợ bạn khi bạn cần (chăm sóc khách hàng).
               </li>
-              <li>Báo tin khi ADS-NOLIMIT AI Office ra mắt, nếu bạn đăng ký nhận tin.</li>
+              <li>Báo tin khi ADS-NOLIMIT AI Office và các phần mềm ADS-Nolimit đang phát triển ra mắt, nếu bạn đăng ký nhận tin.</li>
             </ul>
             <p>ADS-Nolimit không bán, không cho thuê thông tin cá nhân của bạn.</p>
 
@@ -425,30 +431,37 @@ const termsPage = { vi: localize('/dieu-khoan/', 'vi'), en: localize('/dieu-khoa
 
             <h3 id="ai-chot-don">Data in AI Sales Assistant conversations</h3>
             <p>
-              This section applies when you chat with the AI Sales Assistant that ADS-Nolimit has set up on a shop’s
-              Messenger page (a spa, an online shop…). The shop decides how its customers’ data is used; ADS-Nolimit
-              processes the data under its contract with that shop.
+              This section describes how ADS-Nolimit works when it sets up the AI Sales Assistant on a shop’s Messenger page
+              (a spa, an online shop…). The shop decides how its customers’ data is used; ADS-Nolimit processes the data under
+              its contract with that shop.
             </p>
             <ul>
               <li>
-                <strong>What we collect:</strong> the messages you send in the chat; your name and phone number
-                <strong>only if you agree</strong> (the assistant asks before saving, and you can say no and still get help
-                from staff); a record of your consent (when, and the wording of the question) as evidence for the shop.
+                <strong>What we collect:</strong> the messages you send in the chat. Your name and phone number
+                <strong>are only saved if you agree</strong>: the assistant will ask before saving, and you can say no and
+                still get help from staff. Each consent will be recorded (when, and the wording of the question) as evidence
+                for the shop.
               </li>
               <li>
                 <strong>What it is used for:</strong> answering your questions, logging a booking or order so shop staff can
-                confirm it with you, handing the chat to staff when needed, and reporting figures to the shop. To generate
-                replies, message content is processed by a third-party AI service. It is not used to send you promotions
-                unless you separately agree; ADS-Nolimit does not use this data for its own purposes.
+                confirm it with you, handing the chat to staff when needed, and reporting figures to the shop. It is not used
+                to send you promotions unless you separately agree; ADS-Nolimit does not use this data for its own purposes.
               </li>
               <li>
-                <strong>How long it is kept:</strong> as agreed with each shop. When a shop stops using the service,
-                ADS-Nolimit returns the data to the shop and deletes its own copy within the period set in the contract.
+                <strong>Where it is processed:</strong> chats pass through the messaging platform (Meta’s Messenger) and are
+                processed by an AI model provider to write replies. These providers’ servers may be outside Vietnam.
+                ADS-Nolimit tells the shop which AI provider is used before setup.
+              </li>
+              <li>
+                <strong>How long it is kept:</strong> as agreed with each shop; planned at 90 days for message content and 12
+                months for customer details (name, phone number) from the last conversation. When a shop stops using the
+                service, ADS-Nolimit returns the data to the shop and deletes its own copy within the period set in the
+                contract.
               </li>
               <li>
                 <strong>Your right to deletion:</strong> you can ask to see, correct or delete your data, or withdraw your
                 consent, at any time by typing "DELETE MY DATA" (or "XÓA DỮ LIỆU") in the chat or by contacting the shop. The
-                request is passed to the shop, and ADS-Nolimit helps carry it out.
+                request will be passed to the shop, and ADS-Nolimit helps carry it out.
               </li>
               <li>
                 <strong>Contact:</strong> the shop you are chatting with, or ADS-Nolimit at
@@ -460,7 +473,7 @@ const termsPage = { vi: localize('/dieu-khoan/', 'vi'), en: localize('/dieu-khoa
             <ul>
               <li>To get back to you with advice and quotes, and to provide the services you ask for.</li>
               <li>To let you sign in, keep your profile, send and follow service requests, and to support you as a customer.</li>
-              <li>To tell you when ADS-NOLIMIT AI Office launches, if you signed up for news.</li>
+              <li>To tell you when ADS-NOLIMIT AI Office and the other software ADS-Nolimit is building launch, if you signed up for news.</li>
             </ul>
             <p>ADS-Nolimit does not sell or rent out your personal information.</p>
 
