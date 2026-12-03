@@ -31,7 +31,7 @@ const { lang } = Astro.props;
 const L = (href: string) => localize(href, lang);
 
 const ads = getPlan('ads', lang);
-const starter = getPlan('ai-starter', lang);
+const chotA = getPlan('ai-chot-don-a', lang);
 const automation = getPlan('automation', lang);
 const training = getPlan('training', lang);
 const web = getPlan('web', lang);
@@ -82,7 +82,7 @@ const copy = {
       },
     ],
     solutionsTitle: 'ADS-Nolimit làm gì cho bạn',
-    solutionsLead: 'Ba mảng chính, có thể làm riêng hoặc ghép lại. Thêm hai dịch vụ hỗ trợ cho shop muốn tự chủ hơn.',
+    solutionsLead: 'Ba mảng chính, có thể làm riêng hoặc ghép lại. Thêm gói AI chốt đơn đóng gói sẵn cho Messenger và hai dịch vụ hỗ trợ cho shop muốn tự chủ hơn.',
     solutions: [
       {
         tone: 'violet',
@@ -90,7 +90,7 @@ const copy = {
         title: 'AI Agent bán hàng & chăm sóc khách',
         text: 'Trả lời tin nhắn trên Messenger, Zalo OA hoặc website theo tài liệu của chính bạn, kể cả lúc nửa đêm.',
         points: ['Trả lời câu hỏi thường gặp', 'Xin số điện thoại, lưu khách vào Google Sheet', 'Báo khách mới qua Telegram/Zalo'],
-        price: `${starter.name}: ${priceInline(starter, lang)}`,
+        price: `${chotA.name}: ${priceInline(chotA, lang)}`,
         href: L('/giai-phap-ai-agent/'),
       },
       {
@@ -113,6 +113,12 @@ const copy = {
       },
     ] as Solution[],
     small: [
+      {
+        icon: 'chat' as IconName,
+        title: 'AI chốt đơn Messenger',
+        text: `Gói đóng gói sẵn: AI trả lời theo dữ liệu shop, chuyển nhân viên khi cần. Từ ${chotA.prices[1].value}${chotA.prices[1].unit}.`,
+        href: L('/ai-chot-don/'),
+      },
       {
         icon: 'code' as IconName,
         title: 'Website & phần mềm bán hàng',
@@ -200,7 +206,7 @@ const copy = {
     ],
     solutionsTitle: 'What ADS-Nolimit does for you',
     solutionsLead:
-      'Three core services you can use on their own or together, plus two supporting services for shops that want to do more themselves.',
+      'Three core services you can use on their own or together, plus a ready-made AI Sales Assistant for Messenger and two supporting services for shops that want to do more themselves.',
     solutions: [
       {
         tone: 'violet',
@@ -208,7 +214,7 @@ const copy = {
         title: 'AI agents for sales & customer care',
         text: 'Answers messages on Messenger, Zalo OA or your website using your own documents, even at midnight.',
         points: ['Answers common questions', 'Collects phone numbers into Google Sheets', 'New-lead alerts via Telegram or Zalo'],
-        price: `${starter.name}: ${priceInline(starter, lang)}`,
+        price: `${chotA.name}: ${priceInline(chotA, lang)}`,
         href: L('/giai-phap-ai-agent/'),
       },
       {
@@ -231,6 +237,12 @@ const copy = {
       },
     ] as Solution[],
     small: [
+      {
+        icon: 'chat' as IconName,
+        title: 'AI Sales Assistant for Messenger',
+        text: `A ready-made package: the AI answers from your shop’s data and hands off to staff when needed. From ${chotA.prices[1].value}${chotA.prices[1].unit}.`,
+        href: L('/ai-chot-don/'),
+      },
       {
         icon: 'code' as IconName,
         title: 'Websites & sales software',
@@ -721,6 +733,18 @@ const faq = getFaq(lang);
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1.25rem;
       margin-top: 1.25rem;
+    }
+    /* số thẻ lẻ: thẻ đầu (AI chốt đơn) chiếm cả hàng ở màn vừa */
+    .solutions-small > :first-child:nth-last-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (min-width: 1100px) {
+    .solutions-small {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .solutions-small > :first-child:nth-last-child(odd) {
+      grid-column: auto;
     }
   }
 

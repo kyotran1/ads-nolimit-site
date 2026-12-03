@@ -110,6 +110,7 @@ export const partners: readonly Partner[] = [
  * được đổi tự động qua bảng `routes` trong src/config/i18n.ts.
  */
 export const solutionsNav = [
+  { href: '/ai-chot-don/', label: { vi: 'AI chốt đơn Messenger', en: 'AI sales assistant for Messenger' } },
   { href: '/giai-phap-ai-agent/', label: { vi: 'AI Agent bán hàng & CSKH', en: 'AI agents for sales & support' } },
   { href: '/tu-dong-hoa/', label: { vi: 'Tự động hóa quy trình', en: 'Workflow automation' } },
   { href: '/quang-cao/', label: { vi: 'Quảng cáo hiệu suất', en: 'Performance advertising' } },
