@@ -108,6 +108,15 @@ const { title, lead, kicker, ctaFirst = false } = Astro.props;
     }
   }
 
+  /* Màn hình vừa hẹp vừa THẤP (máy 320×568 khi Safari còn hiện thanh địa chỉ: phần nhìn thấy chỉ ~460–504 px): bong bóng
+     trợ lý AI (56 px, sát mép phải, ngay trên thanh liên hệ) rơi đúng hàng của nút chính → thu nút lại bên phải để hai
+     thứ nằm cạnh nhau, không đè nhau. Màn hình cao hơn 540 px thì bong bóng ở dưới nút, nút giữ đủ chiều rộng. */
+  @media (max-width: 479.98px) and (max-height: 540px) {
+    .page-hero--cta-first .page-actions > :global(.btn-primary) {
+      margin-right: 4rem;
+    }
+  }
+
   /* Giao diện sáng: quầng tím nhạt hơn */
   :global(:root[data-theme='light']) .page-hero {
     background:

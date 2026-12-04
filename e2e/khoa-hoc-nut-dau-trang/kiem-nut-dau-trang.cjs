@@ -20,7 +20,10 @@ const PAGES = [
   { path: '/khoa-hoc/me-bim-xay-kenh-tiktok/', slug: 'khoa-me-bim', plan: 'khoa-me-bim-tiktok' },
 ];
 // Điện thoại nhỏ nhất còn dùng (320×568) tới máy bàn. 3 cỡ có chụp ảnh: 320, 390, 1440 (đề bài R1).
+// 320×460 và 320×504: phần nhìn thấy THẬT của máy 320×568 khi Safari còn hiện thanh địa chỉ + thanh công cụ / chỉ thanh địa chỉ.
 const VIEWPORTS = [
+  [320, 460, false],
+  [320, 504, false],
   [320, 568, true],
   [320, 700, false],
   [360, 640, false],
