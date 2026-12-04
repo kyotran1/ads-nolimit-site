@@ -136,7 +136,8 @@ const forgeOrder = (u, oid, extra = {}) => ({
   email: u.email,
   type: 'service',
   productId: 'training-workshop',
-  name: 'Workshop',
+  // V4.10 (N10): tên đơn phải đúng tên sản phẩm trong products/ (xem product() ở trên) — không còn là chữ tự do
+  name: 'SP training-workshop',
   qty: 1,
   unitPrice: 990_000,
   total: 990_000,
@@ -287,16 +288,16 @@ describe('thanh toán bằng số dư', () => {
     await assertFails(forgeBuy(ALICE, { before: 6_000_000, total: 0, order: { qty: 0, unitPrice: 990_000 } }));
   });
   test('sản phẩm đã tắt / không tồn tại / sai loại: bị chặn', async () => {
-    await assertFails(forgeBuy(ALICE, { before: 6_000_000, total: 100_000, order: { productId: 'old-item' } }));
+    await assertFails(forgeBuy(ALICE, { before: 6_000_000, total: 100_000, order: { productId: 'old-item', name: 'SP old-item' } }));
     await assertFails(forgeBuy(ALICE, { before: 6_000_000, total: 100_000, order: { productId: 'free-money' } }));
     await assertFails(forgeBuy(ALICE, { before: 6_000_000, total: 990_000, order: { type: 'key' } }));
   });
   test('ngân sách quảng cáo dưới mức tối thiểu / lẻ nghìn / thiếu ID tài khoản: bị chặn', async () => {
-    const ad = (total, extra = {}) => ({ type: 'ad_budget', productId: 'ad-budget', adAccountId: 'act_1', ...extra });
+    const ad = (total, extra = {}) => ({ type: 'ad_budget', productId: 'ad-budget', name: 'Nạp ngân sách quảng cáo', adAccountId: 'act_1', ...extra });
     await assertSucceeds(forgeBuy(ALICE, { before: 6_000_000, total: 500_000, order: ad(500_000) }));
     await assertFails(forgeBuy(ALICE, { before: 5_500_000, total: 400_000, order: ad(400_000) }));
     await assertFails(forgeBuy(ALICE, { before: 5_500_000, total: 500_500, order: ad(500_500) }));
-    await assertFails(forgeBuy(ALICE, { before: 5_500_000, total: 600_000, order: { type: 'ad_budget', productId: 'ad-budget' } }));
+    await assertFails(forgeBuy(ALICE, { before: 5_500_000, total: 600_000, order: { type: 'ad_budget', productId: 'ad-budget', name: 'Nạp ngân sách quảng cáo' } }));
   });
   test('đơn không trừ ví: bị chặn', async () => {
     await assertFails(forgeBuy(ALICE, { before: 6_000_000, skip: ['wallet'] }));
@@ -397,14 +398,14 @@ describe('khóa học: mở khóa bằng số dư, bài học chỉ đọc khi c
   test('mua khóa chưa đăng: bị chặn', async () => {
     await assert.rejects(buyCourse(ALICE, 'course-draft'));
     const r = await forgeBuy(ALICE, {
-      before: 6_000_000, total: 500_000, order: { type: 'course', productId: 'course-draft' }, access: { courseId: 'course-draft' },
+      before: 6_000_000, total: 500_000, order: { type: 'course', productId: 'course-draft', name: 'Nháp' }, access: { courseId: 'course-draft' },
     }).then(() => 'ok', () => 'denied');
     assert.equal(r, 'denied');
   });
   test('đơn khóa học nhưng không tạo quyền học / giá sai: bị chặn', async () => {
-    await assertFails(forgeBuy(ALICE, { before: 6_000_000, total: 1_000_000, order: { type: 'course', productId: 'course-a' } }));
+    await assertFails(forgeBuy(ALICE, { before: 6_000_000, total: 1_000_000, order: { type: 'course', productId: 'course-a', name: 'Khóa A' } }));
     await assertFails(
-      forgeBuy(ALICE, { before: 6_000_000, total: 1_000, order: { type: 'course', productId: 'course-a' }, access: { courseId: 'course-a' } }),
+      forgeBuy(ALICE, { before: 6_000_000, total: 1_000, order: { type: 'course', productId: 'course-a', name: 'Khóa A' }, access: { courseId: 'course-a' } }),
     );
   });
   test('tự tạo quyền học (không mua / trỏ tới đơn cũ / nguồn "admin"): bị chặn', async () => {

@@ -14,7 +14,7 @@ rules_version = '2';
 //                        id: "topup_<mã nạp>", "refund_<mã đơn>", mã đơn (thanh toán), tự sinh (điều chỉnh).
 //   topups/{mã nạp}      Lệnh nạp tiền chuyển khoản. Khách tạo (chờ chuyển khoản) và tự hủy;
 //                        chỉ quản trị viên duyệt / từ chối.
-//   orders/{id}          Đơn hàng trả bằng số dư. Giá phải đúng bảng giá products/ (hoặc courses/).
+//   orders/{id}          Đơn hàng trả bằng số dư. Giá VÀ TÊN phải đúng bảng giá products/ (hoặc courses/) theo productId.
 //   products/{id}        Bảng giá bán bằng số dư (quản trị viên "Đồng bộ bảng giá" từ src/data/catalog.ts).
 //   courses/{id}         Khóa học; courses/{id}/lessons/{id} chỉ đọc được khi có courseAccess.
 //   courseAccess/{uid_courseId}  Quyền học (mua bằng số dư, khóa miễn phí, hoặc quản trị viên cấp).
@@ -441,10 +441,24 @@ service cloud.firestore {
         && d.lang in ['vi', 'en'];
     }
 
+    // V4.10 (N10 kiểm tra độc lập V4.9): TÊN ĐƠN KHÔNG CÒN LÀ CHỮ TỰ DO. Trước đây khách trả đơn workshop 990.000đ
+    // (hoặc nạp ngân sách quảng cáo) mà ghi tên "Mẹ bỉm… — Học phí" rồi nhắn xin mở khóa 2.999.999đ. Nay tên đơn phải
+    // đúng tên sản phẩm trong products/{productId} (bản vi hoặc en), đơn khóa học phải đúng title / titleEn của
+    // courses/{productId}. Web lấy tên từ Firestore ngay trong transaction (src/lib/ledger/ops.ts → purchase).
+    // Đối soát đơn luôn theo productId (src/lib/orders/match.ts), tên chỉ để hiển thị.
+    function productNameOk(d, p) {
+      return d.name == p.name.vi || d.name == p.name.en;
+    }
+
+    function courseNameOk(d, c) {
+      return d.name == c.title || ('titleEn' in c && d.name == c.titleEn);
+    }
+
     // Giá theo bảng products/{id}: giá cố định × số lượng, hoặc số tiền khách nhập (ngân sách quảng cáo).
     function productPriceOk(d, p) {
       return p.active == true
         && p.type == d.type
+        && productNameOk(d, p)
         && ((p.pricing == 'fixed'
             && d.unitPrice == p.price
             && d.qty >= 1
@@ -462,6 +476,7 @@ service cloud.firestore {
     // Khóa học: giá theo courses/{id}; mỗi khóa chỉ mua một lần (quyền học được tạo cùng lúc).
     function coursePriceOk(d, c) {
       return c.published == true
+        && courseNameOk(d, c)
         && c.price is int
         && c.price > 0
         && d.qty == 1

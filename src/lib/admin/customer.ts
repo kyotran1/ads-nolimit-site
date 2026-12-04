@@ -18,7 +18,7 @@ import {
   statusName,
 } from '../customer/services';
 import type { AccessKey, AutoFacts, CustomerServices, ManualService, ServiceId, ServiceStatus } from '../customer/services';
-import { balancePanel, docsOf, empty, failed, loading, orderItem, requestItem } from './money';
+import { balancePanel, docsOf, empty, failed, loadOrderNames, loading, orderItem, requestItem } from './money';
 import { avatarEl, buildForm, db, errText, loadCustomerServices, loadCustomers, money, saveCustomerServices, str, when } from './shared';
 import type { Customer } from './shared';
 import { roleInAccount } from './viewers';
@@ -126,13 +126,14 @@ export const renderCustomer = async (root: HTMLElement, uid: string, tab = 'dich
 /* ---------- Tab: Đơn hàng / TKQC / Yêu cầu ---------- */
 
 const ordersPanel = async (c: Customer) => {
-  const rows = await docsOf(query(collection(db, 'orders'), where('uid', '==', c.uid)));
+  // names: tên chính thức tra theo mã sản phẩm (N10) — tiêu đề đơn không lấy từ chữ khách ghi
+  const [rows, names] = await Promise.all([docsOf(query(collection(db, 'orders'), where('uid', '==', c.uid))), loadOrderNames()]);
   const box = h('div', { class: 'adm-list' });
   const draw = async () => {
     const latest = await docsOf(query(collection(db, 'orders'), where('uid', '==', c.uid)));
-    box.replaceChildren(...(latest.length ? latest.map((o) => orderItem(o, () => void draw())) : [empty('Khách chưa có đơn nào.')]));
+    box.replaceChildren(...(latest.length ? latest.map((o) => orderItem(o, () => void draw(), names)) : [empty('Khách chưa có đơn nào.')]));
   };
-  box.replaceChildren(...(rows.length ? rows.map((o) => orderItem(o, () => void draw())) : [empty('Khách chưa có đơn nào.')]));
+  box.replaceChildren(...(rows.length ? rows.map((o) => orderItem(o, () => void draw(), names)) : [empty('Khách chưa có đơn nào.')]));
   return box;
 };
 

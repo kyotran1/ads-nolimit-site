@@ -28,6 +28,8 @@ import {
 } from './shared';
 import type { Customer } from './shared';
 import { bulkDeletable, canDeleteWalletTopup } from './topup-delete';
+import { matchOrder, nameSource } from '../orders/match';
+import type { NameSource } from '../orders/match';
 
 const copyLabels = { copy: 'Chép', copied: 'Đã chép', failed: 'Lỗi' };
 
@@ -277,6 +279,23 @@ const topupItem = (t: DocumentData & { id: string }, root: HTMLElement) => {
 
 /* ======================== Đơn hàng ======================== */
 
+/**
+ * Nguồn tên để đối soát đơn theo MÃ SẢN PHẨM (V4.10, N10): bảng giá trong mã (config.catalog) + products/ và courses/
+ * trong Firestore. Tên khách ghi trên đơn không còn được dùng làm tiêu đề đơn (src/lib/orders/match.ts).
+ * Tải lỗi thì vẫn dùng bảng giá trong mã: đơn khóa học khi đó hiện "mã lạ" kèm cảnh báo, không bao giờ hiện tên khách ghi làm tiêu đề.
+ */
+export const loadOrderNames = async (): Promise<NameSource> => {
+  const read = async (name: string) => {
+    try {
+      return (await getDocs(collection(db, name))).docs.map((d) => ({ id: d.id, ...d.data() }) as DocumentData & { id: string });
+    } catch {
+      return [];
+    }
+  };
+  const [products, courses] = await Promise.all([read('products'), read('courses')]);
+  return nameSource([...config.catalog, ...products], courses);
+};
+
 let orderFilter = 'open';
 
 export const renderOrders = async (root: HTMLElement) => {
@@ -304,29 +323,38 @@ export const renderOrders = async (root: HTMLElement) => {
     list,
   );
   let rows: (DocumentData & { id: string })[];
+  let names: NameSource;
   try {
     await loadCustomers();
     const coll = collection(db, 'orders');
-    rows = await docsOf(
-      orderFilter === 'all'
-        ? query(coll)
-        : orderFilter === 'open'
-          ? query(coll, where('status', 'in', ['paid', 'processing']))
-          : query(coll, where('status', '==', orderFilter)),
-    );
+    [rows, names] = await Promise.all([
+      docsOf(
+        orderFilter === 'all'
+          ? query(coll)
+          : orderFilter === 'open'
+            ? query(coll, where('status', 'in', ['paid', 'processing']))
+            : query(coll, where('status', '==', orderFilter)),
+      ),
+      loadOrderNames(),
+    ]);
   } catch (err) {
     list.replaceChildren(failed(err, () => void renderOrders(root)));
     return;
   }
-  list.replaceChildren(...(rows.length ? rows.slice(0, 300).map((o) => orderItem(o, () => void renderOrders(root))) : [empty('Không có đơn nào.')]));
+  list.replaceChildren(...(rows.length ? rows.slice(0, 300).map((o) => orderItem(o, () => void renderOrders(root), names)) : [empty('Không có đơn nào.')]));
 };
 
-export const orderItem = (o: DocumentData & { id: string }, onChanged: () => void) => {
+export const orderItem = (o: DocumentData & { id: string }, onChanged: () => void, names: NameSource) => {
   const status = str(o, 'status');
+  // Tiêu đề đơn = tên chính thức tra theo loại + mã sản phẩm; tên khách ghi chỉ hiện trong cảnh báo khi lệch (N10)
+  const match = matchOrder(o, names);
+  const title = match.known ? match.official : `Mã sản phẩm không có trong bảng giá: ${match.productId || '(trống)'}`;
   const facts = h(
     'dl',
     { class: 'adm-facts' },
     h('div', {}, h('dt', { text: 'Khách' }), h('dd', { text: who(str(o, 'uid'), str(o, 'email')) })),
+    h('div', {}, h('dt', { text: 'Mã sản phẩm' }), h('dd', { class: 'mono', 'data-order-product': match.productId, text: match.productId || '(trống)' })),
+    h('div', {}, h('dt', { text: 'Loại' }), h('dd', { text: match.typeLabel || '(trống)' })),
     h('div', {}, h('dt', { text: 'Số lượng × đơn giá' }), h('dd', { text: `${num(o, 'qty')} × ${money(num(o, 'unitPrice'))}` })),
     h('div', {}, h('dt', { text: 'Đặt lúc' }), h('dd', { text: when(o.createdAt) })),
     h('div', {}, h('dt', { text: 'Mã đơn' }), h('dd', { class: 'mono', text: o.id })),
@@ -362,7 +390,7 @@ export const orderItem = (o: DocumentData & { id: string }, onChanged: () => voi
     refund.addEventListener('click', async () => {
       const ok = await confirmDialog({
         title: `Hoàn ${money(num(o, 'total'))} cho đơn này?`,
-        body: [`${str(o, 'name')} — ${who(str(o, 'uid'), str(o, 'email'))}`, 'Số tiền được cộng lại vào số dư của khách và ghi vào sổ giao dịch. Không hoàn tác được.'],
+        body: [`${title} — ${who(str(o, 'uid'), str(o, 'email'))}`, 'Số tiền được cộng lại vào số dư của khách và ghi vào sổ giao dịch. Không hoàn tác được.'],
         confirm: 'Hoàn tiền',
         cancel: 'Quay lại',
         danger: true,
@@ -385,8 +413,16 @@ export const orderItem = (o: DocumentData & { id: string }, onChanged: () => voi
   return h(
     'article',
     { class: 'adm-item', 'data-order': o.id },
-    h('div', { class: 'adm-item-head' }, h('strong', { class: 'adm-title', text: str(o, 'name') }), badge(status)),
+    h('div', { class: 'adm-item-head' }, h('strong', { class: 'adm-title', text: title }), badge(status)),
     h('p', { class: 'adm-amount', text: money(num(o, 'total')) }),
+    match.nameMismatch
+      ? h(
+          'p',
+          { class: 'auth-alert', 'data-order-warn': 'name' },
+          h('strong', { text: 'Tên khách ghi trên đơn KHÔNG khớp sản phẩm.' }),
+          h('span', { text: `Khách ghi: “${match.customerName || '(trống)'}”. Chỉ đối soát theo MÃ SẢN PHẨM ở dưới, không theo tên này và không theo số tiền.` }),
+        )
+      : null,
     facts,
     actions.childElementCount ? actions : null,
   );

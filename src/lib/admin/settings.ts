@@ -129,7 +129,10 @@ const renderProducts = async (box: HTMLElement) => {
   const rows = config.catalog.map((p) => {
     const l = live.get(p.id);
     const price = p.pricing === 'fixed' ? money(p.price ?? 0) : `${money(p.minAmount ?? 0)} – ${money(p.maxAmount ?? 0)}`;
-    const same = l && l.active === true && (p.pricing === 'fixed' ? num(l, 'price') === p.price && num(l, 'maxQty') === p.maxQty : num(l, 'minAmount') === p.minAmount && num(l, 'maxAmount') === p.maxAmount);
+    // V4.10 (N10): luật so TÊN đơn với tên trong products/ → tên lệch cũng phải báo "Khác Firestore" để bấm đồng bộ
+    const liveName = (l?.name ?? {}) as { vi?: unknown; en?: unknown };
+    const sameName = liveName.vi === p.name.vi && liveName.en === p.name.en;
+    const same = l && l.active === true && sameName && (p.pricing === 'fixed' ? num(l, 'price') === p.price && num(l, 'maxQty') === p.maxQty : num(l, 'minAmount') === p.minAmount && num(l, 'maxAmount') === p.maxAmount);
     return h(
       'li',
       {},
@@ -160,7 +163,7 @@ const renderProducts = async (box: HTMLElement) => {
   });
   box.replaceChildren(
     h('div', { class: 'panel-head' }, h('h2', { text: 'Bảng giá bán bằng số dư' }), sync),
-    h('p', { class: 'panel-lead', text: 'Luật bảo mật kiểm tra giá mỗi đơn theo bảng này. Sau khi đổi giá ở src/data/pricing.ts và deploy, bấm "Đồng bộ bảng giá".' }),
+    h('p', { class: 'panel-lead', text: 'Luật bảo mật kiểm tra giá và tên mỗi đơn theo bảng này. Sau khi đổi giá hoặc tên gói ở src/data/pricing.ts và deploy, bấm "Đồng bộ bảng giá".' }),
     h('ul', { class: 'adm-lessons' }, ...rows),
   );
 };

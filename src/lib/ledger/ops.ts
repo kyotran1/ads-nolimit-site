@@ -96,6 +96,19 @@ export class LedgerError extends Error {
 }
 
 const isInt = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n);
+const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+
+/** Tên sản phẩm theo ngôn ngữ khách từ products/{id}.name = { vi, en }; thiếu bản đó thì lấy bản còn lại. */
+export const productOrderName = (name: unknown, lang: Lang): string | null => {
+  const n = (name && typeof name === 'object' ? name : {}) as { vi?: unknown; en?: unknown };
+  const first = lang === 'en' ? n.en : n.vi;
+  const second = lang === 'en' ? n.vi : n.en;
+  return nonEmpty(first) ? first : nonEmpty(second) ? second : null;
+};
+
+/** Tên khóa học theo ngôn ngữ khách từ courses/{id}: titleEn cho trang tiếng Anh nếu có, còn lại title. */
+export const courseOrderName = (course: { title?: unknown; titleEn?: unknown }, lang: Lang): string | null =>
+  lang === 'en' && nonEmpty(course.titleEn) ? course.titleEn : nonEmpty(course.title) ? course.title : null;
 
 /* ---------- Dữ liệu đơn hàng ---------- */
 
@@ -106,7 +119,11 @@ export interface PurchaseInput {
   /** 'product' = products/{id} (dịch vụ, ngân sách quảng cáo, key); 'course' = courses/{id} */
   kind: 'product' | 'course';
   productId: string;
-  /** Tên hiển thị lưu kèm đơn (theo ngôn ngữ khách đang dùng) */
+  /**
+   * Tên để hiện trong hộp xác nhận. KHÔNG phải tên lưu vào đơn: từ V4.10 (N10) tên đơn lấy từ products/{id}.name
+   * hoặc courses/{id}.title ngay trong transaction, nên trang (hay người gọi thẳng API) không tự đặt tên đơn được.
+   * Chỉ dùng làm dự phòng khi tài liệu sản phẩm cũ thiếu tên (khi đó luật sẽ từ chối đơn).
+   */
   name: string;
   qty?: number;
   /** Số tiền khách nhập cho sản phẩm giá thay đổi (ngân sách quảng cáo) */
@@ -172,6 +189,8 @@ export const makeOps = (sdk: Sdk, db: Db) => {
       let qty = 1;
       let unitPrice: number;
       let total: number;
+      // Tên đơn = tên CHÍNH THỨC của đúng productId, đọc từ Firestore (luật kiểm lại: productNameOk / courseNameOk)
+      let name: string;
       if (kind === 'course') {
         const course = await t.get(doc(db, 'courses', productId));
         if (!course.exists() || course.data().published !== true) throw new LedgerError('unavailable');
@@ -180,11 +199,13 @@ export const makeOps = (sdk: Sdk, db: Db) => {
         type = 'course';
         unitPrice = price;
         total = price;
+        name = courseOrderName(course.data(), lang) ?? input.name;
       } else {
         const product = await t.get(doc(db, 'products', productId));
         if (!product.exists() || product.data().active !== true) throw new LedgerError('unavailable');
         const p = product.data();
         type = p.type;
+        name = productOrderName(p.name, lang) ?? input.name;
         if (p.pricing === 'fixed') {
           qty = input.qty ?? 1;
           if (!isInt(qty) || qty < 1 || qty > (p.maxQty ?? 1)) throw new LedgerError('invalid-qty');
@@ -205,7 +226,7 @@ export const makeOps = (sdk: Sdk, db: Db) => {
         email,
         type,
         productId,
-        name: input.name.slice(0, 200),
+        name: name.slice(0, 200),
         qty,
         unitPrice,
         total,

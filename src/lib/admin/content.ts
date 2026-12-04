@@ -6,6 +6,8 @@ import { collection, deleteDoc, doc, getDocs, query, serverTimestamp, setDoc, up
 import type { DocumentData } from 'firebase/firestore/lite';
 import { confirmDialog, h, icon, toast } from '../ui/dom';
 import { badge, buildForm, customerByEmail, db, errText, loadCustomers, me, money, num, parseVnd, slugify, str, when, who } from './shared';
+import { loadOrderNames } from './money';
+import { matchOrder, ordersForCourse } from '../orders/match';
 
 type Row = DocumentData & { id: string };
 const COVERS = [
@@ -305,6 +307,42 @@ const accessEditor = async (box: HTMLElement, courseId: string) => {
       return;
     }
     try {
+      // V4.10 (N10): trước khi cấp tay, đối soát đơn của khách theo MÃ SẢN PHẨM. Khách tự mua bằng số dư thì quyền học
+      // đã được mở tự động; khách "nhắn xin mở khóa" mà không có đơn loại khóa học đúng mã này thì người duyệt phải thấy rõ.
+      const [orders, names] = await Promise.all([
+        getDocs(query(collection(db, 'orders'), where('uid', '==', c.uid))).then((snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Row)),
+        loadOrderNames(),
+      ]);
+      const { paid, others: otherOrders } = ordersForCourse(orders, courseId);
+      // Đơn có tên khách ghi lệch sản phẩm đứng đầu danh sách: đó là đơn dễ bị nhầm là "đã mua khóa này"
+      const others = [...otherOrders].sort((a, b) => Number(matchOrder(b, names).nameMismatch) - Number(matchOrder(a, names).nameMismatch));
+      if (!paid.length) {
+        const line = (o: Row) => {
+          const m = matchOrder(o, names);
+          const what = m.known ? m.official : 'mã không có trong bảng giá';
+          return `${what} (mã ${m.productId || 'trống'}) ${money(num(o, 'total'))}${m.nameMismatch ? ` — khách ghi tên “${m.customerName}”, KHÔNG khớp` : ''}`;
+        };
+        const ok = await confirmDialog({
+          title: 'Khách CHƯA có đơn nào của khóa học này',
+          body: [
+            h('p', { 'data-grant-check': 'none' }, `${c.email}: không có đơn đã thanh toán nào thuộc khóa học mã `, h('strong', { class: 'mono', text: courseId }), ' (đối soát theo mã sản phẩm, không theo tên đơn hay số tiền).'),
+            others.length
+              ? h(
+                  'div',
+                  {},
+                  h('p', { text: `Đơn đã thanh toán khác của khách này (${others.length}):` }),
+                  h('ul', { class: 'adm-lessons' }, ...others.slice(0, 4).map((o) => h('li', { text: line(o) }))),
+                  others.length > 4 ? h('p', { class: 'muted small', text: `… và ${others.length - 4} đơn khác, xem ở Khách hàng → Đơn hàng.` }) : null,
+                )
+              : h('p', { text: 'Khách này chưa có đơn đã thanh toán nào.' }),
+            h('p', { text: 'Khách tự mua bằng số dư thì quyền học được mở ngay, không cần cấp tay. Chỉ cấp khi bạn chủ động tặng hoặc đã nhận tiền ngoài hệ thống.' }),
+          ],
+          confirm: 'Vẫn cấp quyền học',
+          cancel: 'Quay lại',
+          danger: true,
+        });
+        if (!ok.ok) return;
+      }
       await setDoc(doc(db, 'courseAccess', `${c.uid}_${courseId}`), { uid: c.uid, courseId, source: 'admin', by: me(), createdAt: serverTimestamp() });
       toast(`Đã cấp quyền học cho ${c.email}.`);
       void accessEditor(box, courseId);
