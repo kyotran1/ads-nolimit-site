@@ -7,9 +7,9 @@
  * - Gói báo giá theo nhu cầu: chỉ "Gửi yêu cầu tư vấn".
  * - "Nạp ngân sách quảng cáo": khách nhập số tiền + ID tài khoản quảng cáo, trừ vào số dư.
  */
-import { addDoc, collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore/lite';
+import { doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore/lite';
 import { clearOnInput, fieldError, focusFirstInvalid, say, setBusy } from '../auth/client';
-import { dataErrorMessage, formatDateTime, m, pageLang, statusLabel } from '../auth/messages';
+import { dataErrorMessage, errorCode, formatDateTime, m, pageLang, statusLabel } from '../auth/messages';
 import { AD_BUDGET_MIN } from '../ledger/ops';
 import { groupDigits, parseAmount } from '../money';
 import { byId, h, icon } from '../ui/dom';
@@ -56,15 +56,37 @@ const setSendLabel = (t: string) => {
   const el = sendLabel();
   if (el) el.textContent = t;
 };
-/** id khóa đã gửi đăng ký trước trong phiên này (trước khi danh sách nạp lại xong) */
-const sentPreorders = new Set<string>();
-/** Khách đã có yêu cầu (chưa hủy) cho khóa này → không gửi trùng */
-const alreadyPreordered = (planId: string) =>
-  sentPreorders.has(planId) || state.requests.some((r) => r.planId === planId && r.status !== 'cancelled');
 const qty = new Map<string, number>();
 
 /** Yêu cầu tư vấn dùng id gói trong firestore.rules (planIds); thẻ "Nạp ngân sách" → gói tài khoản Agency. */
 const planIdFor = (cardId: string) => (cardId === 'ad-budget' ? 'agency-account' : cardId);
+
+/* ---------- V4.10 (N5): mỗi khách MỘT yêu cầu cho mỗi gói ---------- */
+
+/**
+ * Id tài liệu requests/ = "<uid>_<planId>" (luật requestIdOk bắt buộc): lần gửi thứ hai cho cùng gói thành "sửa" tài liệu
+ * đã có và bị luật từ chối, kể cả khi gọi thẳng API. Gửi lại chỉ được khi yêu cầu cũ đã hủy hoặc đã hoàn thành.
+ */
+const requestDocId = (uid: string, planId: string) => `${uid}_${planId}`;
+/** Trạng thái còn MỞ: ADS-Nolimit đang giữ / xử lý yêu cầu → không gửi thêm yêu cầu cùng gói */
+const OPEN_STATUSES = ['new', 'contacted', 'in_progress'];
+/** id gói vừa gửi trong phiên này (trước khi danh sách nạp lại xong) */
+const sentPlans = new Set<string>();
+/** Thẻ này đã có yêu cầu nên không gửi nữa. Khóa học đăng ký trước: mọi yêu cầu chưa hủy (kể cả đã hoàn thành). */
+const lockedFor = (card: PickerCard) => {
+  const planId = planIdFor(card.id);
+  return (
+    sentPlans.has(planId) ||
+    state.requests.some((r) => r.planId === planId && (card.preorder ? r.status !== 'cancelled' : OPEN_STATUSES.includes(r.status)))
+  );
+};
+/**
+ * Đã biết khách có yêu cầu nào chưa. Danh sách CHƯA tải xong thì chưa cho gửi (kẽ hở V4.9: bấm thật nhanh sau khi tải
+ * lại trang tạo được bản trùng). Tải lỗi thì vẫn cho gửi: luật là nơi chặn trùng cuối cùng.
+ */
+const requestsKnown = () => isLoaded('requests') || errors.has('requests');
+/** Đang gửi một yêu cầu (không cho gửi chồng, không để lần vẽ lại mở khóa nút giữa chừng) */
+let sending = false;
 
 /* ---------- Ô chọn: radio group ---------- */
 
@@ -280,6 +302,9 @@ const budgetForm = () => {
   return form;
 };
 
+/** Dòng báo "đã có yêu cầu đang xử lý" cho gói thường (không phải khóa học đăng ký trước). */
+const openNotice = () => h('p', { class: 'svc-quote', 'data-request-open': '' }, icon('info'), h('span', { text: tx('requestOpen') }));
+
 const consultToggle = () => {
   const btn = h('button', { type: 'button', class: 'btn btn-block' }, icon('mail'), tx('requestConsult'));
   btn.addEventListener('click', () => {
@@ -311,9 +336,17 @@ const renderDetail = () => {
   const pre = Boolean(card.preorder);
   // Nhãn khung gửi: khóa học đăng ký trước → "Đăng ký trước"; còn lại giữ chữ gốc của trang
   consultTitle.textContent = pre ? tx('preorderTitle') : consultTitleDefault;
-  const done = pre && alreadyPreordered(card.id);
-  setSendLabel(pre ? (done ? tx('preorderDone') : tx('preorderTitle')) : sendLabelDefault);
-  if (sendButton) sendButton.disabled = done;
+  // N5: đã có yêu cầu cho gói này → khóa nút; chưa tải xong danh sách → cũng chưa cho bấm
+  const known = requestsKnown();
+  const locked = known && lockedFor(card);
+  if (!sending) {
+    setSendLabel(pre ? (locked ? tx('preorderDone') : tx('preorderTitle')) : locked ? tx('requestOpenBtn') : sendLabelDefault);
+    if (sendButton) {
+      sendButton.disabled = !known || locked;
+      if (known) sendButton.removeAttribute('data-wait');
+      else sendButton.setAttribute('data-wait', 'requests');
+    }
+  }
 
   const parts: (Node | null)[] = [
     h('p', { class: 'svc-summary', text: card.summary }),
@@ -324,13 +357,16 @@ const renderDetail = () => {
 
   if (card.mode === 'buy') {
     parts.push(h('div', { class: 'buy-list' }, ...card.products.map((p) => buyItem(p))));
-    parts.push(h('p', { class: 'svc-or', text: tx('orConsult') }), consultToggle());
+    // Đã có yêu cầu tư vấn đang mở cho gói này → báo thay cho nút mở khung gửi
+    if (locked) parts.push(openNotice());
+    else parts.push(h('p', { class: 'svc-or', text: tx('orConsult') }), consultToggle());
     requestForm.hidden = true;
   } else if (card.mode === 'budget') {
     parts.push(budgetForm());
     requestForm.hidden = true;
   } else {
     parts.push(h('p', { class: 'svc-quote' }, icon('info'), h('span', { text: tx(pre ? 'preorderNote' : 'quoteOnly') })));
+    if (locked && !pre) parts.push(openNotice());
     requestForm.hidden = false;
   }
   detailBody.replaceChildren(...parts.filter((p): p is Node => p !== null));
@@ -347,7 +383,7 @@ clearOnInput(requestForm);
 requestForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const user = me();
-  if (!user) return;
+  if (!user || sending) return;
   const submit = requestForm.querySelector<HTMLButtonElement>('button[type="submit"]');
   say(requestAlert, '');
   say(requestStatus, '');
@@ -357,17 +393,16 @@ requestForm.addEventListener('submit', async (event) => {
     return;
   }
   const card = allCards.find((c) => c.id === selectedId);
-  // Đã đăng ký trước khóa này: chặn gửi trùng ở giao diện (luật không đổi)
-  if (card?.preorder && alreadyPreordered(card.id)) return;
+  const planId = rPlan.value;
   checkLength(rNote, MAX_NOTE);
-  if (!rNote.value && rPlan.value === 'other') fieldError(rNote, m('noteRequiredOther'));
+  if (!rNote.value && planId === 'other') fieldError(rNote, m('noteRequiredOther'));
   checkLength(rContact, MAX_TEXT);
   updateNoteCount();
   if (focusFirstInvalid(requestForm)) return;
 
   const data: Record<string, unknown> = {
     uid: user.uid,
-    planId: rPlan.value,
+    planId,
     note: rNote.value,
     lang: pageLang(),
     status: 'new',
@@ -375,23 +410,40 @@ requestForm.addEventListener('submit', async (event) => {
   };
   if (rContact.value) data.contact = rContact.value;
 
+  /** Chỉ báo trong khung khi khách vẫn đang xem đúng thẻ vừa gửi */
+  const here = () => !card || selectedId === card.id;
+  const already = () => {
+    if (here()) say(requestStatus, tx(card?.preorder ? 'preorderAlready' : 'requestOpen'), { kind: 'info' });
+  };
+
+  sending = true;
   setBusy(submit, true, 'busySend');
   try {
-    await addDoc(collection(db, 'requests'), data);
+    // N5: danh sách yêu cầu chưa tải xong thì CHỜ rồi mới quyết định, không gửi khi chưa biết khách đã gửi gói này chưa
+    await ensure('requests');
+    if (card && lockedFor(card)) {
+      already();
+      return;
+    }
+    // setDoc vào id cố định "<uid>_<planId>": tạo mới, hoặc ghi đè yêu cầu cũ ĐÃ ĐÓNG (đã hủy / hoàn thành) thành yêu cầu mới
+    await setDoc(doc(db, 'requests', requestDocId(user.uid, planId)), data);
+    sentPlans.add(planId);
     rNote.value = '';
     updateNoteCount();
-    say(requestStatus, card?.preorder ? tx('preorderSent') : m('requestSent'));
-    if (card?.preorder) sentPreorders.add(card.id);
+    if (here()) say(requestStatus, card?.preorder ? tx('preorderSent') : m('requestSent'));
     void reload('requests');
   } catch (err) {
-    say(requestAlert, dataErrorMessage(err));
+    if (errorCode(err).includes('permission-denied')) {
+      // Luật từ chối: thường là đã có yêu cầu đang mở cho gói này (gửi từ thẻ / thiết bị khác) → nạp lại rồi báo đúng lý do
+      await reload('requests');
+      if (card && lockedFor(card)) already();
+      else if (here()) say(requestAlert, dataErrorMessage(err));
+    } else if (here()) say(requestAlert, dataErrorMessage(err));
   } finally {
+    sending = false;
     setBusy(submit, false);
-    // khóa nút "Đã đăng ký trước" ngay, không chờ nạp lại danh sách (sau setBusy vì setBusy trả nút về như cũ)
-    if (card?.preorder && sentPreorders.has(card.id)) {
-      setSendLabel(tx('preorderDone'));
-      if (submit) submit.disabled = true;
-    }
+    // đặt lại nhãn và khóa nút theo trạng thái mới (sau setBusy vì setBusy trả nút về như cũ)
+    if (selectedId) renderDetail();
   }
 });
 
@@ -439,9 +491,9 @@ const cancelControls = (item: ServiceRequest, li: HTMLLIElement): HTMLDivElement
         li.replaceWith(updated);
         updated.focus();
         say(requestsStatus, m('requestCancelled'));
-        // hủy đăng ký trước → cho đăng ký lại
-        sentPreorders.delete(item.planId);
-        if (selectedId === item.planId) renderDetail();
+        // hủy yêu cầu / đăng ký trước → cho gửi lại
+        sentPlans.delete(item.planId);
+        if (selectedId && planIdFor(selectedId) === item.planId) renderDetail();
       } catch (err) {
         say(requestsAlert, dataErrorMessage(err));
         showStart(true);

@@ -25,7 +25,8 @@ rules_version = '2';
 //   settings/adTopup     Mức nạp ngân sách TKQC, tối thiểu/tối đa, % phí (khách đọc, quản trị viên ghi).
 //   adTopups/{mã}        Lệnh nạp ngân sách vào TKQC (khách tạo/hủy; quản trị viên duyệt/từ chối;
 //                        Apps Script bot 3 ghi vào trang tính rồi đánh dấu written).
-//   requests/{id}        Yêu cầu tư vấn dịch vụ (như V3; quản trị viên đổi trạng thái).
+//   requests/{uid_planId} Yêu cầu tư vấn / đăng ký trước: MỖI KHÁCH MỘT YÊU CẦU CHO MỖI GÓI (id = "<uid>_<planId>", V4.10);
+//                        quản trị viên đổi trạng thái. Tài liệu cũ có id ngẫu nhiên vẫn đọc / hủy / xử lý được.
 //   notifyCodes/{mã}     Mã nối Messenger (khách tạo; chỉ Apps Script bot 3 đọc/xóa qua REST). Hết hạn 24 giờ.
 //   notifyLinks/{uid}    Trạng thái nối Messenger (Apps Script ghi; khách chỉ đọc của mình và bấm "Bỏ nối").
 //   notifyPrivate/{uid}  PSID Messenger: CHỈ server (Apps Script) đọc/ghi, trình duyệt bị cấm hoàn toàn.
@@ -794,15 +795,35 @@ service cloud.firestore {
         && d.createdAt == request.time;
     }
 
+    // V4.10 (N5 kiểm tra độc lập V4.9): CHẶN GỬI TRÙNG ở tầng luật. Trước đây id tài liệu là ngẫu nhiên (addDoc) nên một
+    // tài khoản gửi trùng không giới hạn (đã thử 20/20 lần đều qua): danh sách của quản trị đầy dòng trùng, số người
+    // đăng ký trước khóa học bị đếm sai. Nay id BẮT BUỘC là "<uid>_<planId>": lần gửi thứ hai cho cùng gói trở thành
+    // "sửa" tài liệu đã có và bị từ chối. Luật không truy vấn được nên đây là cách duy nhất để bảo đảm không trùng.
+    function requestIdOk(requestId, d) {
+      return requestId == d.uid + '_' + d.planId;
+    }
+
+    // Gửi lại: chỉ khi yêu cầu cũ đã ĐÓNG (khách hoặc quản trị đã hủy, hoặc đã hoàn thành). Tài liệu được ghi đè trọn vẹn
+    // thành một yêu cầu mới hợp lệ (validNewRequest: status 'new', createdAt = giờ máy chủ, không mang trường của quản trị).
+    // Yêu cầu đang mở ('new', 'contacted', 'in_progress') thì không gửi lại được.
+    function customerResendsRequest(requestId) {
+      return ownsResource()
+        && resource.data.status in ['cancelled', 'done']
+        && validNewRequest(request.resource.data)
+        && request.resource.data.planId == resource.data.planId
+        && requestIdOk(requestId, request.resource.data);
+    }
+
     match /requests/{requestId} {
       // Khách đọc yêu cầu của mình (truy vấn where('uid', '==', <uid của mình>)); quản trị viên đọc tất cả.
       allow read: if ownsResource() || isAdmin();
-      allow create: if signedIn() && validNewRequest(request.resource.data);
-      // Khách chỉ được hủy yêu cầu còn 'new'; quản trị viên đổi trạng thái.
+      allow create: if signedIn() && validNewRequest(request.resource.data) && requestIdOk(requestId, request.resource.data);
+      // Khách chỉ được hủy yêu cầu còn 'new' hoặc gửi lại yêu cầu đã đóng; quản trị viên đổi trạng thái.
       allow update: if (ownsResource()
           && resource.data.status == 'new'
           && request.resource.data.status == 'cancelled'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']))
+        || customerResendsRequest(requestId)
         || (isAdmin()
           && request.resource.data.status in ['new', 'contacted', 'in_progress', 'done', 'cancelled']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'adminNote'])

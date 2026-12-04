@@ -9,7 +9,6 @@ import {
   getDoc,
   setDoc,
   updateDoc,
-  addDoc,
   deleteDoc,
   collection,
   getDocs,
@@ -48,6 +47,12 @@ const newRequest = (u, extra = {}) => ({
   createdAt: serverTimestamp(),
   ...extra,
 });
+
+/**
+ * V4.10 (N5): mỗi khách một yêu cầu cho mỗi gói — id tài liệu BẮT BUỘC là "<uid>_<planId>" (web gửi bằng setDoc).
+ * addDoc (id ngẫu nhiên) bị luật chặn: xem firebase/test/v410-ton-dong.test.mjs.
+ */
+const send = (db, data) => setDoc(doc(db, 'requests', `${data.uid}_${data.planId}`), data);
 
 before(async () => {
   env = await initializeTestEnvironment({
@@ -169,63 +174,63 @@ describe('users/{uid} — hồ sơ khách', () => {
 // ---------------- requests/{id} ----------------
 describe('requests/{id} — yêu cầu dịch vụ', () => {
   test('tạo yêu cầu của mình, trạng thái new: được', async () => {
-    await assertSucceeds(addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE)));
+    await assertSucceeds(send(as(ALICE), newRequest(ALICE)));
   });
   test('tạo yêu cầu không có contact, gói "other", tiếng Anh: được', async () => {
     const { contact, ...rest } = newRequest(ALICE, { planId: 'other', lang: 'en' });
-    await assertSucceeds(addDoc(collection(as(ALICE), 'requests'), rest));
+    await assertSucceeds(send(as(ALICE), rest));
   });
   test('mọi id gói trong pricing.ts đều tạo được', async () => {
     for (const planId of ['ai-starter', 'ai-sales', 'ads', 'agency-account', 'automation', 'web', 'training', 'other', 'khoa-ai-agent', 'khoa-me-bim-tiktok']) {
-      await assertSucceeds(addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE, { planId })));
+      await assertSucceeds(send(as(ALICE), newRequest(ALICE, { planId })));
     }
   });
   test('V4.9 đăng ký trước 2 khóa học (vi + en, không contact): được', async () => {
-    await assertSucceeds(addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE, { planId: 'khoa-ai-agent', note: '' })));
+    await assertSucceeds(send(as(ALICE), newRequest(ALICE, { planId: 'khoa-ai-agent', note: '' })));
     const { contact, ...rest } = newRequest(ALICE, { planId: 'khoa-me-bim-tiktok', lang: 'en' });
-    await assertSucceeds(addDoc(collection(as(ALICE), 'requests'), rest));
+    await assertSucceeds(send(as(ALICE), rest));
   });
   test('V4.9 đăng ký trước khóa học: chưa đăng nhập / mang uid người khác / trạng thái khác new: bị chặn', async () => {
-    await assertFails(addDoc(collection(env.unauthenticatedContext().firestore(), 'requests'), newRequest(ALICE, { planId: 'khoa-ai-agent' })));
-    await assertFails(addDoc(collection(as(ALICE), 'requests'), newRequest(BOB, { planId: 'khoa-ai-agent' })));
-    await assertFails(addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE, { planId: 'khoa-me-bim-tiktok', status: 'contacted' })));
+    await assertFails(send(env.unauthenticatedContext().firestore(), newRequest(ALICE, { planId: 'khoa-ai-agent' })));
+    await assertFails(send(as(ALICE), newRequest(BOB, { planId: 'khoa-ai-agent' })));
+    await assertFails(send(as(ALICE), newRequest(ALICE, { planId: 'khoa-me-bim-tiktok', status: 'contacted' })));
   });
   test('V4.9 id gần giống khóa học hoặc gói AI chốt đơn (chưa có trong luật): bị chặn', async () => {
     for (const planId of ['khoa-hoc', 'khoa-ai-agent-2', 'ai-chot-don-b']) {
-      await assertFails(addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE, { planId })));
+      await assertFails(send(as(ALICE), newRequest(ALICE, { planId })));
     }
   });
   test('tạo yêu cầu với trạng thái done: bị chặn', async () => {
-    await assertFails(addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE, { status: 'done' })));
+    await assertFails(send(as(ALICE), newRequest(ALICE, { status: 'done' })));
   });
   test('tạo yêu cầu mang uid người khác: bị chặn', async () => {
-    await assertFails(addDoc(collection(as(ALICE), 'requests'), newRequest(BOB)));
+    await assertFails(send(as(ALICE), newRequest(BOB)));
   });
   test('gói không có trong bảng giá: bị chặn', async () => {
-    await assertFails(addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE, { planId: 'free-money' })));
+    await assertFails(send(as(ALICE), newRequest(ALICE, { planId: 'free-money' })));
   });
   test('ghi chú dài hơn 1000 ký tự: bị chặn', async () => {
-    await assertFails(addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE, { note: 'x'.repeat(1001) })));
+    await assertFails(send(as(ALICE), newRequest(ALICE, { note: 'x'.repeat(1001) })));
   });
   test('ghi chú đúng 1000 ký tự: được', async () => {
-    await assertSucceeds(addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE, { note: 'x'.repeat(1000) })));
+    await assertSucceeds(send(as(ALICE), newRequest(ALICE, { note: 'x'.repeat(1000) })));
   });
   test('liên hệ dài hơn 120 ký tự: bị chặn', async () => {
-    await assertFails(addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE, { contact: 'x'.repeat(121) })));
+    await assertFails(send(as(ALICE), newRequest(ALICE, { contact: 'x'.repeat(121) })));
   });
   test('thiếu ghi chú: bị chặn', async () => {
     const { note, ...rest } = newRequest(ALICE);
-    await assertFails(addDoc(collection(as(ALICE), 'requests'), rest));
+    await assertFails(send(as(ALICE), rest));
   });
   test('ngôn ngữ khác vi/en: bị chặn', async () => {
-    await assertFails(addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE, { lang: 'fr' })));
+    await assertFails(send(as(ALICE), newRequest(ALICE, { lang: 'fr' })));
   });
   test('trường lạ (price): bị chặn', async () => {
-    await assertFails(addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE, { price: 0 })));
+    await assertFails(send(as(ALICE), newRequest(ALICE, { price: 0 })));
   });
   test('createdAt do trình duyệt tự đặt: bị chặn', async () => {
     await assertFails(
-      addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE, { createdAt: Timestamp.fromDate(new Date('2020-01-01')) })),
+      send(as(ALICE), newRequest(ALICE, { createdAt: Timestamp.fromDate(new Date('2020-01-01')) })),
     );
   });
   test('đọc yêu cầu của mình (where uid == mình, sắp theo createdAt): được', async () => {
@@ -290,7 +295,7 @@ describe('chưa đăng nhập và đường dẫn khác', () => {
     await assertFails(deleteDoc(doc(anon(), 'users/alice')));
   });
   test('chưa đăng nhập: tạo yêu cầu bị chặn', async () => {
-    await assertFails(addDoc(collection(anon(), 'requests'), newRequest(ALICE)));
+    await assertFails(send(anon(), newRequest(ALICE)));
   });
   test('chưa đăng nhập: đọc / truy vấn yêu cầu bị chặn', async () => {
     await assertFails(getDoc(doc(anon(), 'requests/alice-new')));

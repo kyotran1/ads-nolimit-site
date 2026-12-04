@@ -220,3 +220,153 @@ describe('N10 — tên đơn phải đúng sản phẩm theo productId (không c
     await assertSucceeds(updateDoc(doc(as(OWNER), `orders/${r.orderId}`), { status: 'processing', updatedAt: serverTimestamp() }));
   });
 });
+
+// =====================================================================
+const newRequest = (u, extra = {}) => ({
+  uid: u.uid,
+  planId: 'khoa-ai-agent',
+  note: 'Đăng ký trước',
+  contact: '0900 000 000',
+  lang: 'vi',
+  status: 'new',
+  createdAt: serverTimestamp(),
+  ...extra,
+});
+/** Gửi như web V4.10: setDoc vào requests/<uid>_<planId>. */
+const send = (u, extra = {}, db = as(u)) => {
+  const data = newRequest(u, extra);
+  return setDoc(doc(db, 'requests', `${data.uid}_${data.planId}`), data);
+};
+
+describe('N5 — mỗi khách một yêu cầu cho mỗi gói (id tài liệu = <uid>_<planId>)', () => {
+  test('gửi lần đầu với id đúng: được; mỗi gói một tài liệu riêng', async () => {
+    await assertSucceeds(send(ALICE));
+    await assertSucceeds(send(ALICE, { planId: 'khoa-me-bim-tiktok' }));
+    await assertSucceeds(send(ALICE, { planId: 'other', lang: 'en' }));
+    assert.equal(await countWhere('requests', 'uid', 'alice'), 3);
+    assert.equal((await peek('requests/alice_khoa-ai-agent')).status, 'new');
+  });
+
+  test('ĐÚNG TÌNH HUỐNG NGƯỜI KIỂM: gửi trùng 20 lần cùng gói → không còn 20/20 lần qua; cả khách chỉ có đúng 1 tài liệu', async () => {
+    // Cách người kiểm đã thử ở V4.9: addDoc 20 lần (mỗi lần một id ngẫu nhiên) — khi đó cả 20 lần đều qua
+    let random = 0;
+    for (let i = 0; i < 20; i++) {
+      await addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE, { note: `ngẫu nhiên ${i + 1}` })).then(
+        () => random++,
+        () => {},
+      );
+    }
+    assert.equal(random, 0, 'addDoc id ngẫu nhiên: không lần nào được qua');
+    // Cách web V4.10 gửi (id cố định): 20 lần thì chỉ lần đầu qua
+    let fixed = 0;
+    for (let i = 0; i < 20; i++) {
+      await send(ALICE, { note: `lần ${i + 1}` }).then(
+        () => fixed++,
+        () => {},
+      );
+    }
+    assert.equal(fixed, 1);
+    assert.equal(await countWhere('requests', 'uid', 'alice'), 1);
+    assert.equal((await peek('requests/alice_khoa-ai-agent')).note, 'lần 1');
+  });
+
+  test('gọi thẳng API với id khác (addDoc ngẫu nhiên, id tự đặt, thêm hậu tố, id của gói khác): bị chặn', async () => {
+    await assertFails(addDoc(collection(as(ALICE), 'requests'), newRequest(ALICE)));
+    for (const id of ['x1', 'alice', 'alice_', 'alice_khoa-ai-agent_2', 'alice_khoa-ai-agent ', 'ALICE_khoa-ai-agent', 'alice_khoa-me-bim-tiktok', 'bob_khoa-ai-agent', 'alice-khoa-ai-agent'])
+      await assertFails(setDoc(doc(as(ALICE), 'requests', id), newRequest(ALICE)));
+    assert.equal(await countWhere('requests', 'uid', 'alice'), 0);
+  });
+
+  test('gửi 20 yêu cầu trong MỘT lần ghi (writeBatch, id khác nhau, cùng gói): bị chặn cả lô', async () => {
+    const db = as(ALICE);
+    const b = writeBatch(db);
+    for (let i = 0; i < 20; i++) b.set(doc(collection(db, 'requests')), newRequest(ALICE));
+    await assertFails(b.commit());
+    const b2 = writeBatch(db);
+    b2.set(doc(db, 'requests/alice_khoa-ai-agent'), newRequest(ALICE));
+    b2.set(doc(db, 'requests/alice_khoa-ai-agent_b'), newRequest(ALICE));
+    await assertFails(b2.commit());
+    assert.equal(await countWhere('requests', 'uid', 'alice'), 0);
+  });
+
+  test('yêu cầu đang mở (new / contacted / in_progress): gửi lại bị chặn, kể cả đổi ghi chú', async () => {
+    await assertSucceeds(send(ALICE));
+    await assertFails(send(ALICE));
+    await assertFails(send(ALICE, { note: 'khác' }));
+    for (const status of ['contacted', 'in_progress']) {
+      await assertSucceeds(updateDoc(doc(as(OWNER), 'requests/alice_khoa-ai-agent'), { status, updatedAt: serverTimestamp() }));
+      await assertFails(send(ALICE, { note: 'gửi lại' }));
+    }
+    assert.equal((await peek('requests/alice_khoa-ai-agent')).note, 'Đăng ký trước');
+  });
+
+  test('khách hủy rồi gửi lại: được (cùng tài liệu, trạng thái new, giờ mới); gửi thêm lần nữa: bị chặn', async () => {
+    await assertSucceeds(send(ALICE));
+    await assertSucceeds(updateDoc(doc(as(ALICE), 'requests/alice_khoa-ai-agent'), { status: 'cancelled' }));
+    await assertSucceeds(send(ALICE, { note: 'đăng ký lại' }));
+    const d = await peek('requests/alice_khoa-ai-agent');
+    assert.equal(d.status, 'new');
+    assert.equal(d.note, 'đăng ký lại');
+    assert.equal(await countWhere('requests', 'uid', 'alice'), 1);
+    await assertFails(send(ALICE, { note: 'lần ba' }));
+  });
+
+  test('quản trị đánh dấu hoàn thành / đã hủy: khách gửi lại được, trường của quản trị (adminNote, updatedAt) không được mang theo', async () => {
+    await assertSucceeds(send(ALICE, { planId: 'web' }));
+    await assertSucceeds(updateDoc(doc(as(OWNER), 'requests/alice_web'), { status: 'done', updatedAt: serverTimestamp(), adminNote: 'xong đợt 1' }));
+    // mang theo trường quản trị (merge) → bị chặn
+    await assertFails(setDoc(doc(as(ALICE), 'requests/alice_web'), newRequest(ALICE, { planId: 'web' }), { merge: true }));
+    await assertFails(updateDoc(doc(as(ALICE), 'requests/alice_web'), { status: 'new', createdAt: serverTimestamp() }));
+    // ghi đè trọn tài liệu như một yêu cầu mới → được
+    await assertSucceeds(send(ALICE, { planId: 'web', note: 'đợt 2' }));
+    const d = await peek('requests/alice_web');
+    assert.deepEqual(Object.keys(d).sort(), ['contact', 'createdAt', 'lang', 'note', 'planId', 'status', 'uid']);
+    assert.equal(d.status, 'new');
+  });
+
+  test('gửi lại phải hợp lệ như yêu cầu mới: sai trạng thái / giờ tự đặt / đổi gói / đổi uid / trường lạ: bị chặn', async () => {
+    await assertSucceeds(send(ALICE));
+    await assertSucceeds(updateDoc(doc(as(ALICE), 'requests/alice_khoa-ai-agent'), { status: 'cancelled' }));
+    const ref = doc(as(ALICE), 'requests/alice_khoa-ai-agent');
+    await assertFails(setDoc(ref, newRequest(ALICE, { status: 'contacted' })));
+    await assertFails(setDoc(ref, newRequest(ALICE, { status: 'done' })));
+    await assertFails(setDoc(ref, newRequest(ALICE, { createdAt: T0 })));
+    await assertFails(setDoc(ref, newRequest(ALICE, { planId: 'khoa-me-bim-tiktok' })));
+    await assertFails(setDoc(ref, newRequest(BOB)));
+    await assertFails(setDoc(ref, newRequest(ALICE, { price: 0 })));
+    await assertFails(setDoc(ref, newRequest(ALICE, { note: 'x'.repeat(1001) })));
+    assert.equal((await peek('requests/alice_khoa-ai-agent')).status, 'cancelled');
+  });
+
+  test('người khác / chưa đăng nhập: không gửi, không gửi lại, không ghi đè yêu cầu của mình lên id của người khác', async () => {
+    await assertSucceeds(send(ALICE));
+    await assertSucceeds(updateDoc(doc(as(ALICE), 'requests/alice_khoa-ai-agent'), { status: 'cancelled' }));
+    await assertFails(setDoc(doc(as(BOB), 'requests/alice_khoa-ai-agent'), newRequest(BOB)));
+    await assertFails(setDoc(doc(as(BOB), 'requests/alice_khoa-ai-agent'), newRequest(ALICE)));
+    await assertFails(setDoc(doc(anon(), 'requests/alice_khoa-ai-agent'), newRequest(ALICE)));
+    await assertFails(setDoc(doc(anon(), 'requests/x_khoa-ai-agent'), newRequest({ uid: 'x' })));
+    assert.equal((await peek('requests/alice_khoa-ai-agent')).uid, 'alice');
+  });
+
+  test('yêu cầu cũ có id ngẫu nhiên (trước V4.10): vẫn đọc, hủy được và quản trị xử lý được; không "gửi lại" được trên id cũ', async () => {
+    const snap = await assertSucceeds(getDocs(query(collection(as(BOB), 'requests'), where('uid', '==', 'bob'))));
+    assert.equal(snap.size, 2);
+    await assertSucceeds(updateDoc(doc(as(OWNER), 'requests/cuXyz123'), { status: 'contacted', updatedAt: serverTimestamp() }));
+    // tài liệu cũ đã hoàn thành: ghi đè thành yêu cầu mới trên id cũ → bị chặn (id không đúng dạng)
+    await assertFails(setDoc(doc(as(BOB), 'requests/cuDone456'), newRequest(BOB, { planId: 'web' })));
+    // nhưng tạo yêu cầu mới đúng id thì được
+    await assertSucceeds(send(BOB, { planId: 'web' }));
+    await assertSucceeds(updateDoc(doc(as(BOB), 'requests/bob_web'), { status: 'cancelled' }));
+  });
+
+  test('khách vẫn KHÔNG tự đổi trạng thái khác (done / contacted), không sửa ghi chú khi đang mở, không xóa', async () => {
+    await assertSucceeds(send(ALICE));
+    const ref = doc(as(ALICE), 'requests/alice_khoa-ai-agent');
+    await assertFails(updateDoc(ref, { status: 'done' }));
+    await assertFails(updateDoc(ref, { status: 'contacted' }));
+    await assertFails(updateDoc(ref, { note: 'sửa' }));
+    await assertFails(deleteDoc(ref));
+    await assertSucceeds(updateDoc(ref, { status: 'cancelled' }));
+    await assertFails(deleteDoc(ref));
+  });
+});
