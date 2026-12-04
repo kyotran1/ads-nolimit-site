@@ -5,12 +5,18 @@ interface Props {
   lead?: string;
   /** Dòng nhỏ phía trên tiêu đề, chỉ dùng khi thật sự có ích (ví dụ tên nhóm dịch vụ) */
   kicker?: string;
+  /**
+   * V4.10 (R1): trên điện thoại hẹp (< 480 px) đưa NÚT CHÍNH lên ngay dưới tiêu đề, trước đoạn mở đầu, để nút luôn
+   * nằm trong màn hình đầu và không bị thanh liên hệ cố định ở đáy / bong bóng trợ lý AI che (đo ở 320×568).
+   * Chỉ đổi thứ tự HIỂN THỊ bằng CSS `order`; thứ tự trong mã (và thứ tự Tab) giữ nguyên. Từ 480 px trở lên không đổi gì.
+   */
+  ctaFirst?: boolean;
 }
 
-const { title, lead, kicker } = Astro.props;
+const { title, lead, kicker, ctaFirst = false } = Astro.props;
 ---
 
-<section class="page-hero">
+<section class:list={['page-hero', { 'page-hero--cta-first': ctaFirst }]}>
   <div class="container">
     {kicker && <p class="kicker">{kicker}</p>}
     <h1>{title}</h1>
@@ -78,6 +84,27 @@ const { title, lead, kicker } = Astro.props;
   @media (max-width: 479.98px) {
     .page-actions > :global(.btn) {
       flex: 1 1 100%;
+    }
+
+    /* V4.10 (R1): nút chính → đoạn mở đầu → nút phụ. `display: contents` cho 2 nút thành phần tử con trực tiếp của
+       cột, nên xếp lại được từng nút mà không đổi mã HTML. */
+    .page-hero--cta-first > .container {
+      display: flex;
+      flex-direction: column;
+    }
+    .page-hero--cta-first .page-actions {
+      display: contents;
+    }
+    .page-hero--cta-first .page-actions > :global(.btn) {
+      order: 3;
+      flex: none;
+      margin-top: 1.5rem;
+    }
+    .page-hero--cta-first .page-actions > :global(.btn-primary) {
+      order: 1;
+    }
+    .page-hero--cta-first .page-lead {
+      order: 2;
     }
   }
 

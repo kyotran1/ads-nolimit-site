@@ -235,8 +235,9 @@ const copy = data[course];
 ---
 
 <BaseLayout title={copy.title} description={copy.description} lang="vi">
-  {/* Nhãn đặt trên tiêu đề để luôn thấy ở màn hình đầu, kể cả 320 px có thanh liên hệ cố định ở đáy */}
-  <PageHero title={copy.h1} lead={copy.lead} kicker="Đang mở đăng ký trước — chưa thu tiền">
+  {/* Nhãn đặt trên tiêu đề để luôn thấy ở màn hình đầu, kể cả 320 px có thanh liên hệ cố định ở đáy.
+      ctaFirst (V4.10, R1): điện thoại hẹp đưa nút "Đăng ký trước" lên trước đoạn mở đầu để không bị thanh liên hệ che. */}
+  <PageHero title={copy.h1} lead={copy.lead} kicker="Đang mở đăng ký trước — chưa thu tiền" ctaFirst>
     <a class="btn btn-primary" href={preorderHref}><Icon name="school" /> Đăng ký trước</a>
     <a class="btn btn-secondary" href={links.zalo} rel="noopener"><Icon name="zalo" /> Hỏi qua Zalo {contact.zaloPhone}</a>
   </PageHero>
