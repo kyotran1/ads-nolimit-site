@@ -225,6 +225,11 @@ const text = {
     en: 'You have already pre-registered for this course. ADS-Nolimit will tell you the start date.',
   },
   requestOpenBtn: { vi: 'Đã gửi yêu cầu', en: 'Request sent' },
+  // V4.10 (NHỎ-2 NV-Q4): danh sách yêu cầu tải lỗi → tạm khóa gửi
+  requestsLoadFailed: {
+    vi: 'Chưa tải được danh sách yêu cầu của bạn nên tạm chưa gửi được (để không gửi trùng). Bạn bấm "Thử lại"; nếu vẫn lỗi, tải lại trang hoặc nhắn Zalo cho ADS-Nolimit.',
+    en: 'Your request list could not be loaded, so sending is paused (to avoid duplicates). Press "Try again"; if it still fails, reload the page or message ADS-Nolimit on Telegram or Zalo.',
+  },
   requestOpen: {
     vi: 'Bạn đã gửi yêu cầu cho gói này, ADS-Nolimit đang xử lý. Cần bổ sung thông tin, bạn nhắn Zalo cho ADS-Nolimit; nếu yêu cầu còn ở trạng thái "Mới", bạn có thể hủy ở danh sách bên dưới rồi gửi lại.',
     en: 'You already have a request for this plan and ADS-Nolimit is handling it. To add details, message ADS-Nolimit on Telegram or Zalo; if the request is still "New", you can cancel it in the list below and send it again.',

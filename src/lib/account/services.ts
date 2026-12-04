@@ -82,9 +82,11 @@ const lockedFor = (card: PickerCard) => {
 };
 /**
  * Đã biết khách có yêu cầu nào chưa. Danh sách CHƯA tải xong thì chưa cho gửi (kẽ hở V4.9: bấm thật nhanh sau khi tải
- * lại trang tạo được bản trùng). Tải lỗi thì vẫn cho gửi: luật là nơi chặn trùng cuối cùng.
+ * lại trang tạo được bản trùng). Tải LỖI cũng chưa cho gửi (NHỎ-2 kiểm tra độc lập NV-Q4): không biết khách đã có đăng ký
+ * cũ id ngẫu nhiên hay yêu cầu đã "Hoàn thành" kèm ghi chú quản trị → gửi lúc này có thể tạo bản trùng hoặc ghi đè ghi chú.
  */
-const requestsKnown = () => isLoaded('requests') || errors.has('requests');
+const requestsFailed = () => errors.has('requests');
+const requestsKnown = () => isLoaded('requests') && !requestsFailed();
 /** Đang gửi một yêu cầu (không cho gửi chồng, không để lần vẽ lại mở khóa nút giữa chừng) */
 let sending = false;
 
@@ -302,6 +304,16 @@ const budgetForm = () => {
   return form;
 };
 
+/** Danh sách yêu cầu tải lỗi: khóa gửi, báo lý do và cho "Thử lại" (tải lại xong thì on(['requests']) vẽ lại thẻ). */
+const loadFailedNotice = () => {
+  const retry = h('button', { type: 'button', class: 'btn btn-sm alert-action', text: m('retry') });
+  retry.addEventListener('click', () => {
+    retry.disabled = true;
+    void reload('requests');
+  });
+  return h('div', { class: 'svc-quote', role: 'alert', 'data-requests-error': '' }, icon('info'), h('span', { text: tx('requestsLoadFailed') }), retry);
+};
+
 /** Dòng báo "đã có yêu cầu đang xử lý" cho gói thường (không phải khóa học đăng ký trước). */
 const openNotice = () => h('p', { class: 'svc-quote', 'data-request-open': '' }, icon('info'), h('span', { text: tx('requestOpen') }));
 
@@ -344,7 +356,7 @@ const renderDetail = () => {
     if (sendButton) {
       sendButton.disabled = !known || locked;
       if (known) sendButton.removeAttribute('data-wait');
-      else sendButton.setAttribute('data-wait', 'requests');
+      else sendButton.setAttribute('data-wait', requestsFailed() ? 'requests-error' : 'requests');
     }
   }
 
@@ -357,8 +369,9 @@ const renderDetail = () => {
 
   if (card.mode === 'buy') {
     parts.push(h('div', { class: 'buy-list' }, ...card.products.map((p) => buyItem(p))));
-    // Đã có yêu cầu tư vấn đang mở cho gói này → báo thay cho nút mở khung gửi
-    if (locked) parts.push(openNotice());
+    // Danh sách lỗi → báo + "Thử lại"; đã có yêu cầu tư vấn đang mở cho gói này → báo thay cho nút mở khung gửi
+    if (requestsFailed()) parts.push(loadFailedNotice());
+    else if (locked) parts.push(openNotice());
     else parts.push(h('p', { class: 'svc-or', text: tx('orConsult') }), consultToggle());
     requestForm.hidden = true;
   } else if (card.mode === 'budget') {
@@ -366,7 +379,8 @@ const renderDetail = () => {
     requestForm.hidden = true;
   } else {
     parts.push(h('p', { class: 'svc-quote' }, icon('info'), h('span', { text: tx(pre ? 'preorderNote' : 'quoteOnly') })));
-    if (locked && !pre) parts.push(openNotice());
+    if (requestsFailed()) parts.push(loadFailedNotice());
+    else if (locked && !pre) parts.push(openNotice());
     requestForm.hidden = false;
   }
   detailBody.replaceChildren(...parts.filter((p): p is Node => p !== null));
@@ -419,8 +433,10 @@ requestForm.addEventListener('submit', async (event) => {
   sending = true;
   setBusy(submit, true, 'busySend');
   try {
-    // N5: danh sách yêu cầu chưa tải xong thì CHỜ rồi mới quyết định, không gửi khi chưa biết khách đã gửi gói này chưa
-    await ensure('requests');
+    // N5: danh sách yêu cầu chưa tải xong thì CHỜ rồi mới quyết định, không gửi khi chưa biết khách đã gửi gói này chưa.
+    // Tải lỗi (kể cả sau một lần thử lại) → KHÔNG ghi gì; finally vẽ lại thẻ với thông báo + "Thử lại".
+    await (requestsFailed() ? reload('requests') : ensure('requests'));
+    if (!requestsKnown()) return;
     if (card && lockedFor(card)) {
       already();
       return;
