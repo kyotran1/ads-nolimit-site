@@ -126,6 +126,18 @@ const openAccount = async (page, target) => {
     await page.$eval('#request-form', (f) => f.requestSubmit());
     await page.waitForTimeout(1500);
     ok((await mine(u)).length === 1, '2. tải lại trang rồi gửi lại → vẫn 1 yêu cầu');
+    // hủy đăng ký trước ở danh sách → nút mở lại → đăng ký lại: vẫn đúng 1 tài liệu, trạng thái new
+    const rid = `${u.uid}_khoa-me-bim-tiktok`;
+    await page.locator(`#req-list li[data-id="${rid}"] button:has-text("Hủy yêu cầu")`).click();
+    await page.locator(`#req-list li[data-id="${rid}"] button`).first().click(); // "Có, hủy"
+    await page.waitForTimeout(1500);
+    const dc = await detail(page);
+    ok((await emu.obj(`requests/${rid}`)).status === 'cancelled' && dc.button === 'Đăng ký trước' && !dc.disabled, `2. hủy đăng ký trước → nút "${dc.button}" bấm lại được`);
+    await page.click('#request-form button[type="submit"]');
+    await page.waitForTimeout(2200);
+    const re = await mine(u);
+    const dr = await detail(page);
+    ok(re.length === 1 && re[0].status === 'new' && dr.button === 'Đã đăng ký trước' && dr.disabled && !dr.alert, `2. đăng ký lại sau khi hủy → vẫn 1 tài liệu (status ${re[0]?.status}), nút khóa lại, không báo lỗi`);
     ok(!errs.length, `2. không lỗi JS ${errs.join(' | ')}`);
     await ctx.close();
   });
