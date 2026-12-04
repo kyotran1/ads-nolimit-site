@@ -92,7 +92,7 @@ Dự án Firebase "ADS-Nolimit Web" (`ads-nolimit-web`), gói miễn phí Spark 
 | `wallets/{uid}` | `balance` (số nguyên VNĐ), `lastTx` (dòng sổ gần nhất), `updatedAt` | Chủ; khách chỉ **giảm** khi mua |
 | `transactions/{id}` | Sổ giao dịch: `type` = `topup` / `purchase` / `refund` / `adjust`, `amount` (+/−), `balanceAfter`, `refId`, `note`, `by` | Chủ; khách chỉ dòng `purchase` khi mua. **Không ai sửa/xóa** |
 | `topups/{mã ADSN…}` | Lệnh nạp: `amount`, `code`, `status` = `pending` / `approved` / `rejected` / `cancelled`, `reason` | Khách tạo & tự hủy; chủ duyệt/từ chối |
-| `orders/{id}` | Đơn trả bằng số dư: dịch vụ, số lượng, đơn giá, tổng, `status` = `paid` / `processing` / `done` / `cancelled` / `refunded`, ID tài khoản quảng cáo (nạp ngân sách) | Khách tạo (đã thanh toán); chủ đổi trạng thái, hoàn tiền |
+| `orders/{id}` | Đơn trả bằng số dư: dịch vụ, số lượng, đơn giá, tổng, `status` = `paid` / `processing` / `done` / `cancelled` / `refunded`, ID tài khoản quảng cáo (nạp ngân sách). Từ V4.10 `name` phải đúng tên sản phẩm của `productId` (luật kiểm); đối soát đơn theo `productId`, không theo tên hay số tiền (`src/lib/orders/match.ts`) | Khách tạo (đã thanh toán); chủ đổi trạng thái, hoàn tiền |
 | `products/{id}` | Bảng giá bán bằng số dư (từ `src/data/catalog.ts`) | Chủ ("Đồng bộ bảng giá") |
 | `courses/{id}`, `courses/{id}/lessons/{id}` | Khóa học (tên, mô tả, giá VNĐ/USD, màu bìa, đề cương) và bài học (tên, link video, thời lượng) | Chủ |
 | `courseAccess/{uid}_{idKhóa}` | Quyền học: mua bằng số dư / khóa miễn phí / chủ cấp | Khách (khi mua); chủ cấp/thu hồi |
@@ -100,7 +100,7 @@ Dự án Firebase "ADS-Nolimit Web" (`ads-nolimit-web`), gói miễn phí Spark 
 | `keys/{AINO-…}` | Key ADS-NOLIMIT AI Office: khách, gói, `maxMachines`, `machines` [{id, name, activatedAt}], `status` | Chủ |
 | `keyRequests/{id}` | Yêu cầu đổi máy của khách | Khách tạo; chủ xử lý |
 | `settings/payment` | Ngân hàng nhận tiền: `bankBin`, `bankName`, `accountNumber`, `accountName`, `note` | **Chỉ chủ** (ở `/quan-tri/`) |
-| `requests/{id}` | Yêu cầu tư vấn (như V3) | Khách tạo & hủy; chủ đổi trạng thái |
+| `requests/{uid}_{idGói}` | Yêu cầu tư vấn / đăng ký trước khóa học. Từ V4.10 mỗi khách MỘT yêu cầu cho mỗi gói (id tài liệu cố định, luật chặn gửi trùng); tài liệu cũ có id ngẫu nhiên vẫn dùng được | Khách tạo, hủy, gửi lại khi yêu cầu cũ đã hủy / hoàn thành; chủ đổi trạng thái |
 | `admins/{uid}` | Danh sách quản trị viên | **Chỉ tạo trong Firebase Console** |
 
 ### Tiền đi thế nào (và luật bảo mật chặn gì)
@@ -153,9 +153,12 @@ Trang chỉ tiếng Việt, `noindex`, không có trong sitemap. Đăng nhập b
   Emulator với dự án giả `demo-ads-nolimit`, không chạm dự án thật. Hai file test: `firebase/test/rules.test.mjs` (hồ sơ, yêu cầu tư vấn)
   và `firebase/test/money.test.mjs` (ví, sổ giao dịch, nạp tiền, đơn hàng, hoàn tiền, giả mạo số dư, tiêu hai lần, khóa học, key,
   cài đặt thanh toán, quyền quản trị). `money.test.mjs` chạy đúng code `src/lib/ledger/ops.ts` của website.
+  `firebase/test/v410-ton-dong.test.mjs` (V4.10): tên đơn phải đúng sản phẩm theo `productId`, mỗi khách một yêu cầu cho mỗi gói.
 - Rồi dán nội dung `firestore.rules` vào Firebase Console → Firestore → Rules → Publish.
 - Thêm gói mới trong `src/data/pricing.ts`: thêm id gói vào `planIds()` trong `firestore.rules` (yêu cầu tư vấn); muốn bán bằng số dư
   thì khai báo dòng giá trong `src/data/catalog.ts`, deploy, rồi "Đồng bộ bảng giá".
+- Đổi TÊN một gói đang bán bằng số dư cũng phải "Đồng bộ bảng giá" (từ V4.10 luật so tên đơn với tên trong `products/`;
+  trang Cài đặt báo "Khác Firestore" khi tên lệch).
 - Mục "Tài khoản khách hàng" trong `src/views/PrivacyPage.astro` và trang `/dieu-khoan/` mô tả dữ liệu và cách dùng số dư;
   thêm dữ liệu mới thì cập nhật hai trang này.
 
