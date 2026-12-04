@@ -134,5 +134,25 @@ for (const [rel, lang] of [['tai-khoan/index.html', 'vi'], ['en/account/index.ht
   ok(!/both courses|cả hai khóa/.test(k.vi + k.en), 'kien-thuc.json: không câu mua cả hai khóa');
 }
 
+// Chữ hứa kết quả (kiểm lại độc lập 04/12, đột biến M15 "cam kết 10.000 người theo dõi" từng sống):
+// trên 3 trang khóa học tiếng Việt và trang tiếng Anh, mọi chữ "cam kết / đảm bảo / bảo đảm / guarantee" phải đi sau chữ phủ định;
+// không có câu hứa thu nhập / doanh thu / lượt xem / người theo dõi kèm con số.
+{
+  const viPages = ['khoa-hoc/index.html', TRANG['khoa-ai-agent'], TRANG['khoa-me-bim-tiktok']];
+  for (const rel of viPages) {
+    const t = text(main(read(rel)));
+    const hua = [...t.matchAll(/cam kết|đảm bảo|bảo đảm|chắc chắn (?:có|đạt|lên|ra)/gi)]
+      .filter((m) => !/(không|chưa|chẳng)\s*$/i.test(t.slice(Math.max(0, m.index - 8), m.index)));
+    ok(hua.length === 0, `${rel}: không có chữ hứa kết quả không kèm phủ định (thấy ${hua.length}${hua[0] ? ': "' + t.slice(Math.max(0, hua[0].index - 20), hua[0].index + 40) + '"' : ''})`);
+    const so = t.match(/(thu nhập|doanh thu|kiếm(?: được| thêm)?|lợi nhuận)\s+(?:lên |tới |đến |từ |hơn |khoảng )?\d[\d.,]*\s*(?:k\b|nghìn|ngàn|triệu|tr\b|đ\b|%)/i)
+      || t.match(/(?:đạt|lên|có|tăng|thêm)\s+\d[\d.,]*\s*(?:k\b|nghìn|ngàn|triệu)?\s*(?:người theo dõi|follower|lượt xem|view)/i);
+    ok(!so, `${rel}: không có câu hứa thu nhập / lượt xem / người theo dõi kèm con số${so ? ' (thấy: "' + so[0] + '")' : ''}`);
+  }
+  const en = text(main(read('en/courses/index.html')));
+  const g = [...en.matchAll(/guarantee[sd]?|promise[sd]?/gi)].filter((m) => !/(no|not|n't|never|without|cannot|can't)\s+(?:\w+\s+){0,2}$/i.test(en.slice(Math.max(0, m.index - 30), m.index)));
+  ok(g.length === 0, `en/courses: không có "guarantee / promise" không kèm phủ định (thấy ${g.length})`);
+  ok(!/(earn|income of|make)\s+(?:up to\s+)?(?:\$|VND\s*)?\d/i.test(en), 'en/courses: không có câu hứa thu nhập kèm con số');
+}
+
 console.log(`\nKết quả: ${pass} đạt, ${fail} không đạt`);
 process.exitCode = fail ? 1 : 0;

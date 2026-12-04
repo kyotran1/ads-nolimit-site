@@ -29,7 +29,7 @@ Dựa trên bản nháp của người kiểm tra độc lập NV-Q3 (04/12/2026
   trước ngày mở bán.** Khóa học đã "Đăng" trong `courses/` là **khách mua được ngay bằng số dư**; nếu giá đặt 0 thì khách tự mở quyền học.
   (Kiểm tra độc lập N6 đã chạy thử: cả hai trường hợp đều qua luật.)
 - Không thêm `sellable` cho 2 gói khóa học, không bấm "Đồng bộ bảng giá" vì bản này.
-- Đối soát đơn theo `productId`, không theo tên đơn (`orders.name` là chữ tự do — có từ trước).
+- Đối soát đơn theo `productId`, không theo tên đơn (`orders.name` là chữ tự do — có từ trước). **Phải sửa trước giai đoạn MỞ BÁN** (kiểm lại độc lập N10): nếu người duyệt nhìn tên đơn, khách có thể trả đơn workshop 990.000đ nhưng ghi tên khóa 2 rồi xin mở khóa.
 
 ## 3. Điều kiện trước khi lên (chưa đủ thì CHƯA lên)
 
@@ -47,7 +47,7 @@ Dựa trên bản nháp của người kiểm tra độc lập NV-Q3 (04/12/2026
 cd /home/claude/kyotran1/ads-nolimit-site && git checkout v49-khoa-hoc && git status       # phải sạch
 git log -1 --format=%H                                                                      # ghi lại mã commit
 PUBLIC_FB_LOGIN=on PUBLIC_MESSENGER_NOTIFY=on npm run build                                 # như deploy.yml → "51 page(s) built"
-node e2e/noi-dung-khoa-hoc/kiem-noi-dung.cjs dist                                           # nội dung khóa học → 79/0
+node e2e/noi-dung-khoa-hoc/kiem-noi-dung.cjs dist                                           # nội dung khóa học → 87/0 (gồm 8 phép kiểm chữ hứa kết quả)
 (cd dist && python3 -m http.server 4330 --bind 127.0.0.1) &
 pgrep -af cloud-firestore-emulator                                                          # phải trống (luật test ghi cứng cổng 8080)
 (cd firebase && npm test)                                                                   # luật 250/250, đơn vị 264/264
@@ -134,6 +134,7 @@ git push origin main                     # KHÔNG --force
 Nếu vẫn lùi: Firebase Console → Rules → dán `/home/claude/bao-cao/v49/luat-dang-chay-truoc-v49.rules` (mục 5.4), so SHA-256
 `a7e8e66c…c24a4`, Publish (Console cũng có lịch sử các bản đã xuất bản).
 **Dữ liệu**: `requests/` khách đã gửi với 2 id mới vẫn nằm trong Firestore; quản trị vẫn đọc và đổi trạng thái được. Không xóa dữ liệu khách khi lùi.
+Sau khi lùi web, các yêu cầu có `planId` `khoa-ai-agent` / `khoa-me-bim-tiktok` sẽ hiện **mã thô** thay cho tên khóa ở trang tài khoản và trang quản trị (bản web cũ không có tên 2 gói này) — đọc theo mã, không sửa dữ liệu.
 
 ## 9. Chưa kiểm được / phải thử sau khi lên
 
