@@ -359,6 +359,34 @@ describe('N5 — mỗi khách một yêu cầu cho mỗi gói (id tài liệu = 
     await assertSucceeds(updateDoc(doc(as(BOB), 'requests/bob_web'), { status: 'cancelled' }));
   });
 
+  // NV-G3 (kiểm thứ tự lên web): luật V4.9 (và V4.8) KHÔNG kiểm id tài liệu, nên trước khi luật V4.10 chạy một khách biết uid
+  // của khách khác (vd cùng xem một TKQC: adAccounts.memberUids / viewerUids) tạo được requests/<uid người kia>_<gói> mang uid
+  // của mình. Không ai xóa được requests/ (allow delete: if false) và quản trị không đổi được uid → nếu luật không cho chủ id
+  // ghi đè thì người kia KHÔNG BAO GIỜ gửi được yêu cầu cho gói đó (web V4.10 chỉ gửi vào id cố định).
+  test('id bị người khác chiếm trước khi luật V4.10 chạy: chủ id vẫn gửi được (ghi đè), người chiếm không làm lại được', async () => {
+    // tài liệu "chiếm chỗ" có từ trước (gieo bỏ qua luật — tạo được thật bằng luật V4.9, xem báo cáo NV-G3)
+    await seed(async (db) => {
+      await setDoc(doc(db, 'requests/alice_khoa-ai-agent'), { uid: 'bob', planId: 'khoa-ai-agent', note: 'chiếm', lang: 'vi', status: 'new', createdAt: T0 });
+      await setDoc(doc(db, 'requests/alice_web'), { uid: 'bob', planId: 'ads', note: 'chiếm, gói khác', lang: 'vi', status: 'contacted', createdAt: T0 });
+    });
+    // người chiếm không làm mới được nữa (id không phải của mình)
+    await assertFails(setDoc(doc(as(BOB), 'requests/alice_khoa-ai-agent'), newRequest(BOB, { note: 'làm mới' })));
+    // chủ id ghi đè phải là yêu cầu mới hợp lệ (không tự đặt trạng thái, giờ, trường lạ)
+    await assertFails(setDoc(doc(as(ALICE), 'requests/alice_khoa-ai-agent'), newRequest(ALICE, { status: 'done' })));
+    await assertFails(setDoc(doc(as(ALICE), 'requests/alice_khoa-ai-agent'), newRequest(ALICE, { createdAt: T0 })));
+    await assertFails(setDoc(doc(as(ALICE), 'requests/alice_khoa-ai-agent'), newRequest(ALICE, { adminNote: 'x' })));
+    // chủ id gửi như web V4.10: được, kể cả khi tài liệu chiếm đang "mở" hoặc mang gói khác
+    await assertSucceeds(send(ALICE));
+    await assertSucceeds(send(ALICE, { planId: 'web' }));
+    const d = await peek('requests/alice_khoa-ai-agent');
+    assert.equal(d.uid, 'alice');
+    assert.equal(d.status, 'new');
+    assert.equal((await peek('requests/alice_web')).planId, 'web');
+    await assertFails(getDoc(doc(as(BOB), 'requests/alice_khoa-ai-agent')));
+    // sau khi đã là của mình: lại theo luật thường (đang mở → không gửi trùng)
+    await assertFails(send(ALICE, { note: 'trùng' }));
+  });
+
   test('khách vẫn KHÔNG tự đổi trạng thái khác (done / contacted), không sửa ghi chú khi đang mở, không xóa', async () => {
     await assertSucceeds(send(ALICE));
     const ref = doc(as(ALICE), 'requests/alice_khoa-ai-agent');

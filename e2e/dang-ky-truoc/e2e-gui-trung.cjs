@@ -11,6 +11,7 @@
 //      quản trị đánh dấu hoàn thành thì gửi lại được.
 //   4. Thẻ có thanh toán bằng số dư (workshop): gửi yêu cầu tư vấn một lần, sau đó thay nút bằng dòng báo.
 //   5. Trang tiếng Anh: nhãn khóa nút bằng tiếng Anh.
+//   6. (NV-G3) Id <uid>_<planId> đã bị người khác tạo trước khi luật V4.10 chạy: khách vẫn đăng ký trước được.
 // Chạy trong emulators:exec (từ thư mục firebase/), cần bản build đang được phục vụ:
 //   npx firebase --config ../firebase.json emulators:exec --only firestore --project demo-ads-nolimit \
 //     "WEB_PORT=4330 EMU_PORT=8080 node ../e2e/dang-ky-truoc/e2e-gui-trung.cjs"
@@ -241,6 +242,29 @@ const openAccount = async (page, target) => {
     const p2 = await detail(page);
     ok(p2.status.includes('You have already pre-registered') && (await mine(u)).length === 2, `5. EN gửi bằng mã → báo "${p2.status}", không thêm yêu cầu`);
     ok(!errs.length, `5. không lỗi JS ${errs.join(' | ')}`);
+    await ctx.close();
+  });
+
+  /* ---------- 6. Id bị người khác chiếm trước khi luật V4.10 chạy (NV-G3) ---------- */
+  // Luật V4.9 không kiểm id: người biết uid của khách (vd cùng xem một TKQC) tạo được requests/<uid khách>_<gói> mang uid
+  // của mình. Danh sách của khách không thấy tài liệu đó; khách bấm "Đăng ký trước" phải vẫn được, không gặp lỗi quyền.
+  await part('6', async () => {
+    const u = await newUser();
+    const rid = `${u.uid}_khoa-ai-agent`;
+    await emu.set(`requests/${rid}`, { uid: 'ke-chiem-cho', planId: 'khoa-ai-agent', note: 'chiếm chỗ', lang: 'vi', status: 'new', createdAt: ago(1) });
+    const { ctx, page, errs } = await session(u);
+    await openAccount(page, '/tai-khoan/?plan=khoa-ai-agent#dich-vu');
+    await page.waitForTimeout(1500);
+    const d0 = await detail(page);
+    ok(d0.button === 'Đăng ký trước' && !d0.disabled, `6. id đã bị người khác chiếm (khách không thấy): nút "${d0.button}" bấm được`);
+    await page.click('#request-form button[type="submit"]');
+    await page.waitForTimeout(2200);
+    const got = await emu.obj(`requests/${rid}`);
+    const d1 = await detail(page);
+    ok(got && got.uid === u.uid && got.status === 'new' && got.note !== 'chiếm chỗ', `6. gửi → tài liệu ${rid} thành của khách (uid ${got?.uid === u.uid ? 'đúng' : got?.uid}, status ${got?.status})`);
+    ok(!d1.alert && d1.button === 'Đã đăng ký trước' && d1.disabled && d1.status.includes('Đã ghi nhận đăng ký trước'), `6. không báo lỗi quyền (${d1.alert || 'không lỗi'}), nút "${d1.button}" khóa`);
+    ok((await mine(u)).length === 1, '6. khách có đúng 1 yêu cầu');
+    ok(!errs.length, `6. không lỗi JS ${errs.join(' | ')}`);
     await ctx.close();
   });
 

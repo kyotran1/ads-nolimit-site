@@ -807,10 +807,22 @@ service cloud.firestore {
     // thành một yêu cầu mới hợp lệ (validNewRequest: status 'new', createdAt = giờ máy chủ, không mang trường của quản trị).
     // Yêu cầu đang mở ('new', 'contacted', 'in_progress') thì không gửi lại được.
     function customerResendsRequest(requestId) {
-      return ownsResource()
-        && resource.data.status in ['cancelled', 'done']
+      return (ownsResource()
+          && resource.data.status in ['cancelled', 'done']
+          && validNewRequest(request.resource.data)
+          && request.resource.data.planId == resource.data.planId
+          && requestIdOk(requestId, request.resource.data))
+        || ownerReclaimsRequestId(requestId);
+    }
+
+    // Id "<uid>_<planId>" bị NGƯỜI KHÁC tạo trước (luật V4.9 / V4.8 không kiểm id; uid người khác lộ được qua TKQC xem chung
+    // adAccounts.memberUids). Từ V4.10 không ai tạo được tài liệu như thế nữa, nhưng tài liệu đã có thì không ai xóa được
+    // (allow delete: if false) → cho đúng chủ id (requestIdOk với uid của chính mình) ghi đè thành yêu cầu mới hợp lệ.
+    // Tài liệu đúng của khách luôn có uid = phần đầu id, nên nhánh này không mở đường gửi trùng.
+    function ownerReclaimsRequestId(requestId) {
+      return signedIn()
+        && resource.data.get('uid', '') != request.auth.uid
         && validNewRequest(request.resource.data)
-        && request.resource.data.planId == resource.data.planId
         && requestIdOk(requestId, request.resource.data);
     }
 
