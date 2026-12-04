@@ -25,13 +25,18 @@ Chép từ `docs/len-web-v49.md` rồi sửa phần khác (04/12/2026, NV-G2). N
   API cũng không ghi trùng được. Gửi lại chỉ được khi yêu cầu cũ đã hủy / hoàn thành (`customerResendsRequest`, ghi đè trọn tài liệu).
 - Trang tài khoản: gửi bằng `setDoc` vào id cố định; danh sách yêu cầu chưa tải xong thì nút khóa và lần gửi chờ danh sách; gói thường
   đang có yêu cầu mở thì nút ghi "Đã gửi yêu cầu" + một dòng báo (vi + en).
+- (NV-G3, 05/12/2026) `firestore.rules`: `ownerReclaimsRequestId` — luật V4.9 / V4.8 không kiểm id, nên trước khi luật V4.10 chạy, một
+  khách biết uid của khách khác (cùng xem một TKQC: `adAccounts.memberUids`) tạo được `requests/<uid người kia>_<gói>` mang uid của
+  mình; `requests/` không ai xóa được và quản trị không đổi được uid → người kia sẽ không bao giờ gửi được gói đó. Nay đúng chủ id
+  ghi đè được tài liệu mang uid khác thành yêu cầu mới hợp lệ (tài liệu đúng của khách luôn có uid = phần đầu id, không mở đường gửi trùng).
 
 **R1 — nút "Đăng ký trước" đầu trang khóa học trên điện thoại hẹp**
 - `PageHero.astro` thêm tùy chọn `ctaFirst`, 2 trang khóa học bật: dưới 480 px nút chính đứng ngay dưới tiêu đề, trước đoạn mở đầu;
   màn hình vừa hẹp vừa thấp (cao ≤ 540 px) nút thu lại bên phải để nằm cạnh bong bóng trợ lý AI. Từ 480 px trở lên không đổi.
   So điểm ảnh với V4.9 (50 trang × 1440 / 390 × tối / sáng): chỉ 2 trang khóa học ở 390 px khác (cao thêm 4 px), còn lại 0%.
 
-**`firestore.rules` CÓ ĐỔI.** SHA-256 tệp mới: `2b5e6225702d56638cbe91387a1af8bac48a6da7257abc8e4895abde7a6ab7de`.
+**`firestore.rules` CÓ ĐỔI.** SHA-256 tệp mới (sau sửa của NV-G3, commit `88bbe99`):
+`02ee06159c5181561d2ce116aff8aadc74b0a0d002b8e3972de771d4ba527099`. (Bản NV-G2 `5d78073` là `2b5e6225…6ab7de` — KHÔNG dùng bản đó.)
 Bản V4.9 (`cab4947`): `17d59fa54cbc2864177eb8ce257ddc6d1addd83cb12934617c4012ce1a1df042`.
 Bản đang chạy trên web thật nếu V4.9 chưa lên (`5df627f` = V4.8): `a7e8e66cb89f8fe8710cb0bd5184c114b594ef6a37fcfd8406f58062dc9c24a4`.
 
@@ -71,11 +76,11 @@ node e2e/noi-dung-khoa-hoc/kiem-noi-dung.cjs dist                               
 (cd dist && python3 -m http.server 4330 --bind 127.0.0.1) &
 WEB_PORT=4330 node e2e/khoa-hoc-nut-dau-trang/kiem-nut-dau-trang.cjs                        # R1 → 360/0 (không cần emulator)
 pgrep -af cloud-firestore-emulator                                                          # phải trống (luật test ghi cứng cổng 8080)
-(cd firebase && npm test)                                                                   # luật 271/271, đơn vị 282/282
+(cd firebase && npm test)                                                                   # luật 272/272, đơn vị 282/282
 cd firebase && npx firebase --config ../firebase.json emulators:exec --only firestore --project demo-ads-nolimit \
   "WEB_PORT=4330 EMU_PORT=8080 node ../e2e/dang-ky-truoc/e2e-dang-ky-truoc.cjs && WEB_PORT=4330 EMU_PORT=8080 node ../e2e/goi-cu/e2e-goi-cu.cjs \
    && WEB_PORT=4330 EMU_PORT=8080 node ../e2e/dang-ky-truoc/e2e-gui-trung.cjs && WEB_PORT=4330 EMU_PORT=8080 node ../e2e/doi-soat-don/e2e-doi-soat-don.cjs"
-#   → 42/0, 30/0, 35/0 (N5) và 29/0 (N10)
+#   → 42/0, 30/0, 40/0 (N5) và 29/0 (N10)
 ```
 Thêm như V4.9: chặn quảng cáo `e2e/chan-quang-cao/` (4 danh sách), tương phản `e2e/sang-toi/tuong-phan.cjs 4330 dist toi|sang` → 0,
 thanh đầu trang `e2e/nut-dang-nhap/` → 905/0, so điểm ảnh với bản đang chạy (chỗ lệch chỉ được nằm ở đầu 2 trang khóa học dưới 480 px,
@@ -106,14 +111,17 @@ git status --porcelain                                                          
 
 Vì sao ngược với V4.9:
 
-| Ghép | Kết quả (đã chạy trên emulator, 04/12/2026) |
+| Ghép | Kết quả (emulator; NV-G2 04/12/2026, NV-G3 chạy lại 05/12/2026 — cùng số) |
 |---|---|
-| Web V4.10 + luật V4.9 (web lên trước) | `e2e-dang-ky-truoc` 42/0, `e2e-goi-cu` 30/0, `e2e-doi-soat-don` 29/0, `e2e-gui-trung` 31/4. 4 phép trượt đều là **gửi lại / đăng ký lại một yêu cầu đã hủy hoặc đã hoàn thành** (luật cũ chưa cho) — khách thấy câu "Chưa có quyền lưu…", các luồng khác chạy đủ |
-| Web V4.9 + luật V4.10 (luật lên trước) | `e2e-dang-ky-truoc` **24/18**: web cũ gửi `requests/` bằng id ngẫu nhiên, luật mới từ chối → **nút "Đăng ký trước" và "Gửi yêu cầu" hỏng với mọi khách** cho tới khi web mới lên |
+| Web V4.10 + luật V4.9 (web lên trước) | `e2e-dang-ky-truoc` 42/0, `e2e-goi-cu` 30/0, `e2e-doi-soat-don` 29/0 (mua bằng số dư, quản trị đối soát, cấp quyền học đều chạy), `e2e-gui-trung` 31/4. 4 phép trượt đều là **gửi lại / đăng ký lại một yêu cầu đã hủy hoặc đã hoàn thành** (luật cũ chỉ cho khách đổi sang "Đã hủy") — khách thấy câu "Chưa có quyền lưu…". V4.9 làm được việc này (tạo tài liệu mới) nên đây là chỗ **kém hơn V4.9 trong khoảng giữa**, hết khi luật V4.10 chạy |
+| Web V4.9 + luật V4.10 (luật lên trước) | `e2e-dang-ky-truoc` **24/18**: web cũ gửi `requests/` bằng id ngẫu nhiên, luật mới từ chối → **nút "Đăng ký trước" và "Gửi yêu cầu" hỏng với mọi khách** cho tới khi web mới lên. Thêm: web cũ gửi tên đơn theo bảng giá trong mã → nếu tên trong `products/` lệch thì **mua bằng số dư cũng bị từ chối** (`e2e-doi-soat-don` phần D: đơn thứ hai trượt) |
 | Web V4.10 + luật V4.10 | mọi kịch bản đạt |
 
-Web V4.10 chạy đúng với cả hai bản luật; luật V4.10 chỉ chạy đúng với web V4.10. Trong khoảng giữa hai bước, mức an toàn bằng đúng V4.9
-(không kém hơn), chỉ chưa có lớp chặn mới ở tầng luật.
+Web V4.10 chạy với cả hai bản luật (trừ "gửi lại yêu cầu đã đóng" khi luật còn V4.9); luật V4.10 chỉ chạy đúng với web V4.10.
+Về an toàn, khoảng giữa không mở lỗ mới so với V4.9: gọi thẳng API vẫn gửi trùng / ghi tên đơn tự do được như V4.9, nhưng trang quản trị
+V4.10 đã đối soát theo mã sản phẩm. Riêng **"chiếm id"** (mục 1, `ownerReclaimsRequestId`): tạo được dưới luật V4.9 cả trước lẫn trong
+khoảng giữa; khách bị chiếm thấy "Chưa có quyền lưu…" tới khi luật V4.10 chạy, sau đó tự gửi lại được (đã thử: `e2e-gui-trung` ca 6).
+Vì vậy rút ngắn khoảng giữa hợp lý (30 phút như dưới), đừng để luật V4.10 chờ nhiều ngày.
 
 **6.1 — Đưa web lên**
 ```bash
@@ -136,7 +144,7 @@ Chờ ít nhất 30 phút sau khi web xanh (GitHub Pages giữ bản cũ tới 1
 vào lúc vắng khách. Khách còn mở bản web cũ khi luật mới chạy sẽ thấy "Chưa có quyền lưu… tải lại trang" lúc gửi yêu cầu; tải lại là hết.
 1. Firebase Console → `ads-nolimit-web` → Firestore Database → Rules.
 2. Dán nội dung `firestore.rules` của commit đã lên (qua tệp tạm dưới `/home/claude/…`, quy tắc F.10).
-3. So SHA-256 nội dung trong trình soạn với `2b5e6225…6ab7de` (hoặc mã băm của commit đã lên). Khác → không xuất bản.
+3. So SHA-256 nội dung trong trình soạn với `02ee0615…ba527099` (hoặc mã băm `firestore.rules` của commit đã lên). Khác → không xuất bản.
 4. (Nếu có) Rules Playground, `auth.uid = X`, dữ liệu `{uid: X, planId: 'khoa-ai-agent', note: '', lang: 'vi', status: 'new', createdAt: request.time}`:
    - `create` `requests/X_khoa-ai-agent` → **Allow**;
    - `create` `requests/test` (id khác) → **Deny**;
@@ -183,5 +191,7 @@ git push origin main                     # KHÔNG --force
 - Bảng giá `products/` trên Firestore thật có khớp TÊN với mã hay không (chỉ xem được ở bước 6.2, sau khi web lên).
 - Luồng mua bằng số dư và gửi lại yêu cầu trên web thật (chỉ thử trên emulator với tài khoản giả).
 - Rules Playground của Console (chỉ thử luật trên emulator).
+- Trên Firestore thật đã có tài liệu "chiếm id" nào chưa (id dạng `<uid>_<gói>` mà `uid` bên trong khác phần đầu id): chưa xem được.
+  Trước V4.10 chưa ai biết dạng id này nên khả năng rất thấp; nếu có, chủ id tự gửi lại được sau khi luật V4.10 chạy.
 - Giai đoạn MỞ BÁN khóa học (đơn loại `course` cho 2 khóa, `toolAccess`, gia hạn) chưa làm ở bản này; khi làm phải thêm ca luật cho
   các loại đơn mới và dùng lại `src/lib/orders/match.ts` cho mọi chỗ "khách đã mua gì".
