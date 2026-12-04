@@ -55,8 +55,14 @@ Bản đang chạy trên web thật nếu V4.9 chưa lên (`5df627f` = V4.8): `a
   (chỉ bằng cách gọi thẳng API) tạo thêm đúng **một** yêu cầu id mới cho cùng gói. Giao diện chặn cả lúc danh sách yêu cầu đang tải
   (nút khóa, lần gửi chờ danh sách) lẫn lúc danh sách **tải lỗi** (nút khóa, hiện "Chưa tải được danh sách yêu cầu…" kèm nút "Thử lại",
   không ghi gì — commit `14fce93`, `e2e/dang-ky-truoc/e2e-danh-sach-loi.cjs`). Không cần dọn dữ liệu.
-- **Khách gửi lại sau khi yêu cầu đã "Hoàn thành" / "Đã hủy"**: tài liệu cũ bị ghi đè thành yêu cầu mới (mất ghi chú của quản trị và
-  trạng thái cũ của lần trước). Cần giữ lịch sử thì chép ghi chú ra ngoài trước khi đánh dấu Hoàn thành.
+- **MẤT GHI CHÚ QUẢN TRỊ (`adminNote`) — Tổng giám đốc đã CHẤP NHẬN (NHỎ-1, NHỎ-3 của kiểm tra độc lập NV-Q4), luật không sửa:**
+  - Khách gửi lại sau khi yêu cầu đã "Hoàn thành" / "Đã hủy": tài liệu bị ghi đè thành yêu cầu mới — mất `adminNote`, `updatedAt` và
+    trạng thái cũ. Giao diện chỉ cho gửi lại gói thường (khóa học đăng ký trước đã "Hoàn thành" thì nút khóa), nhưng gọi thẳng API thì
+    được với mọi gói. Vòng hủy → gửi lại không giới hạn số lần (không tạo trùng, chỉ tốn lượt ghi).
+  - Chủ id lấy lại id bị người khác chiếm (`ownerReclaimsRequestId`): ghi đè ngay, KHÔNG xét trạng thái — kể cả khi tài liệu chiếm
+    đang "Đang xử lý" và có ghi chú. Tài liệu bị đè ở đây chỉ có thể là dữ liệu kẻ chiếm tạo dưới luật V4.9.
+  - **Quản trị muốn giữ ghi chú thì chép sang nơi khác (sổ / bảng tính của chủ) TRƯỚC khi đóng yêu cầu** (đánh dấu Hoàn thành / Đã hủy).
+    Đừng ghi thông tin tiền nong (vd "đã nhận cọc ngoài hệ thống") chỉ ở `adminNote`.
 - **Đổi TÊN một gói đang bán bằng số dư** (`pricing.ts`) → sau khi web lên phải bấm "Đồng bộ bảng giá". Web V4.10 vẫn mua được khi tên
   lệch (lấy tên từ Firestore), nhưng tên trên đơn sẽ là tên cũ cho tới khi đồng bộ.
 
