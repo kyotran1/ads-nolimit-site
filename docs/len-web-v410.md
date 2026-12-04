@@ -51,7 +51,9 @@ Bản đang chạy trên web thật nếu V4.9 chưa lên (`5df627f` = V4.8): `a
 - **Đối soát đơn chỉ theo dòng "Mã sản phẩm"** trên thẻ đơn. Đơn có khung đỏ "Tên khách ghi trên đơn KHÔNG khớp sản phẩm" là đơn tạo
   trước khi luật V4.10 chạy (hoặc tên gói đã đổi) — không cấp gì theo chữ khách ghi.
 - **Yêu cầu cũ có id ngẫu nhiên** (gửi trước V4.10) vẫn hiện, hủy và xử lý được như cũ. Khách đang có một yêu cầu cũ còn mở vẫn có thể
-  (chỉ bằng cách gọi thẳng API) tạo thêm đúng **một** yêu cầu id mới cho cùng gói; giao diện thì đã chặn. Không cần dọn dữ liệu.
+  (chỉ bằng cách gọi thẳng API) tạo thêm đúng **một** yêu cầu id mới cho cùng gói. Giao diện chặn cả lúc danh sách yêu cầu đang tải
+  (nút khóa, lần gửi chờ danh sách) lẫn lúc danh sách **tải lỗi** (nút khóa, hiện "Chưa tải được danh sách yêu cầu…" kèm nút "Thử lại",
+  không ghi gì — commit `14fce93`, `e2e/dang-ky-truoc/e2e-danh-sach-loi.cjs`). Không cần dọn dữ liệu.
 - **Khách gửi lại sau khi yêu cầu đã "Hoàn thành" / "Đã hủy"**: tài liệu cũ bị ghi đè thành yêu cầu mới (mất ghi chú của quản trị và
   trạng thái cũ của lần trước). Cần giữ lịch sử thì chép ghi chú ra ngoài trước khi đánh dấu Hoàn thành.
 - **Đổi TÊN một gói đang bán bằng số dư** (`pricing.ts`) → sau khi web lên phải bấm "Đồng bộ bảng giá". Web V4.10 vẫn mua được khi tên
@@ -79,8 +81,9 @@ pgrep -af cloud-firestore-emulator                                              
 (cd firebase && npm test)                                                                   # luật 272/272, đơn vị 282/282
 cd firebase && npx firebase --config ../firebase.json emulators:exec --only firestore --project demo-ads-nolimit \
   "WEB_PORT=4330 EMU_PORT=8080 node ../e2e/dang-ky-truoc/e2e-dang-ky-truoc.cjs && WEB_PORT=4330 EMU_PORT=8080 node ../e2e/goi-cu/e2e-goi-cu.cjs \
-   && WEB_PORT=4330 EMU_PORT=8080 node ../e2e/dang-ky-truoc/e2e-gui-trung.cjs && WEB_PORT=4330 EMU_PORT=8080 node ../e2e/doi-soat-don/e2e-doi-soat-don.cjs"
-#   → 42/0, 30/0, 40/0 (N5) và 29/0 (N10)
+   && WEB_PORT=4330 EMU_PORT=8080 node ../e2e/dang-ky-truoc/e2e-gui-trung.cjs && WEB_PORT=4330 EMU_PORT=8080 node ../e2e/doi-soat-don/e2e-doi-soat-don.cjs \
+   && WEB_PORT=4330 EMU_PORT=8080 node ../e2e/dang-ky-truoc/e2e-danh-sach-loi.cjs"
+#   → 42/0, 30/0, 40/0 (N5), 29/0 (N10) và 22/0 (N5 khi danh sách tải lỗi)
 ```
 Thêm như V4.9: chặn quảng cáo `e2e/chan-quang-cao/` (4 danh sách), tương phản `e2e/sang-toi/tuong-phan.cjs 4330 dist toi|sang` → 0,
 thanh đầu trang `e2e/nut-dang-nhap/` → 905/0, so điểm ảnh với bản đang chạy (chỗ lệch chỉ được nằm ở đầu 2 trang khóa học dưới 480 px,
@@ -111,13 +114,14 @@ git status --porcelain                                                          
 
 Vì sao ngược với V4.9:
 
-| Ghép | Kết quả (emulator; NV-G2 04/12/2026, NV-G3 chạy lại 05/12/2026 — cùng số) |
+| Ghép | Kết quả (emulator; NV-G2 04/12/2026; NV-G3 chạy lại 05/12/2026 trên bộ bài thử hiện tại; NV-Q4 kiểm độc lập ra cùng số) |
 |---|---|
-| Web V4.10 + luật V4.9 (web lên trước) | `e2e-dang-ky-truoc` 42/0, `e2e-goi-cu` 30/0, `e2e-doi-soat-don` 29/0 (mua bằng số dư, quản trị đối soát, cấp quyền học đều chạy), `e2e-gui-trung` 31/4. 4 phép trượt đều là **gửi lại / đăng ký lại một yêu cầu đã hủy hoặc đã hoàn thành** (luật cũ chỉ cho khách đổi sang "Đã hủy") — khách thấy câu "Chưa có quyền lưu…". V4.9 làm được việc này (tạo tài liệu mới) nên đây là chỗ **kém hơn V4.9 trong khoảng giữa**, hết khi luật V4.10 chạy |
+| Web V4.10 + luật V4.9 (web lên trước) | `e2e-dang-ky-truoc` 42/0, `e2e-goi-cu` 30/0, `e2e-doi-soat-don` 29/0 (mua bằng số dư, quản trị đối soát, cấp quyền học đều chạy), `e2e-danh-sach-loi` 22/0, `e2e-gui-trung` **33/7**: 4 phép trượt là **gửi lại / đăng ký lại một yêu cầu đã hủy hoặc đã hoàn thành** (luật cũ chỉ cho khách đổi sang "Đã hủy"), 3 phép là ca 6 **"chiếm id"** — khách thấy câu "Chưa có quyền lưu…". V4.9 làm được việc này (tạo tài liệu mới) nên đây là chỗ **kém hơn V4.9 trong khoảng giữa**, hết khi luật V4.10 chạy |
 | Web V4.9 + luật V4.10 (luật lên trước) | `e2e-dang-ky-truoc` **24/18**: web cũ gửi `requests/` bằng id ngẫu nhiên, luật mới từ chối → **nút "Đăng ký trước" và "Gửi yêu cầu" hỏng với mọi khách** cho tới khi web mới lên. Thêm: web cũ gửi tên đơn theo bảng giá trong mã → nếu tên trong `products/` lệch thì **mua bằng số dư cũng bị từ chối** (`e2e-doi-soat-don` phần D: đơn thứ hai trượt) |
 | Web V4.10 + luật V4.10 | mọi kịch bản đạt |
 
-Web V4.10 chạy với cả hai bản luật (trừ "gửi lại yêu cầu đã đóng" khi luật còn V4.9); luật V4.10 chỉ chạy đúng với web V4.10.
+Web V4.10 chạy với cả hai bản luật (trừ "gửi lại yêu cầu đã đóng" và khách bị "chiếm id" khi luật còn V4.9); luật V4.10 chỉ chạy
+đúng với web V4.10.
 Về an toàn, khoảng giữa không mở lỗ mới so với V4.9: gọi thẳng API vẫn gửi trùng / ghi tên đơn tự do được như V4.9, nhưng trang quản trị
 V4.10 đã đối soát theo mã sản phẩm. Riêng **"chiếm id"** (mục 1, `ownerReclaimsRequestId`): tạo được dưới luật V4.9 cả trước lẫn trong
 khoảng giữa; khách bị chiếm thấy "Chưa có quyền lưu…" tới khi luật V4.10 chạy, sau đó tự gửi lại được (đã thử: `e2e-gui-trung` ca 6).
