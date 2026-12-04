@@ -48,6 +48,7 @@ Bản đang chạy trên web thật nếu V4.9 chưa lên (`5df627f` = V4.8): `a
 
 - Giữ nguyên mọi cảnh báo của `docs/len-web-v49.md` mục 2: **không tạo `courses/khoa-*` trước ngày mở bán**, không thêm `sellable`
   cho 2 gói khóa học. (Dòng "đối soát theo `productId` — phải sửa trước giai đoạn mở bán" của V4.9 đã được sửa ở bản này.)
+  Trước khi MỞ BÁN khóa học: làm đủ **mục 10** (bán bằng đơn loại `course`, không qua `products/`).
 - **Đối soát đơn chỉ theo dòng "Mã sản phẩm"** trên thẻ đơn. Đơn có khung đỏ "Tên khách ghi trên đơn KHÔNG khớp sản phẩm" là đơn tạo
   trước khi luật V4.10 chạy (hoặc tên gói đã đổi) — không cấp gì theo chữ khách ghi.
 - **Yêu cầu cũ có id ngẫu nhiên** (gửi trước V4.10) vẫn hiện, hủy và xử lý được như cũ. Khách đang có một yêu cầu cũ còn mở vẫn có thể
@@ -199,3 +200,19 @@ git push origin main                     # KHÔNG --force
   Trước V4.10 chưa ai biết dạng id này nên khả năng rất thấp; nếu có, chủ id tự gửi lại được sau khi luật V4.10 chạy.
 - Giai đoạn MỞ BÁN khóa học (đơn loại `course` cho 2 khóa, `toolAccess`, gia hạn) chưa làm ở bản này; khi làm phải thêm ca luật cho
   các loại đơn mới và dùng lại `src/lib/orders/match.ts` cho mọi chỗ "khách đã mua gì".
+
+## 10. Trước khi mở bán khóa học (bắt buộc — NHỎ-5 của kiểm tra độc lập NV-Q4)
+
+Đối soát theo `productId` của V4.10 (`src/lib/orders/match.ts` → `paysForCourse`) **chỉ nhận đơn loại `course`** có `productId` đúng mã
+khóa trong `courses/`. Vì vậy khi mở bán:
+
+1. **Khóa học phải bán bằng đơn loại `course`** (luồng mua làm ở giai đoạn mở bán phải gọi `purchase({ kind: 'course', productId: <mã khóa> })`
+   của `src/lib/ledger/ops.ts`; luật
+   `coursePriceOk` kiểm giá + tên theo `courses/{id}`, quyền học tạo cùng lúc). Chỉ như thế đối soát theo `productId` mới chạy.
+2. **KHÔNG bán khóa học qua `products/`** (không thêm `sellable` / dòng giá cho 2 thẻ khóa học trong `src/data/catalog.ts`, không
+   "Đồng bộ bảng giá" ra sản phẩm khóa học). Bán qua `products/` thì đơn có loại `service`, mọi khách mua thật đều bật hộp "Khách CHƯA có đơn nào của khóa học này"
+   khi cấp quyền học, người duyệt quen tay bấm qua và hộp cảnh báo mất tác dụng. Muốn bán theo cách khác thì phải sửa `paysForCourse`
+   và thêm ca luật / e2e trong cùng bản.
+3. **Người duyệt KHÔNG bấm "Vẫn cấp quyền học"** khi hộp đối soát báo khách chưa có đơn khóa học đúng mã hoặc báo đơn lệch tên ("KHÔNG
+   khớp"). Chỉ cấp tay khi chủ chủ động tặng, hoặc đã nhận tiền ngoài hệ thống và có chứng từ — khi đó ghi lại ở sổ của chủ trước khi cấp.
+4. Thêm ca luật cho các loại đơn mới của giai đoạn mở bán (gia hạn, `toolAccess`…) và dùng lại `match.ts` cho mọi chỗ "khách đã mua gì".
