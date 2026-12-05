@@ -10,6 +10,7 @@ import type { AdAccount, AdBudgetTopup } from '../ads/report';
 import { buildForm, config, customerByEmail, db, errText, loadCustomers, me, money, parseVnd, when, who } from './shared';
 import { MAX_VIEWERS, buildMembers, parseViewerEmails, readStrings } from './viewers';
 import { bulkDeletable, canDeleteAdTopup } from './topup-delete';
+import { loiChuTab } from './tab-pattern';
 
 const vn = (n: number) => new Intl.NumberFormat('vi-VN').format(n);
 
@@ -43,11 +44,11 @@ export const renderAdAccounts = async (root: HTMLElement) => {
       },
       {
         name: 'tabPattern',
-        label: 'Tên tab trong trang tính bot 3 (phần sau "BC ADS T11")',
+        label: 'Chữ chung trong tên các tab tháng (không ghi "BC ADS T<tháng>")',
         required: true,
         maxlength: 120,
-        placeholder: 'Master Eva Truong - K-Aura',
-        hint: 'Script tìm tab có tên chứa "T<tháng>" và chữ này. Sang tháng mới, tạo tab T12 cùng tên là web tự nhận.',
+        placeholder: '( Master Eva Truong - K-Aura )',
+        hint: 'Ví dụ tab "BC ADS T12 ( Master Eva Truong - K-Aura )" thì nhập "( Master Eva Truong - K-Aura )". Sang tháng mới, tạo tab T<tháng> cùng chữ này là web tự nhận.',
         wide: true,
       },
       { name: 'lowVnd', label: 'Báo thấp khi số dư dưới (đ)', type: 'number', value: '3.000.000', required: true },
@@ -94,7 +95,11 @@ export const renderAdAccounts = async (root: HTMLElement) => {
     if (!/^\d{5,20}$/.test(raw)) f.setError('actId', 'ID gồm 5–20 chữ số.');
     if (!f.value('accountName')) f.setError('accountName', 'Nhập tên TKQC.');
     if (!f.value('email')) f.setError('email', 'Nhập email khách.');
-    if (f.value('tabPattern').length < 2) f.setError('tabPattern', 'Nhập tên tab.');
+    if (f.value('tabPattern').length < 2) f.setError('tabPattern', 'Nhập chữ chung của tên tab.');
+    else {
+      const loiTab = loiChuTab(f.value('tabPattern'));
+      if (loiTab) f.setError('tabPattern', loiTab);
+    }
     if (!Number.isInteger(lowVnd) || lowVnd < 0 || lowVnd > 1e9) f.setError('lowVnd', 'Số tiền không hợp lệ.');
     if (!Number.isInteger(lowDays) || lowDays < 0 || lowDays > 60) f.setError('lowDays', 'Từ 0 đến 60 ngày.');
     if (f.focusFirstError()) return;
