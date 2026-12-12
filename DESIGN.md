@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: ADS-Nolimit
-description: Hệ giao diện của ADS-Nolimit (web ads-nolimit.agency, trang Tài khoản, phần mềm và hình bài đăng). Nền tối xanh navy, màu lấy từ gradient logo vô cực tím → xanh dương → xanh ngọc → xanh lá, nhấn vàng.
+description: Hệ giao diện của ADS-Nolimit (web ads-nolimit.agency, trang Tài khoản, phần mềm và hình bài đăng). Nền tối màu đen, màu lấy từ gradient logo vô cực tím → xanh dương → xanh ngọc → xanh lá, nhấn vàng.
 colors:
   brand-violet: "#4800A8"
   brand-blue: "#1800F0"
@@ -15,15 +15,15 @@ colors:
   secondary-hover: "#F5E283"
   on-secondary: "#15130A"
   dark:
-    background: "#070A1A"
-    background-deep: "#050716"
-    surface: "#0C1130"
-    surface-raised: "#121A40"
-    outline: "#1F2756"
-    outline-strong: "#343E7C"
-    on-surface: "#EEF0FB"
-    on-surface-muted: "#AAB1D8"
-    on-surface-subtle: "#8F96C0"
+    background: "#050507"
+    background-deep: "#000000"
+    surface: "#0E0F14"
+    surface-raised: "#16181F"
+    outline: "#24262F"
+    outline-strong: "#3C3F4D"
+    on-surface: "#F3F4F8"
+    on-surface-muted: "#B4B7C6"
+    on-surface-subtle: "#9094A6"
     link: "#2EE89A"
     ink-violet: "#A58CFF"
     ink-blue: "#8592FF"
@@ -196,7 +196,7 @@ Nguồn: lấy từ giao diện đang chạy của web `ads-nolimit.agency` (t�
 
 **Nhận diện:**
 
-- Nền **tối xanh navy** là mặc định. Có giao diện sáng (người dùng tự bật); trang Quản trị và trang ngoại tuyến luôn tối.
+- Nền **tối màu đen** (đen trung tính, không ám xanh) là mặc định từ 13/12/2026. Có giao diện sáng (người dùng tự bật); trang Quản trị và trang ngoại tuyến luôn tối.
 - Màu lấy từ **gradient logo vô cực**: tím → xanh dương → xanh ngọc → xanh lá. Gradient chỉ dùng cho điểm nhấn (chữ tiêu đề nổi bật, viền, mảng nền mờ), không tô cả khối lớn.
 - **Xanh lá** là màu hành động chính (nút chính, đường dẫn). **Vàng** là điểm nhấn thứ hai, dùng tiết kiệm.
 - Một họ chữ duy nhất: **Be Vietnam Pro** (hiển thị đúng dấu tiếng Việt).
@@ -208,15 +208,15 @@ Mỗi màu có hai bản: `dark` (mặc định) và `light`. Dùng đúng vai t
 
 | Vai trò | Token | Tối | Sáng | Biến CSS |
 |---|---|---|---|---|
-| Nền trang | `background` | `#070A1A` | `#F6F7FB` | `--bg` |
-| Nền dải nổi, chân trang | `background-deep` | `#050716` | `#EEF0F7` | `--bg-deep` |
-| Nền thẻ | `surface` | `#0C1130` | `#FFFFFF` | `--surface` |
-| Nền thẻ lồng trong thẻ | `surface-raised` | `#121A40` | `#F1F3FA` | `--surface-2` |
-| Viền mảnh | `outline` | `#1F2756` | `#DFE3F0` | `--line` |
-| Viền nút, viền khi rê chuột | `outline-strong` | `#343E7C` | `#C7CDE3` | `--line-strong` |
-| Chữ chính | `on-surface` | `#EEF0FB` | `#0D1230` | `--text` |
-| Chữ phụ (mô tả) | `on-surface-muted` | `#AAB1D8` | `#3F466B` | `--text-2` |
-| Chữ ghi chú | `on-surface-subtle` | `#8F96C0` | `#50577C` | `--text-3` |
+| Nền trang | `background` | `#050507` | `#F6F7FB` | `--bg` |
+| Nền dải nổi, chân trang | `background-deep` | `#000000` | `#EEF0F7` | `--bg-deep` |
+| Nền thẻ | `surface` | `#0E0F14` | `#FFFFFF` | `--surface` |
+| Nền thẻ lồng trong thẻ | `surface-raised` | `#16181F` | `#F1F3FA` | `--surface-2` |
+| Viền mảnh | `outline` | `#24262F` | `#DFE3F0` | `--line` |
+| Viền nút, viền khi rê chuột | `outline-strong` | `#3C3F4D` | `#C7CDE3` | `--line-strong` |
+| Chữ chính | `on-surface` | `#F3F4F8` | `#0D1230` | `--text` |
+| Chữ phụ (mô tả) | `on-surface-muted` | `#B4B7C6` | `#3F466B` | `--text-2` |
+| Chữ ghi chú | `on-surface-subtle` | `#9094A6` | `#50577C` | `--text-3` |
 | Đường dẫn | `link` | `#2EE89A` | `#08703F` | `--green-ink` |
 | Viền khi chọn bằng bàn phím | `focus` | `#EED65A` | `#5A2FD0` | `--focus` |
 
@@ -237,7 +237,7 @@ Mỗi màu có hai bản: `dark` (mặc định) và `light`. Dùng đúng vai t
 - Gradient thương hiệu: `linear-gradient(100deg, #4800A8 0%, #1800F0 34%, #189090 68%, #00D878 100%)` (`--grad`).
 - Gradient cho chữ trên nền tối: `linear-gradient(100deg, #B49DFF 0%, #8F9BFF 38%, #3FD0C2 70%, #2EE89A 100%)` (`--grad-ink`); nền sáng dùng bản đậm trong `global.css`.
 
-**Tương phản** (đã đo ngày 13/12/2026, chuẩn WCAG AA cần 4,5:1 cho chữ thường): chữ chính 14,8–18,3:1; chữ phụ 8,0–9,4:1; chữ ghi chú 5,8–7,0:1; mọi màu chữ "ink" từ 5,5:1 trở lên trên cả ba nền; chữ trên nút chính 10,0:1; chữ trên nút vàng 12,8:1. Màu mới thêm vào phải đạt từ 4,5:1.
+**Tương phản** (đo lại ngày 13/12/2026 sau khi đổi nền đen; chuẩn WCAG AA cần 4,5:1 cho chữ thường), giao diện tối: chữ chính 16,1–18,5:1; chữ phụ 8,9–10,2:1; chữ ghi chú 5,9–6,8:1; mọi màu chữ "ink" từ 6,4:1 trở lên; nút chính 10,0:1. Giao diện sáng không đổi.
 
 ## Typography
 
@@ -326,6 +326,14 @@ Lớp CSS có sẵn trong `src/styles/global.css` — dùng lại, không viết
 - **Đầu mục** (`.section-head`): tiêu đề h2 + một đoạn mô tả ngắn.
 - **Danh sách có dấu tích** (`.checklist`), **đường dẫn chữ có mũi tên** (`.text-link`), **ghi chú** (`.note`).
 - Mọi phần tử bấm được có **viền chọn bằng bàn phím** 3px màu `focus`, cách 3px.
+
+### Hình đầu trang chủ: hố đen 3D
+
+- Phần đầu trang chủ dùng thành phần `HeroBlackHole` (`tone="orange"`): hố đen dựng bằng WebGL, không ảnh, không video, không thư viện. Đĩa quay chậm; sao nền hai lớp trôi nhẹ và nhấp nháy.
+- Đây là điểm nhấn DUY NHẤT của trang. Không thêm hình động lớn thứ hai ở trang chủ, không đặt hố đen ở trang khác khi chưa có lời Chủ tịch.
+- Tông cam của hố đen chỉ dùng trong hình này; nút, liên kết và điểm nhấn giao diện vẫn theo màu logo.
+- Bắt buộc giữ: tự hạ độ nét khi máy chậm, dừng vẽ khi khuất màn hình hoặc chuyển thẻ, một khung đứng yên khi người dùng bật giảm chuyển động, quầng sáng CSS khi không có WebGL.
+- Giao diện sáng: phần đầu trang là dải đen tan dần vào nền sáng.
 
 ## Do's and Don'ts
 

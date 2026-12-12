@@ -23,7 +23,7 @@ const meta = (p) => p.evaluate(() => document.querySelector('meta[name="theme-co
   // 1. Mặc định tối, bấm đổi
   await page.goto(BASE + '/');
   ok('mặc định tối (không có data-theme)', (await theme(page)) === null);
-  ok('theme-color mặc định tối', (await meta(page)) === '#070a1a');
+  ok('theme-color mặc định tối', (await meta(page)) === '#050507');
   const btn = page.locator('.theme-toggle');
   ok('nút là <button type=button>', (await btn.evaluate((e) => e.tagName + ':' + e.type)) === 'BUTTON:button');
   ok('nhãn đang tối = "Chuyển sang giao diện sáng"', (await btn.getAttribute('aria-label')) === 'Chuyển sang giao diện sáng');
@@ -48,7 +48,7 @@ const meta = (p) => p.evaluate(() => document.querySelector('meta[name="theme-co
   ok('trang tiếng Anh vẫn sáng, nhãn tiếng Anh', (await theme(page)) === 'light' && (await page.locator('.theme-toggle').getAttribute('aria-label')) === 'Switch to dark theme');
   await page.locator('.theme-toggle').click();
   ok('bấm lần hai → tối (bỏ thuộc tính), lưu dark', (await theme(page)) === null && (await store(page)) === 'dark');
-  ok('theme-color về tối', (await meta(page)) === '#070a1a');
+  ok('theme-color về tối', (await meta(page)) === '#050507');
   await page.goto(BASE + '/lien-he/');
   ok('sau khi chọn tối, trang khác vẫn tối', (await theme(page)) === null);
 
@@ -61,9 +61,10 @@ const meta = (p) => p.evaluate(() => document.querySelector('meta[name="theme-co
     await page.screenshot({ path: path.join(OUT, `nut-dcl-${url.replace(/\//g, '') || 'home'}.png`) });
     ok(`không nháy: ${url} ngay sau domcontentloaded đã sáng`, state.t === 'light' && state.bg === 'rgb(246, 247, 251)' && state.meta === '#f6f7fb', JSON.stringify(state));
   }
-  // kiểm điểm ảnh ngay sau DCL: không có điểm tối lớn
+  // kiểm điểm ảnh ngay sau DCL: không có điểm tối lớn.
+  // Dùng trang Bảng giá: từ 13/12/2026 trang chủ có dải đen CỐ Ý ở đầu trang (hố đen 3D) kể cả ở giao diện sáng.
   const { PNG } = require('pngjs');
-  const png = PNG.sync.read(fs.readFileSync(path.join(OUT, 'nut-dcl-home.png')));
+  const png = PNG.sync.read(fs.readFileSync(path.join(OUT, 'nut-dcl-bang-gia.png')));
   let dark = 0;
   for (let i = 0; i < png.data.length; i += 4) if (png.data[i] + png.data[i + 1] + png.data[i + 2] < 150) dark++;
   ok('ảnh chụp ngay sau DCL: điểm tối < 3% (chỉ chữ)', dark / (png.width * png.height) < 0.03, (100 * dark / (png.width * png.height)).toFixed(2) + '%');
@@ -79,7 +80,7 @@ const meta = (p) => p.evaluate(() => document.querySelector('meta[name="theme-co
   const errs2 = [];
   p2.on('pageerror', (e) => errs2.push(String(e)));
   await p2.goto(BASE + '/');
-  ok('localStorage chặn: trang mở tối', (await theme(p2)) === null && (await bg(p2)) === 'rgb(7, 10, 26)', await bg(p2));
+  ok('localStorage chặn: trang mở tối', (await theme(p2)) === null && (await bg(p2)) === 'rgb(5, 5, 7)', await bg(p2));
   await p2.locator('.theme-toggle').click();
   ok('localStorage chặn: bấm vẫn đổi sang sáng', (await theme(p2)) === 'light');
   ok('localStorage chặn: không có lỗi trang', errs2.length === 0, errs2.join(' | '));
@@ -88,7 +89,7 @@ const meta = (p) => p.evaluate(() => document.querySelector('meta[name="theme-co
   // 5. Khóa = light nhưng trang /offline/ luôn tối
   await page.evaluate(() => localStorage.setItem('adsnl-theme', 'light'));
   await page.goto(BASE + '/offline/');
-  ok('/offline/ luôn tối dù khóa = light', (await theme(page)) === null && (await bg(page)) === 'rgb(7, 10, 26)', await bg(page));
+  ok('/offline/ luôn tối dù khóa = light', (await theme(page)) === null && (await bg(page)) === 'rgb(5, 5, 7)', await bg(page));
 
   // 6. Điện thoại: nút ≥ 40×40, không tràn ngang ở 360 và 390; bấm được
   for (const w of [360, 390, 320]) {

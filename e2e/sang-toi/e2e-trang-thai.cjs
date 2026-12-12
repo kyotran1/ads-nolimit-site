@@ -54,7 +54,7 @@ const PAGE_BG = 'rgb(246, 247, 251)';
   await page.goBack({ waitUntil: 'load' });
   await page.waitForTimeout(300);
   const t = await page.evaluate(() => [document.documentElement.getAttribute('data-theme'), document.querySelector('meta[name="theme-color"]').content]);
-  ok(t[0] === null && t[1] === '#070a1a', `bấm Quay lại sau khi đổi sang tối → trang trước cũng tối (${t})`);
+  ok(t[0] === null && t[1] === '#050507', `bấm Quay lại sau khi đổi sang tối → trang trước cũng tối (${t})`);
   const lbl = await page.$eval('.theme-toggle', (e) => e.getAttribute('aria-label'));
   ok(/sáng/i.test(lbl), `nhãn nút sau Quay lại đúng: "${lbl}"`);
   await browser.close();
