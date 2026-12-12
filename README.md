@@ -78,7 +78,7 @@ Dự án Firebase "ADS-Nolimit Web" (`ads-nolimit-web`), gói miễn phí Spark 
   `adsnl-user`), xem `src/components/AccountLink.astro` và `src/lib/auth/user-cache.ts`.
 - **Trang tài khoản** `/tai-khoan/` (`/en/account/`) là một bảng điều khiển, chuyển mục bằng #neo:
   `#tong-quan`, `#nap-tien`, `#don-hang`, `#dich-vu`, `#khoa-hoc` (`#khoa-hoc/<id>`), `#huong-dan` (`#huong-dan/<id>`), `#key-may`,
-  `#ho-so`, `#bao-mat` (tiếng Anh: `#overview`, `#top-up`, `#orders`, `#services`, `#courses`, `#guides`, `#keys`, `#profile`,
+  `#xay-kenh` (mở khi có key Xây kênh đang hoạt động), `#ho-so`, `#bao-mat` (tiếng Anh: `#overview`, `#top-up`, `#orders`, `#services`, `#courses`, `#guides`, `#keys`, `#channel-builder`, `#profile`,
   `#security`; trang nào cũng hiểu cả hai, neo cũ `#yeu-cau` vẫn mở mục Dịch vụ).
   Link chọn sẵn dịch vụ: `/tai-khoan/?plan=<id gói>#dich-vu` (trang Bảng giá đã dùng).
 - **Số dư tính bằng VNĐ** (tiền khách chuyển khoản). Trang tiếng Anh hiện số dư dạng "1,000,000 VND"; giá tham khảo trên thẻ
@@ -97,7 +97,8 @@ Dự án Firebase "ADS-Nolimit Web" (`ads-nolimit-web`), gói miễn phí Spark 
 | `courses/{id}`, `courses/{id}/lessons/{id}` | Khóa học (tên, mô tả, giá VNĐ/USD, màu bìa, đề cương) và bài học (tên, link video, thời lượng) | Chủ |
 | `courseAccess/{uid}_{idKhóa}` | Quyền học: mua bằng số dư / khóa miễn phí / chủ cấp | Khách (khi mua); chủ cấp/thu hồi |
 | `guides/{id}` | Hướng dẫn sử dụng: tiêu đề, chủ đề, nội dung (Markdown đơn giản), video | Chủ |
-| `keys/{AINO-…}` | Key ADS-NOLIMIT AI Office: khách, gói, `maxMachines`, `machines` [{id, name, activatedAt}], `status` | Chủ |
+| `keys/{AINO-…}` | Key bản quyền: khách, `product` (`ai-office` \| `xay-kenh`, tùy chọn — không có = AI Office; không đổi được sau khi cấp), gói, `maxMachines`, `machines` [{id, name, activatedAt}], `status` | Chủ |
+| `channelBoards/{AINO-…}` | Bảng theo dõi phần mềm xây kênh (kênh, lịch bài, trạng thái, giờ báo về) — mục tài khoản `#xay-kenh` | **Chỉ trạm Apps Script** (vượt luật); chủ bảng và quản trị chỉ đọc |
 | `keyRequests/{id}` | Yêu cầu đổi máy của khách | Khách tạo; chủ xử lý |
 | `settings/payment` | Ngân hàng nhận tiền: `bankBin`, `bankName`, `accountNumber`, `accountName`, `note` | **Chỉ chủ** (ở `/quan-tri/`) |
 | `requests/{uid}_{idGói}` | Yêu cầu tư vấn / đăng ký trước khóa học. Từ V4.10 mỗi khách MỘT yêu cầu cho mỗi gói (id tài liệu cố định, luật chặn gửi trùng); tài liệu cũ có id ngẫu nhiên vẫn dùng được | Khách tạo, hủy, gửi lại khi yêu cầu cũ đã hủy / hoàn thành; chủ đổi trạng thái |
@@ -183,11 +184,11 @@ Trang chỉ tiếng Việt, `noindex`, không có trong sitemap. Đăng nhập b
 
 ## Trang
 
-Tiếng Việt: `/`, `/giai-phap-ai-agent/`, `/tu-dong-hoa/`, `/quang-cao/`, `/thiet-ke-website/`, `/phan-mem/`, `/bang-gia/`,
+Tiếng Việt: `/`, `/giai-phap-ai-agent/`, `/tu-dong-hoa/`, `/quang-cao/`, `/thiet-ke-website/`, `/phan-mem/` (+ `/phan-mem/xay-kenh/`), `/bang-gia/`,
 `/du-an/`, `/blog/` (+ 2 bài), `/ve-chung-toi/`, `/lien-he/`, `/chinh-sach-bao-mat/`, `/dieu-khoan/`, trang 404,
 tài khoản: `/dang-nhap/`, `/dang-ky/`, `/quen-mat-khau/`, `/tai-khoan/`; quản trị (chỉ tiếng Việt): `/quan-tri/`.
 
-Tiếng Anh: `/en/`, `/en/ai-agent/`, `/en/automation/`, `/en/advertising/`, `/en/web-design/`, `/en/software/`, `/en/pricing/`,
+Tiếng Anh: `/en/`, `/en/ai-agent/`, `/en/automation/`, `/en/advertising/`, `/en/web-design/`, `/en/software/` (+ `/en/software/channel-builder/`), `/en/pricing/`,
 `/en/projects/`, `/en/blog/` (+ 2 bài), `/en/about/`, `/en/contact/`, `/en/privacy/`, `/en/terms/`,
 tài khoản: `/en/sign-in/`, `/en/sign-up/`, `/en/forgot-password/`, `/en/account/`.
 
