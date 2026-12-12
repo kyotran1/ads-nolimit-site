@@ -5,7 +5,7 @@
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
 import HeroLoop from '../components/HeroLoop.astro';
-import HeroVortex from '../components/HeroVortex.astro';
+import HeroBlackHole from '../components/HeroBlackHole.astro';
 import ChatDemo from '../components/ChatDemo.astro';
 import System3D from '../components/System3D.astro';
 import type { ChatMessage } from '../components/ChatDemo.astro';
@@ -309,8 +309,8 @@ const faq = getFaq(lang);
 <BaseLayout title={copy.title} description={copy.description} lang={lang}>
   <!-- 1. Hero -->
   <section class="hero hero--orbit">
-    <!-- Xoáy sáng 3D tự vẽ bằng canvas (không ảnh, không video) -->
-    <HeroVortex />
+    <!-- Hố đen 3D dựng bằng WebGL (không ảnh, không video) -->
+    <HeroBlackHole />
     <div class="container hero-grid">
       <div class="hero-copy">
         <NewsBadge lang={lang} />
@@ -547,11 +547,21 @@ const faq = getFaq(lang);
     max-width: 36rem;
   }
 
-  /* ---------- Hero nền đen + xoáy sáng 3D (bản thử) ---------- */
+  /* ---------- Hero nền đen + hố đen 3D (bản thử) ---------- */
   .hero--orbit {
-    --arc-y: clamp(6.5rem, 4rem + 11vw, 15rem);
-    padding-top: calc(var(--arc-y) + clamp(2rem, 1.5rem + 2vw, 3.5rem));
-    background: radial-gradient(50% 18rem at 50% 0%, rgb(40 70 255 / 0.16), transparent 75%);
+    --bh-h: clamp(15rem, 9rem + 21vw, 25rem);
+    padding-top: calc(var(--bh-h) - clamp(2.5rem, 1rem + 3vw, 4rem));
+    background: none;
+  }
+  /* giao diện sáng: hố đen cần nền tối, nên phần đầu trang là một dải tối tan dần vào nền sáng */
+  :global(:root[data-theme='light']) .hero--orbit::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: var(--bh-h);
+    background: #000;
+    -webkit-mask: linear-gradient(#000 70%, transparent);
+    mask: linear-gradient(#000 70%, transparent);
   }
 
   .hero--orbit .hero-grid {
@@ -605,10 +615,6 @@ const faq = getFaq(lang);
       transform: translateY(14px);
     }
   }
-  :global(:root[data-theme='light']) .hero--orbit {
-    background: radial-gradient(50% 18rem at 50% 0%, rgb(72 0 168 / 0.1), transparent 75%);
-  }
-
   /* ---------- Trust row: số liệu + đối tác ---------- */
   .trust {
     grid-area: trust;
