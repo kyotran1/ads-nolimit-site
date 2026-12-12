@@ -42,7 +42,7 @@ const copy = {
       wait: 'No reply yet. The customer has waited 9 hours.',
     },
     sheet: {
-      head: ['Campaign', 'Spend', 'Messages', 'Orders'],
+      head: ['Campaign', 'Spend', 'Msgs', 'Orders'],
       rows: [
         ['Set A', '420k', '31', '6'],
         ['Set B', '3800k', '12', '1'],
@@ -135,6 +135,7 @@ const wrong = { r: 1, c: 1 };
     padding: 1rem;
     border-radius: var(--r-lg);
     border: 1px solid var(--line);
+    background: var(--surface); /* dự phòng cho trình duyệt cũ không có color-mix */
     background: color-mix(in srgb, var(--tone-fill) 7%, var(--surface));
     font-size: 0.8125rem;
     line-height: 1.45;
@@ -182,7 +183,7 @@ const wrong = { r: 1, c: 1 };
   /* ---------- 2. Bảng tính chép tay ---------- */
   .grid {
     display: grid;
-    grid-template-columns: 1.5fr repeat(3, 1fr);
+    grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
     border: 1px solid var(--line);
     border-radius: var(--r-sm);
     overflow: hidden;
@@ -196,6 +197,8 @@ const wrong = { r: 1, c: 1 };
     border-left: 1px solid var(--line);
     text-align: right;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: clip;
     color: var(--text);
   }
   .cell:nth-child(4n + 1) {
@@ -277,10 +280,12 @@ const wrong = { r: 1, c: 1 };
     display: block;
     height: calc(var(--h) * 0.82);
     border-radius: 4px 4px 0 0;
+    background: var(--line-strong); /* dự phòng cho trình duyệt cũ không có color-mix */
     background: linear-gradient(var(--line-strong), color-mix(in srgb, var(--line-strong) 55%, transparent));
     transform-origin: 50% 100%;
   }
   .col:last-child .bar {
+    background: var(--sun-ink);
     background: linear-gradient(var(--sun-ink), color-mix(in srgb, var(--sun-ink) 45%, transparent));
   }
   .tick {

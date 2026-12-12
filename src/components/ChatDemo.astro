@@ -513,7 +513,7 @@ const clockTime = clock ?? messages.find((m) => m.time)?.time;
     border: 1px solid var(--line-strong);
     background:
       radial-gradient(120% 60% at 50% 0%, rgb(72 0 168 / 0.16), transparent 60%),
-      #0a0f27;
+      var(--surface);
     overflow: hidden;
     box-shadow:
       var(--shadow-glow),
@@ -527,7 +527,7 @@ const clockTime = clock ?? messages.find((m) => m.time)?.time;
     gap: 0.75rem;
     padding: 0.85rem 1rem;
     border-bottom: 1px solid var(--line);
-    background: rgb(18 26 64 / 0.75);
+    background: rgb(22 24 31 / 0.75);
   }
 
   .chat-avatar {

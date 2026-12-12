@@ -330,9 +330,11 @@ Lớp CSS có sẵn trong `src/styles/global.css` — dùng lại, không viết
 ### Hình đầu trang chủ: hố đen 3D
 
 - Phần đầu trang chủ dùng thành phần `HeroBlackHole` (`tone="orange"`): hố đen dựng bằng WebGL, không ảnh, không video, không thư viện. Đĩa quay chậm; sao nền hai lớp trôi nhẹ và nhấp nháy.
-- Đây là điểm nhấn DUY NHẤT của trang. Không thêm hình động lớn thứ hai ở trang chủ, không đặt hố đen ở trang khác khi chưa có lời Chủ tịch.
+- Đây là điểm nhấn chính của phần đầu trang chủ (trang chủ còn mô hình 3D "Hệ thống làm việc thế nào" ở giữa trang, chỉ chuyển động khi người dùng thao tác). Không thêm hình động lớn nào khác, không đặt hố đen ở trang khác khi chưa có lời Chủ tịch.
+- Hố đen là NGOẠI LỆ duy nhất của quy tắc "không chạy lặp vô hạn ở vùng đọc chữ": nó nằm phía trên chữ, quay chậm, và tự đứng yên sau 60 giây không có tương tác.
 - Tông cam của hố đen chỉ dùng trong hình này; nút, liên kết và điểm nhấn giao diện vẫn theo màu logo.
-- Bắt buộc giữ: tự hạ độ nét khi máy chậm, dừng vẽ khi khuất màn hình hoặc chuyển thẻ, một khung đứng yên khi người dùng bật giảm chuyển động, quầng sáng CSS khi không có WebGL.
+- Bắt buộc giữ: tối đa khoảng 30 khung hình/giây và trần số điểm ảnh; tự hạ độ nét khi máy chậm (vẫn chậm thì dừng hẳn); dừng vẽ khi khuất màn hình, chuyển thẻ, hoặc sau 60 giây không tương tác; một khung đứng yên khi người dùng bật giảm chuyển động; quầng sáng CSS khi không có WebGL, máy không tăng tốc đồ họa, shader lỗi hoặc mất ngữ cảnh WebGL.
+- Chiều cao hố đen không quá 33% chiều cao màn hình, để nút chính nằm trong màn hình đầu trên máy tính xách tay.
 - Giao diện sáng: phần đầu trang là dải đen tan dần vào nền sáng.
 
 ## Do's and Don'ts

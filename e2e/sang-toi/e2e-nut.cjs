@@ -68,6 +68,27 @@ const meta = (p) => p.evaluate(() => document.querySelector('meta[name="theme-co
   let dark = 0;
   for (let i = 0; i < png.data.length; i += 4) if (png.data[i] + png.data[i + 1] + png.data[i + 2] < 150) dark++;
   ok('ảnh chụp ngay sau DCL: điểm tối < 3% (chỉ chữ)', dark / (png.width * png.height) < 0.03, (100 * dark / (png.width * png.height)).toFixed(2) + '%');
+  // Trang chủ, giao diện sáng, tệp script hố đen bị chặn: dải đầu trang vẫn phải đen (dù chuột ở đâu), phần dưới vẫn sáng
+  {
+    const pb = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await pb.addInitScript(() => { try { localStorage.setItem('adsnl-theme', 'light'); } catch (e) {} });
+    await pb.route('**/HeroBlackHole*.js', (r) => r.abort());
+    await pb.goto(BASE + '/', { waitUntil: 'load' });
+    const toi = async (clip) => {
+      const im = PNG.sync.read(await pb.screenshot({ clip }));
+      let d = 0;
+      for (let i = 0; i < im.data.length; i += 4) if (im.data[i] + im.data[i + 1] + im.data[i + 2] < 150) d++;
+      return d / (im.width * im.height);
+    };
+    await pb.mouse.move(5, 890);
+    const a = await toi({ x: 0, y: 80, width: 1440, height: 120 });
+    await pb.mouse.move(700, 300);
+    await pb.waitForTimeout(300);
+    const b = await toi({ x: 0, y: 80, width: 1440, height: 120 });
+    const c = await toi({ x: 0, y: 560, width: 1440, height: 300 });
+    ok('trang chủ sáng, script hố đen bị chặn: dải đầu trang đen, phần dưới sáng', a > 0.9 && b > 0.9 && c < 0.2, `${(a * 100).toFixed(0)}% / ${(b * 100).toFixed(0)}% / ${(c * 100).toFixed(0)}%`);
+    await pb.close();
+  }
 
   // 4. localStorage bị chặn: trang vẫn mở tối, nút vẫn đổi được (chỉ không nhớ)
   const ctx2 = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });

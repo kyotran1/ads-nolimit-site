@@ -4,8 +4,11 @@
  * Mỗi tia nhìn được bẻ cong theo lực hấp dẫn của hố đen (xấp xỉ Schwarzschild), nên thấy đúng các nét của một hố đen:
  * bóng đen ở giữa, vòng photon mảnh, đĩa bồi tụ bị uốn vòng lên trên và xuống dưới, một bên sáng hơn do hiệu ứng Doppler,
  * và sao nền bị bẻ cong quanh hố đen. Màu đĩa: trắng nóng ở trong → xanh → tím ở ngoài (theo màu logo).
- * - Tự hạ độ phân giải nếu máy chậm; dừng vẽ khi ra khỏi màn hình hoặc chuyển thẻ.
- * - Giảm chuyển động: vẽ MỘT khung đứng yên. Không có WebGL / không JS: chỉ còn quầng sáng tĩnh bằng CSS.
+ * - Tiết kiệm máy: tối đa khoảng 30 khung hình/giây, có trần số điểm ảnh, tự hạ độ nét nếu máy chậm (và dừng hẳn nếu vẫn chậm),
+ *   dừng vẽ khi ra khỏi màn hình, chuyển thẻ, hoặc sau 60 giây không có tương tác.
+ * - Giảm chuyển động: vẽ MỘT khung đứng yên.
+ * - Không có WebGL, máy không tăng tốc đồ họa, shader lỗi, mất ngữ cảnh, không JS: chỉ còn quầng sáng tĩnh bằng CSS.
+ * - `data-bh-lock` trên canvas: khóa độ nét (chỉ dùng khi quay thử).
  * Tông màu (`tone`): 'blue' = trắng → xanh → tím theo màu logo, đĩa hơi nghiêng;
  *                    'orange' = trắng nóng → vàng → cam → đỏ sẫm, đĩa nằm ngang và trải rộng.
  */
@@ -15,7 +18,7 @@ interface Props {
 const { tone = 'blue' } = Astro.props;
 ---
 
-<div class="bh" aria-hidden="true">
+<div class="bh" data-tone={tone} aria-hidden="true">
   <canvas data-blackhole data-tone={tone}></canvas>
 </div>
 
@@ -25,15 +28,28 @@ const { tone = 'blue' } = Astro.props;
     inset: 0 0 auto 0;
     height: var(--bh-h);
     pointer-events: none;
-    /* dự phòng khi không vẽ được: một quầng sáng tĩnh */
-    background: radial-gradient(22rem 5rem at 50% 46%, rgb(60 100 255 / 0.22), transparent 70%);
+    /* dự phòng khi không vẽ được (không có WebGL, máy không tăng tốc đồ họa, shader lỗi, mất ngữ cảnh): quầng sáng tĩnh */
+    --bh-glow: 60 100 255;
+    background: radial-gradient(22rem 5rem at 50% 40%, rgb(var(--bh-glow) / 0.22), transparent 70%);
     -webkit-mask: linear-gradient(#000 70%, transparent);
     mask: linear-gradient(#000 70%, transparent);
+  }
+  .bh[data-tone='orange'] {
+    --bh-glow: 255 120 30;
   }
   .bh canvas {
     display: block;
     width: 100%;
     height: 100%;
+  }
+  .bh canvas[hidden] {
+    display: none;
+  }
+  /* giao diện sáng: hố đen cần nền tối, nên cả dải này luôn đen (kể cả trước khi script chạy) rồi tan dần vào nền sáng */
+  :global(:root[data-theme='light']) .bh {
+    background:
+      radial-gradient(22rem 5rem at 50% 40%, rgb(var(--bh-glow) / 0.3), transparent 70%),
+      #000;
   }
 </style>
 
@@ -96,10 +112,11 @@ vec4 disk(vec3 q, vec3 v){
   float w1 = 1.0 - abs(2.0 * t1 / T - 1.0);
   float n = mix(streaks(a - w * t2 - 0.10 * uT, r, 17.0), streaks(a - w * t1 - 0.10 * uT, r, 0.0), w1);
 
-  float prof = pow(RIN / r, 1.55) * smoothstep(RIN * 0.9, RIN * 1.12, r) * smoothstep(uRout, uRout * 0.55, r);
+  float prof = pow(RIN / r, 1.55) * smoothstep(RIN * 0.9, RIN * 1.12, r) * (1.0 - smoothstep(uRout * 0.55, uRout, r));
   float I = prof * (0.25 + 2.3 * n * n * n + 0.6 * n);
   // tông cam: mép trong của đĩa sáng trắng, thành vòng mảnh ôm sát bóng hố đen
-  I += uWarm * 1.6 * exp(-pow((r - RIN * 1.04) / 0.2, 2.0));
+  float dx = (r - RIN * 1.04) / 0.2;
+  I += uWarm * 1.6 * exp(-dx * dx);
 
   // Doppler: phía đĩa quay về phía người xem sáng và xanh hơn
   float beta = uDop * sqrt(0.5 / r);
@@ -136,7 +153,7 @@ vec3 stars(vec2 fc){
 }
 
 void main(){
-  vec2 uv = (gl_FragCoord.xy - vec2(0.5 * uRes.x, 0.54 * uRes.y)) / uRes.y;
+  vec2 uv = (gl_FragCoord.xy - vec2(0.5 * uRes.x, 0.60 * uRes.y)) / uRes.y;
   // máy quay: gần ngang mặt đĩa, hơi nghiêng; chuột làm đổi góc nhìn một chút
   float el = uCam.x + uTilt.y * 0.022;
   float az = uTilt.x * 0.06;
@@ -186,46 +203,88 @@ void main(){
 }`;
 
   const cv = document.querySelector<HTMLCanvasElement>('[data-blackhole]');
-  const gl = cv?.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'high-performance' });
-  if (cv && gl) {
-    const sh = (type: number, src: string) => {
-      const s = gl.createShader(type)!;
-      gl.shaderSource(s, src);
-      gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn('[ho-den]', gl.getShaderInfoLog(s));
-      return s;
+  if (cv) {
+    // Không vẽ được thì ẩn canvas, để lộ quầng sáng CSS của .bh
+    const fallback = () => {
+      cv.hidden = true;
+      delete cv.dataset.ready;
     };
-    const prog = gl.createProgram()!;
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
-    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
-    gl.linkProgram(prog);
-    if (gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-      gl.useProgram(prog);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-      const loc = gl.getAttribLocation(prog, 'p');
-      gl.enableVertexAttribArray(loc);
-      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      const uRes = gl.getUniformLocation(prog, 'uRes');
-      const uT = gl.getUniformLocation(prog, 'uT');
-      const uTilt = gl.getUniformLocation(prog, 'uTilt');
-      const warm = cv.dataset.tone === 'orange';
-      gl.uniform1f(gl.getUniformLocation(prog, 'uWarm'), warm ? 1 : 0);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uRout'), warm ? 21 : 13);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uDop'), warm ? 0.42 : 0.78);
-      gl.uniform3f(gl.getUniformLocation(prog, 'uCam'), warm ? 0.075 : 0.105, warm ? 0 : -0.13, warm ? 12.2 : 13);
-
+    // Máy không tăng tốc đồ họa (dựng hình bằng CPU) sẽ làm đứng trang → không vẽ, dùng quầng sáng CSS.
+    // Khóa thử 'adsnl-bh-soft' = '1' cho phép vẽ bằng CPU (chỉ dùng khi kiểm thử trên máy không có card đồ họa).
+    let soft = false;
+    try {
+      soft = localStorage.getItem('adsnl-bh-soft') === '1';
+    } catch (e) {
+      /* bộ nhớ bị chặn: coi như không bật */
+    }
+    const gl = cv.getContext('webgl', { antialias: false, alpha: false, failIfMajorPerformanceCaveat: !soft });
+    const hp = gl ? gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT) : null;
+    // lớp chặn thứ hai: tên bộ dựng hình cho thấy đang vẽ bằng phần mềm (CPU)
+    const info = gl ? gl.getExtension('WEBGL_debug_renderer_info') : null;
+    const renderer = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    const cpu = /swiftshader|llvmpipe|software|basic render/i.test(renderer);
+    if (!gl || !hp || hp.precision <= 0 || (cpu && !soft)) {
+      fallback();
+    } else {
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let scale = Math.min(window.devicePixelRatio || 1, 1.5); // tỉ lệ dựng hình; tự hạ nếu máy chậm
+      const phone = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
+      const MAX_PIXELS = 650000; // trần số điểm ảnh dựng mỗi khung
+      const FRAME_MS = 29; // trần khoảng 30 khung hình/giây: đĩa quay chậm nên không cần hơn
+      const IDLE_MS = 60000; // không cuộn / chạm / rê chuột trong 60 giây thì đứng yên cho đỡ tốn pin
+      const WRAP_S = 21600; // quay vòng thời gian mỗi 6 giờ để số thực không mất độ chính xác
+      const scaleMax = Math.min(window.devicePixelRatio || 1, phone ? 1.25 : 1.5);
+      let scale = scaleMax; // tỉ lệ dựng hình; tự hạ nếu máy chậm, tăng lại nếu máy nhanh
+      let uRes: WebGLUniformLocation | null = null;
+      let uT: WebGLUniformLocation | null = null;
+      let uTilt: WebGLUniformLocation | null = null;
+
+      const build = () => {
+        const sh = (type: number, src: string) => {
+          const o = gl.createShader(type);
+          if (!o) return null;
+          gl.shaderSource(o, src);
+          gl.compileShader(o);
+          return o;
+        };
+        const vs = sh(gl.VERTEX_SHADER, VERT);
+        const fs = sh(gl.FRAGMENT_SHADER, FRAG);
+        const prog = gl.createProgram();
+        if (!vs || !fs || !prog) return false;
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          if (!gl.isContextLost()) console.warn('[ho-den]', gl.getShaderInfoLog(fs) || gl.getProgramInfoLog(prog));
+          return false;
+        }
+        gl.useProgram(prog);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(prog, 'p');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        uRes = gl.getUniformLocation(prog, 'uRes');
+        uT = gl.getUniformLocation(prog, 'uT');
+        uTilt = gl.getUniformLocation(prog, 'uTilt');
+        const warm = cv.dataset.tone === 'orange';
+        gl.uniform1f(gl.getUniformLocation(prog, 'uWarm'), warm ? 1 : 0);
+        gl.uniform1f(gl.getUniformLocation(prog, 'uRout'), warm ? 21 : 13);
+        gl.uniform1f(gl.getUniformLocation(prog, 'uDop'), warm ? 0.42 : 0.78);
+        gl.uniform3f(gl.getUniformLocation(prog, 'uCam'), warm ? 0.075 : 0.105, warm ? 0 : -0.13, warm ? 14.6 : 15.2);
+        return true;
+      };
+
       let tiltX = 0;
       let tiltY = 0;
       let aimX = 0;
       let aimY = 0;
+      let tNow = 12; // thời gian của khung vừa vẽ (giây)
 
       const size = () => {
         const b = cv.getBoundingClientRect();
-        const w = Math.max(2, Math.round(b.width * scale));
-        const h = Math.max(2, Math.round(b.height * scale));
+        const k = Math.min(scale, Math.sqrt(MAX_PIXELS / Math.max(1, b.width * b.height)));
+        const w = Math.max(2, Math.floor(b.width * k));
+        const h = Math.max(2, Math.floor(b.height * k));
         if (cv.width !== w || cv.height !== h) {
           cv.width = w;
           cv.height = h;
@@ -234,6 +293,8 @@ void main(){
         gl.uniform2f(uRes, w, h);
       };
       const draw = (t: number) => {
+        if (gl.isContextLost()) return;
+        tNow = t;
         size();
         gl.uniform1f(uT, t);
         gl.uniform2f(uTilt, tiltX, tiltY);
@@ -242,64 +303,137 @@ void main(){
 
       let raf = 0;
       let visible = true;
-      let last = 0;
+      let dead = false; // máy quá chậm kể cả ở độ nét thấp nhất → giữ một khung đứng yên
+      let lost = false; // mất ngữ cảnh WebGL
+      let lastRaf = 0;
+      let lastDraw = 0;
+      let drewPrev = false;
+      let startedAt = 0;
       let slow = 0;
       let frames = 0;
+      let fastRuns = 0;
+      let ups = 0;
+      let lastInput = performance.now();
       const t0 = performance.now();
+
       const loop = (now: number) => {
-        // đo tốc độ: nếu trung bình quá 30 ms một khung thì hạ độ phân giải (tối đa 3 lần)
-        if (last) {
-          const d = now - last;
-          if (d < 250) {
-            slow += d;
-            frames++;
-            if (frames === 24) {
-              if (slow / frames > 30 && scale > 0.5 && !cv.dataset.lock) {
-                scale = Math.max(0.5, scale * 0.72);
+        raf = 0;
+        if (!visible || document.hidden || dead || lost) return;
+        if (now - lastInput > IDLE_MS) return; // đứng yên; có tương tác thì chạy lại
+        // Đo tốc độ bằng khoảng cách tới lần gọi ngay SAU một lần vẽ (máy vẽ không kịp thì lần gọi sau đến trễ).
+        // Bỏ 1 giây đầu sau khi bắt đầu / mở lại thẻ (biên dịch shader, trang đang tải).
+        if (drewPrev && lastRaf && now - startedAt > 1000) {
+          slow += Math.min(now - lastRaf, 1000);
+          frames++;
+          if (frames === 20) {
+            const avg = slow / frames;
+            slow = 0;
+            frames = 0;
+            if (!cv.dataset.bhLock) {
+              if (avg > 45) {
+                fastRuns = 0;
+                if (scale > 0.5) {
+                  scale = Math.max(0.5, scale * 0.72);
+                } else {
+                  dead = true; // đã ở mức thấp nhất mà vẫn chậm: dừng hẳn, giữ khung hiện tại
+                  return;
+                }
+              } else if (avg < 22 && scale < scaleMax && ups < 2) {
+                fastRuns++;
+                if (fastRuns >= 8) {
+                  scale = Math.min(scaleMax, scale / 0.85);
+                  fastRuns = 0;
+                  ups++;
+                }
+              } else {
+                fastRuns = 0;
               }
-              slow = 0;
-              frames = 0;
             }
           }
         }
-        last = now;
-        tiltX += (aimX - tiltX) * 0.02;
-        tiltY += (aimY - tiltY) * 0.02;
-        draw((now - t0) / 1000);
-        raf = visible && !document.hidden ? requestAnimationFrame(loop) : 0;
+        lastRaf = now;
+        drewPrev = false;
+        if (now - lastDraw >= FRAME_MS) {
+          lastDraw = now;
+          drewPrev = true;
+          tiltX += (aimX - tiltX) * 0.04;
+          tiltY += (aimY - tiltY) * 0.04;
+          draw(((now - t0) / 1000) % WRAP_S);
+        }
+        raf = requestAnimationFrame(loop);
       };
       const start = () => {
-        if (!raf && !reduce) {
-          last = 0;
-          raf = requestAnimationFrame(loop);
-        }
+        if (raf || reduce || dead || lost) return;
+        lastRaf = 0;
+        drewPrev = false;
+        slow = 0;
+        frames = 0;
+        startedAt = performance.now();
+        raf = requestAnimationFrame(loop);
+      };
+      // vẽ lại một khung đứng yên (giảm chuyển động, đang nghỉ, hoặc đã dừng) sau khi khung hình đổi kích thước
+      const redrawStill = () => {
+        if (!raf && !lost) draw(reduce ? 12 : tNow);
       };
 
-      cv.dataset.ready = '1';
-      if (reduce) {
-        draw(12);
-      } else {
-        start();
-        new IntersectionObserver((es) => {
-          visible = es[0].isIntersecting;
-          if (visible) start();
-        }).observe(cv);
-        document.addEventListener('visibilitychange', () => {
-          if (!document.hidden) start();
-        });
-        window.addEventListener(
-          'pointermove',
-          (e) => {
-            if (e.pointerType !== 'mouse') return;
-            aimX = (e.clientX / window.innerWidth) * 2 - 1;
-            aimY = (e.clientY / window.innerHeight) * 2 - 1;
-          },
-          { passive: true },
-        );
-      }
-      window.addEventListener('resize', () => {
-        if (reduce) draw(12);
+      // Mất ngữ cảnh WebGL (ví dụ điện thoại chuyển ứng dụng): hiện quầng sáng CSS; có lại thì dựng lại và chạy tiếp
+      cv.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        lost = true;
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+        fallback();
       });
+      cv.addEventListener('webglcontextrestored', () => {
+        if (!build()) return;
+        lost = false;
+        cv.hidden = false;
+        cv.dataset.ready = '1';
+        if (reduce) draw(12);
+        else start();
+      });
+
+      if (!build()) {
+        fallback();
+      } else {
+        cv.dataset.ready = '1';
+        if (reduce) {
+          draw(12);
+        } else {
+          start();
+          if ('IntersectionObserver' in window) {
+            new IntersectionObserver((es) => {
+              visible = es[es.length - 1].isIntersecting;
+              if (visible) start();
+            }).observe(cv);
+          }
+          document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) start();
+          });
+          const wake = () => {
+            lastInput = performance.now();
+            start();
+          };
+          for (const ev of ['scroll', 'pointerdown', 'keydown', 'touchstart']) {
+            window.addEventListener(ev, wake, { passive: true });
+          }
+          window.addEventListener(
+            'pointermove',
+            (e) => {
+              wake();
+              if (e.pointerType !== 'mouse') return;
+              aimX = (e.clientX / window.innerWidth) * 2 - 1;
+              aimY = (e.clientY / window.innerHeight) * 2 - 1;
+            },
+            { passive: true },
+          );
+        }
+        if ('ResizeObserver' in window) {
+          new ResizeObserver(redrawStill).observe(cv);
+        } else {
+          window.addEventListener('resize', () => requestAnimationFrame(() => requestAnimationFrame(redrawStill)));
+        }
+      }
     }
   }
 </script>

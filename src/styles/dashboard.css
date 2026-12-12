@@ -593,7 +593,7 @@ dialog .eyebrow {
   background:
     radial-gradient(60% 130% at 100% 0%, rgb(72 0 168 / 0.6), transparent 62%),
     radial-gradient(55% 100% at 0% 100%, rgb(0 216 120 / 0.16), transparent 70%),
-    linear-gradient(135deg, #10164a, #0a0f2e 70%);
+    linear-gradient(135deg, #16181f, #0e0f14 70%);
   box-shadow: 0 40px 80px -50px rgb(72 0 168 / 0.9);
 }
 .welcome::before {
@@ -2095,7 +2095,7 @@ dialog.confirm-dialog {
   padding: 0.8rem 1rem;
   border-radius: var(--r-md);
   border: 1px solid rgb(0 216 120 / 0.5);
-  background: rgb(18 26 64 / 0.97);
+  background: rgb(22 24 31 / 0.97);
   box-shadow: var(--shadow-lg);
   font-size: 0.9375rem;
   pointer-events: auto;
@@ -2556,7 +2556,7 @@ dialog.confirm-dialog {
   padding: 1.1rem;
   border-radius: 16px;
   border: 1px solid var(--line-strong);
-  background: linear-gradient(180deg, #151d4a, #0a0f2a);
+  background: linear-gradient(180deg, #16181f, #0e0f14);
   box-shadow:
     0 30px 60px -30px rgb(0 0 0 / 0.9),
     0 0 50px -20px rgb(238 214 90 / 0.4);

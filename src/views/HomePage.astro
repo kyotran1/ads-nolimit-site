@@ -68,6 +68,8 @@ const copy = {
     ],
     trustLabel: 'Kinh nghiệm và đối tác',
     painsTitle: 'Ba chỗ đang làm shop mất khách và mất thời gian',
+    painsNote: 'Hình và số trong ba khung trên là ví dụ minh họa.',
+    softwareLabel: 'Phần mềm của ADS-Nolimit',
     pains: [
       {
         cue: '22:30',
@@ -191,6 +193,8 @@ const copy = {
     ],
     trustLabel: 'Experience and partners',
     painsTitle: 'Three things that cost shops customers and time',
+    painsNote: 'The pictures and numbers in the three panels above are illustrative examples.',
+    softwareLabel: 'ADS-Nolimit software',
     pains: [
       {
         cue: '22:30',
@@ -363,6 +367,7 @@ const faq = getFaq(lang);
           ))
         }
       </ul>
+      <p class="pains-note">{copy.painsNote}</p>
     </div>
   </section>
 
@@ -470,8 +475,8 @@ const faq = getFaq(lang);
     </div>
   </section>
 
-  <!-- 7. AI Office -->
-  <section class="section section--tight" aria-label="ADS-NOLIMIT AI Office">
+  <!-- 7. Phần mềm: AI Office + Phần mềm xây kênh -->
+  <section class="section section--tight" aria-label={copy.softwareLabel}>
     <div class="container">
       <AiOfficeTeaser lang={lang} />
       <ChannelBuilderTeaser lang={lang} />
@@ -547,21 +552,13 @@ const faq = getFaq(lang);
     max-width: 36rem;
   }
 
-  /* ---------- Hero nền đen + hố đen 3D (bản thử) ---------- */
+  /* ---------- Hero nền đen + hố đen 3D ----------
+     Chiều cao hố đen co theo bề rộng nhưng không quá 33% chiều cao màn hình, để nút chính vẫn nằm trong màn hình đầu
+     trên máy tính xách tay (1366 × 768, 1280 × 720). Dải đen ở giao diện sáng nằm trong HeroBlackHole (.bh). */
   .hero--orbit {
-    --bh-h: clamp(15rem, 9rem + 21vw, 25rem);
-    padding-top: calc(var(--bh-h) - clamp(2.5rem, 1rem + 3vw, 4rem));
+    --bh-h: clamp(10rem, min(6.5rem + 21vw, 33vh), 25rem);
+    padding-top: calc(var(--bh-h) - clamp(2.5rem, 1rem + 4vw, 4.5rem));
     background: none;
-  }
-  /* giao diện sáng: hố đen cần nền tối, nên phần đầu trang là một dải tối tan dần vào nền sáng */
-  :global(:root[data-theme='light']) .hero--orbit::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: var(--bh-h);
-    background: #000;
-    -webkit-mask: linear-gradient(#000 70%, transparent);
-    mask: linear-gradient(#000 70%, transparent);
   }
 
   .hero--orbit .hero-grid {
@@ -697,7 +694,13 @@ const faq = getFaq(lang);
   .pains {
     list-style: none;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2rem;
+  }
+  .pains-note {
+    margin-top: 1.5rem;
+    font-size: var(--step--1);
+    color: var(--text-3);
   }
 
   @media (min-width: 900px) {
