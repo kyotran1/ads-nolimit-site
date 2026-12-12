@@ -78,9 +78,19 @@ export const randomChars = (n: number): string => {
 export const newTopupCode = (): string => `ADSN${randomChars(6)}`;
 export const TOPUP_CODE_RE = /^ADSN[A-HJ-NP-Z2-9]{6}$/;
 
-/** Key bản quyền ADS-NOLIMIT AI Office: AINO-XXXX-XXXX-XXXX. */
+/** Key bản quyền (ADS-NOLIMIT AI Office, phần mềm xây kênh): AINO-XXXX-XXXX-XXXX. */
 export const newKey = (): string => `AINO-${randomChars(4)}-${randomChars(4)}-${randomChars(4)}`;
 export const KEY_RE = /^AINO-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
+
+/** Sản phẩm của key (khớp keyProductOk trong firestore.rules). Key cũ không có trường product = 'ai-office'. */
+export const KEY_PRODUCTS = ['ai-office', 'xay-kenh'] as const;
+export type KeyProduct = (typeof KEY_PRODUCTS)[number];
+export const isKeyProduct = (x: unknown): x is KeyProduct => typeof x === 'string' && (KEY_PRODUCTS as readonly string[]).includes(x);
+/** Sản phẩm của một tài liệu keys/{kid}; thiếu hoặc giá trị lạ → 'ai-office' (không bao giờ coi nhầm là 'xay-kenh'). */
+export const keyProduct = (d: unknown): KeyProduct => {
+  const p = d && typeof d === 'object' ? (d as { product?: unknown }).product : undefined;
+  return p === 'xay-kenh' ? 'xay-kenh' : 'ai-office';
+};
 
 /* ---------- Lỗi nghiệp vụ (để giao diện báo rõ) ---------- */
 
@@ -378,13 +388,17 @@ export const makeOps = (sdk: Sdk, db: Db) => {
     });
   };
 
-  /** Cấp key mới cho khách (id tài liệu = key, không trùng). */
+  /**
+   * Cấp key mới cho khách (id tài liệu = key, không trùng).
+   * product: 'ai-office' | 'xay-kenh'; không truyền → không ghi trường product (như key cũ = AI Office).
+   */
   const issueKey = async (
     adminUid: string,
-    input: { uid: string; email: string; plan: string; maxMachines: number; note?: string },
+    input: { uid: string; email: string; plan: string; maxMachines: number; note?: string; product?: KeyProduct },
   ) => {
     if (!isInt(input.maxMachines) || input.maxMachines < 1 || input.maxMachines > KEY_MAX_MACHINES)
       throw new LedgerError('invalid-machines');
+    if (input.product !== undefined && !isKeyProduct(input.product)) throw new LedgerError('invalid-product');
     return sdk.runTransaction(db, async (t) => {
       let key = newKey();
       for (let i = 0; i < 3; i++) {
@@ -396,6 +410,7 @@ export const makeOps = (sdk: Sdk, db: Db) => {
         uid: input.uid,
         email: input.email,
         key,
+        ...(input.product !== undefined ? { product: input.product } : {}),
         plan: input.plan.trim().slice(0, 60),
         maxMachines: input.maxMachines,
         machines: [],

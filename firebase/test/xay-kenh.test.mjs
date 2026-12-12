@@ -29,7 +29,7 @@ import {
   serverTimestamp,
   Timestamp,
 } from 'firebase/firestore';
-import { makeOps } from '../../src/lib/ledger/ops.ts';
+import { makeOps, LedgerError, KEY_PRODUCTS, keyProduct } from '../../src/lib/ledger/ops.ts';
 
 let env;
 const OWNER = { uid: 'owner', email: 'owner@example.com' };
@@ -122,6 +122,34 @@ beforeEach(async () => {
 
 // =====================================================================
 describe('keys.product — quản trị viên cấp key', () => {
+  test('1. ops.issueKey với product "xay-kenh": được, lưu product', async () => {
+    const key = await assertSucceeds(opsFor(OWNER).issueKey('owner', { uid: 'bob', email: BOB.email, plan: 'Xây kênh', maxMachines: 1, product: 'xay-kenh' }));
+    const k = await peek(`keys/${key}`);
+    assert.equal(k.product, 'xay-kenh');
+    assert.equal(k.uid, 'bob');
+    assert.equal(k.plan, 'Xây kênh');
+  });
+  test('2. ops.issueKey với product "ai-office": được, lưu product', async () => {
+    const key = await assertSucceeds(opsFor(OWNER).issueKey('owner', { uid: 'bob', email: BOB.email, plan: 'AI Office', maxMachines: 3, product: 'ai-office' }));
+    assert.equal((await peek(`keys/${key}`)).product, 'ai-office');
+  });
+  test('3. ops.issueKey KHÔNG truyền product (như web cũ): được, không có trường product (= AI Office)', async () => {
+    const key = await assertSucceeds(opsFor(OWNER).issueKey('owner', { uid: 'bob', email: BOB.email, plan: 'AI Office', maxMachines: 1 }));
+    const k = await peek(`keys/${key}`);
+    assert.equal('product' in k, false);
+    assert.equal(keyProduct(k), 'ai-office');
+  });
+  test('4. ops.issueKey với product lạ: báo lỗi invalid-product, không ghi gì', async () => {
+    for (const p of ['xaykenh', 'XAY-KENH', '', 'ai office', 'admin']) {
+      await assert.rejects(
+        opsFor(OWNER).issueKey('owner', { uid: 'bob', email: BOB.email, plan: 'X', maxMachines: 1, product: p }),
+        (e) => e instanceof LedgerError && e.code === 'invalid-product',
+      );
+    }
+    let n = 0;
+    await seed(async (db) => (n = (await getDocs(collection(db, 'keys'))).size));
+    assert.equal(n, 3);
+  });
   test('5. TẤN CÔNG: quản trị ghi tay key với product giá trị lạ / sai kiểu: bị chặn', async () => {
     const bad = ['xaykenh', 'XAY-KENH', '', 'ai office', 'tiktok', 'xay-kenh ', 1, 0, true, null, ['xay-kenh'], { v: 'xay-kenh' }, 'x'.repeat(500)];
     let i = 0;
@@ -257,3 +285,15 @@ describe('channelBoards/{kid} — chỉ đọc từ web', () => {
   });
 });
 
+// =====================================================================
+describe('KEY_PRODUCTS / keyProduct (code web)', () => {
+  test('21. danh sách sản phẩm đúng hợp đồng; key không có product = ai-office; giá trị lạ không bị coi là xay-kenh', () => {
+    assert.deepEqual([...KEY_PRODUCTS], ['ai-office', 'xay-kenh']);
+    assert.equal(keyProduct({}), 'ai-office');
+    assert.equal(keyProduct({ product: 'xay-kenh' }), 'xay-kenh');
+    assert.equal(keyProduct({ product: 'ai-office' }), 'ai-office');
+    assert.equal(keyProduct({ product: 'XAY-KENH' }), 'ai-office');
+    assert.equal(keyProduct({ product: 1 }), 'ai-office');
+    assert.equal(keyProduct(null), 'ai-office');
+  });
+});

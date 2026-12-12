@@ -95,6 +95,7 @@ export const errText = (err: unknown): string => {
     'note-required': 'Cần ghi chú ít nhất 3 ký tự.',
     'invalid-amount': 'Số tiền không hợp lệ.',
     'invalid-machines': 'Số máy phải từ 1 đến 50.',
+    'invalid-product': 'Sản phẩm không hợp lệ (chỉ AI Office hoặc Xây kênh).',
   };
   const ledger = (err as { name?: string })?.name === 'LedgerError' ? known[code] : undefined;
   return ledger ?? message;

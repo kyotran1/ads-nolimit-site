@@ -1,11 +1,13 @@
 /**
- * Quản trị — Key & máy (ADS-NOLIMIT AI Office): cấp key cho khách theo email, đặt lại máy, thu hồi / mở lại key,
- * xử lý yêu cầu đổi máy của khách.
+ * Quản trị — Key & máy: cấp key cho khách theo email (ô "Sản phẩm": AI Office / Xây kênh), đặt lại máy,
+ * thu hồi / mở lại key, xử lý yêu cầu đổi máy của khách. Sản phẩm không đổi được sau khi cấp (luật chặn).
  */
 import { collection, doc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore/lite';
 import type { DocumentData } from 'firebase/firestore/lite';
 import { confirmDialog, copyButton, h, icon, toast } from '../ui/dom';
 import { badge, buildForm, customerByEmail, db, errText, loadCustomers, me, num, ops, str, time, when, who } from './shared';
+import { KEY_PRODUCTS, isKeyProduct, keyProduct } from '../ledger/ops';
+import { KEY_DEFAULTS, keyProductLabel, switchKeyDefaults } from '../keys/products';
 
 const copyLabels = { copy: 'Chép', copied: 'Đã chép', failed: 'Lỗi' };
 
@@ -13,19 +15,40 @@ export const renderKeys = async (root: HTMLElement) => {
   const f = buildForm(
     [
       { name: 'email', label: 'Email khách', type: 'email', required: true, placeholder: 'khach@example.com', hint: 'Khách cần đăng nhập trang tài khoản ít nhất một lần để có trong danh sách.' },
-      { name: 'plan', label: 'Gói', required: true, value: 'AI Office', maxlength: 60 },
-      { name: 'maxMachines', label: 'Số máy tối đa', type: 'number', required: true, value: 1, inputmode: 'numeric' },
+      {
+        name: 'product',
+        label: 'Sản phẩm',
+        type: 'select',
+        required: true,
+        value: 'ai-office',
+        options: KEY_PRODUCTS.map((p) => ({ value: p, label: keyProductLabel(p, 'vi') })),
+        hint: 'Không đổi được sau khi cấp. Key Xây kênh mở mục "Phần mềm xây kênh" trong tài khoản của khách.',
+      },
+      { name: 'plan', label: 'Gói', required: true, value: KEY_DEFAULTS['ai-office'].plan, maxlength: 60 },
+      { name: 'maxMachines', label: 'Số máy tối đa', type: 'number', required: true, value: KEY_DEFAULTS['ai-office'].maxMachines, inputmode: 'numeric' },
       { name: 'note', label: 'Ghi chú nội bộ', maxlength: 300 },
     ],
     'Cấp key',
   );
   const issued = h('div', { class: 'adm-issued', 'aria-live': 'polite' });
+  // Đổi sản phẩm: gói / số máy còn là mặc định thì đổi theo (Xây kênh → gói "Xây kênh", 1 máy)
+  f.inputs.get('product')?.addEventListener('change', () => {
+    const next = f.value('product');
+    if (!isKeyProduct(next)) return;
+    const d = switchKeyDefaults(next, { plan: f.value('plan'), maxMachines: f.value('maxMachines') });
+    const plan = f.inputs.get('plan');
+    const max = f.inputs.get('maxMachines');
+    if (plan) plan.value = d.plan;
+    if (max) max.value = d.maxMachines;
+  });
   f.form.addEventListener('submit', async (e) => {
     e.preventDefault();
     f.clearErrors();
     f.alert.replaceChildren();
     const max = Number(f.value('maxMachines'));
+    const product = f.value('product');
     if (!f.value('email')) f.setError('email', 'Nhập email khách.');
+    if (!isKeyProduct(product)) f.setError('product', 'Chọn sản phẩm.');
     if (!f.value('plan')) f.setError('plan', 'Nhập tên gói.');
     if (!Number.isInteger(max) || max < 1 || max > 50) f.setError('maxMachines', 'Từ 1 đến 50 máy.');
     if (f.focusFirstError()) return;
@@ -37,9 +60,15 @@ export const renderKeys = async (root: HTMLElement) => {
         f.focusFirstError();
         return;
       }
-      const key = await ops.issueKey(me(), { uid: c.uid, email: c.email, plan: f.value('plan'), maxMachines: max, note: f.value('note') || undefined });
+      if (!isKeyProduct(product)) return;
+      const key = await ops.issueKey(me(), { uid: c.uid, email: c.email, product, plan: f.value('plan'), maxMachines: max, note: f.value('note') || undefined });
       issued.replaceChildren(
-        h('div', { class: 'auth-alert', 'data-kind': 'success' }, h('p', {}, 'Đã cấp key cho ', h('strong', { text: c.email || 'Chưa có email' }), ':'), h('p', { class: 'adm-code' }, h('strong', { class: 'mono', text: key }), copyButton(() => key, copyLabels, 'key'))),
+        h(
+          'div',
+          { class: 'auth-alert', 'data-kind': 'success' },
+          h('p', {}, `Đã cấp key ${keyProductLabel(product, 'vi')} cho `, h('strong', { text: c.email || 'Chưa có email' }), ':'),
+          h('p', { class: 'adm-code' }, h('strong', { class: 'mono', text: key }), copyButton(() => key, copyLabels, 'key')),
+        ),
       );
       toast('Đã cấp key.');
       void drawLists();
@@ -53,7 +82,7 @@ export const renderKeys = async (root: HTMLElement) => {
   const requests = h('div', { class: 'adm-list' });
   const keys = h('div', { class: 'adm-list' });
   root.replaceChildren(
-    h('p', { class: 'view-lead', text: 'Key bản quyền ADS-NOLIMIT AI Office (dạng AINO-XXXX-XXXX-XXXX). Khách thấy key, gói và các máy đã kích hoạt ở mục Key & máy.' }),
+    h('p', { class: 'view-lead', text: 'Key bản quyền dạng AINO-XXXX-XXXX-XXXX cho ADS-NOLIMIT AI Office hoặc phần mềm xây kênh. Khách thấy key, sản phẩm, gói và các máy đã kích hoạt ở mục Key & máy; key Xây kênh còn mở thêm mục Phần mềm xây kênh.' }),
     h('section', { class: 'panel' }, h('h2', { text: 'Cấp key mới' }), f.form, issued),
     h('section', {}, h('h2', { class: 'sub-title', text: 'Yêu cầu đổi máy' }), requests),
     h('section', {}, h('h2', { class: 'sub-title', text: 'Tất cả key' }), keys),
@@ -142,12 +171,13 @@ export const renderKeys = async (root: HTMLElement) => {
             });
             return h(
               'article',
-              { class: 'adm-item', 'data-key': k.id },
+              { class: 'adm-item', 'data-key': k.id, 'data-product': keyProduct(k) },
               h('div', { class: 'adm-item-head' }, h('div', { class: 'adm-code' }, h('strong', { class: 'mono', text: k.id }), copyButton(() => k.id, copyLabels, 'key')), badge(str(k, 'status'))),
               h(
                 'dl',
                 { class: 'adm-facts' },
                 h('div', {}, h('dt', { text: 'Khách' }), h('dd', { text: who(str(k, 'uid'), str(k, 'email')) })),
+                h('div', {}, h('dt', { text: 'Sản phẩm' }), h('dd', { text: keyProductLabel(k.product, 'vi') })),
                 h('div', {}, h('dt', { text: 'Gói' }), h('dd', { text: str(k, 'plan') })),
                 h('div', {}, h('dt', { text: 'Máy' }), h('dd', { text: `${machines.length}/${num(k, 'maxMachines')}` })),
                 h('div', {}, h('dt', { text: 'Cấp lúc' }), h('dd', { text: when(k.createdAt) })),
