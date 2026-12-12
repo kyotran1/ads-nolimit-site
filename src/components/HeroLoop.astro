@@ -8,8 +8,10 @@ import type { Lang } from '../config/i18n';
 
 interface Props {
   lang?: Lang;
+  /** Bố cục ngang cho hero căn giữa: hình bên trái, 4 mốc giờ xếp 2 × 2 bên phải (từ 900px). */
+  wide?: boolean;
 }
-const { lang = 'vi' } = Astro.props;
+const { lang = 'vi', wide = false } = Astro.props;
 
 const copy = {
   vi: {
@@ -47,7 +49,7 @@ const loopPath =
   'M200 100 C260 20 380 20 380 100 C380 180 260 180 200 100 C140 20 20 20 20 100 C20 180 140 180 200 100 Z';
 ---
 
-<figure class="loop-card">
+<figure class:list={['loop-card', { 'loop-card--wide': wide }]}>
   <figcaption class="loop-caption">{copy.caption}</figcaption>
 
   <div class="loop-art">
@@ -208,6 +210,26 @@ const loopPath =
     font-size: 0.8125rem;
     font-weight: 600;
     color: var(--tone);
+  }
+
+  @media (min-width: 900px) {
+    .loop-card--wide {
+      display: grid;
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+      column-gap: clamp(1.5rem, 1rem + 2vw, 3rem);
+      align-items: center;
+    }
+    .loop-card--wide .loop-caption {
+      grid-column: 1 / -1;
+    }
+    .loop-card--wide .loop-art {
+      margin-block: 0.5rem;
+      width: 100%;
+    }
+    .loop-card--wide .loop-events {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin-top: 0.5rem;
+    }
   }
 
   :global(:root[data-theme='light']) .loop-card {
