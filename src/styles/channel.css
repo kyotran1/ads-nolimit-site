@@ -1,0 +1,183 @@
+/* Phần mềm xây kênh — mục tài khoản #xay-kenh / #channel-builder (src/lib/account/channel.ts).
+   Dùng lại thẻ .key-card, .key-facts, .steps3, .badge--* của dashboard.css; chỉ thêm phần riêng của bảng. */
+
+.ch-boards {
+  display: grid;
+  gap: 1.25rem;
+}
+.ch-title {
+  font-size: 1.05rem;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+.ch-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--r-md);
+  border: 1px solid rgb(238 214 90 / 0.45);
+  background: rgb(238 214 90 / 0.08);
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.ch-warn svg {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 0.15rem;
+  color: var(--sun-ink);
+}
+.ch-facts .is-stale dd {
+  color: var(--sun-ink);
+}
+.ch-live {
+  color: var(--text-2);
+  font-weight: 600;
+}
+.ch-live.is-on {
+  color: var(--green-ink);
+}
+.ch-sub {
+  font-size: 1rem;
+}
+.ch-sub-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+/* Kênh */
+.ch-channels {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.ch-channels li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: 100%;
+  padding: 0.45rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgb(var(--ov) / 0.03);
+}
+.ch-channels svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--blue-ink);
+}
+.ch-channel-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Lịch bài: thẻ xếp chồng trên điện thoại, một dòng 3 cột trên màn hình rộng */
+.ch-posts {
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+}
+.ch-post {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.35rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgb(var(--ov) / 0.03);
+}
+.ch-post-time {
+  color: var(--text-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ch-post-main {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.ch-post-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ch-post-meta,
+.ch-post-note {
+  color: var(--text-3);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.ch-post-note {
+  color: var(--text-2);
+}
+.ch-post-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
+.ch-post-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 44px;
+  font-size: 0.875rem;
+}
+.ch-post-link svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+@media (min-width: 720px) {
+  .ch-post {
+    grid-template-columns: 8.5rem minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: 1rem;
+  }
+  .ch-post-side {
+    justify-content: flex-end;
+    max-width: 16rem;
+  }
+}
+
+/* Hướng dẫn kích hoạt */
+.ch-guide {
+  display: grid;
+  gap: 0.85rem;
+}
+.ch-guide-title {
+  font-size: 1.1rem;
+}
+.ch-guide .step3 h4 {
+  margin-top: 0.3rem;
+  font-size: 1rem;
+}
+.ch-file {
+  padding: 0.05rem 0.35rem;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: rgb(var(--ov) / 0.05);
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+.ch-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+.ch-key-copy {
+  font-size: 0.95rem;
+}
+.view-lead .text-link {
+  margin-left: 0.35rem;
+  white-space: nowrap;
+}

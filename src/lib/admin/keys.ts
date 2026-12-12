@@ -61,7 +61,8 @@ export const renderKeys = async (root: HTMLElement) => {
         return;
       }
       if (!isKeyProduct(product)) return;
-      const key = await ops.issueKey(me(), { uid: c.uid, email: c.email, product, plan: f.value('plan'), maxMachines: max, note: f.value('note') || undefined });
+      // AI Office: không ghi trường product (= 'ai-office' theo hợp đồng) để vẫn cấp được khi luật trên Firebase còn là bản cũ.
+      const key = await ops.issueKey(me(), { uid: c.uid, email: c.email, product: product === 'xay-kenh' ? product : undefined, plan: f.value('plan'), maxMachines: max, note: f.value('note') || undefined });
       issued.replaceChildren(
         h(
           'div',

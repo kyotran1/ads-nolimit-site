@@ -9,7 +9,7 @@ import type { IconName } from '../../components/icon-paths';
 
 type Text = { vi: string; en: string };
 
-export type SectionId = 'overview' | 'topup' | 'orders' | 'ads' | 'notify' | 'services' | 'courses' | 'guides' | 'keys' | 'profile' | 'security';
+export type SectionId = 'overview' | 'topup' | 'orders' | 'ads' | 'notify' | 'services' | 'courses' | 'guides' | 'keys' | 'channel' | 'profile' | 'security';
 
 export interface Section {
   id: SectionId;
@@ -44,6 +44,8 @@ export const sections: readonly Section[] = [
   { id: 'courses', vi: 'khoa-hoc', en: 'courses', icon: 'book', label: { vi: 'Khóa học', en: 'Courses' } },
   { id: 'guides', vi: 'huong-dan', en: 'guides', icon: 'guide', label: { vi: 'Hướng dẫn sử dụng', en: 'User guides' } },
   { id: 'keys', vi: 'key-may', en: 'keys', icon: 'key', label: { vi: 'Key & máy', en: 'Keys & devices' } },
+  // Phần mềm xây kênh (12/12/2026): mở khi có key Xây kênh đang hoạt động (locked.ts), dữ liệu channelBoards/{key}
+  { id: 'channel', vi: 'xay-kenh', en: 'channel-builder', icon: 'ads', label: { vi: 'Phần mềm xây kênh', en: 'Channel Builder' } },
   { id: 'profile', vi: 'ho-so', en: 'profile', icon: 'user', label: { vi: 'Hồ sơ', en: 'Profile' } },
   {
     id: 'security',
@@ -58,7 +60,7 @@ export const sections: readonly Section[] = [
 /** Nhóm mục trên menu bên trái. */
 export const navGroups: readonly { label: Text; ids: SectionId[] }[] = [
   { label: { vi: 'Tài khoản', en: 'Account' }, ids: ['overview', 'topup', 'orders', 'ads', 'notify'] },
-  { label: { vi: 'Dịch vụ & học tập', en: 'Services & learning' }, ids: ['services', 'courses', 'guides', 'keys'] },
+  { label: { vi: 'Dịch vụ & học tập', en: 'Services & learning' }, ids: ['services', 'courses', 'guides', 'keys', 'channel'] },
   { label: { vi: 'Cài đặt', en: 'Settings' }, ids: ['profile', 'security'] },
 ];
 

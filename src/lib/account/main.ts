@@ -1,7 +1,7 @@
 /**
  * Trang tài khoản V4 — khởi động: bắt buộc đăng nhập, vẽ menu, chuyển mục theo #neo, tải dữ liệu nền.
  * Mỗi mục nằm trong một file riêng (overview.ts, topup.ts, orders.ts, services.ts, courses.ts, guides.ts,
- * keys.ts, profile.ts, security.ts) và tự đăng ký qua register() trong ctx.ts.
+ * keys.ts, channel.ts, profile.ts, security.ts) và tự đăng ký qua register() trong ctx.ts.
  */
 import { onAuthStateChanged } from 'firebase/auth';
 import type { User } from 'firebase/auth';
@@ -21,6 +21,7 @@ import { selectCard } from './services';
 import './courses';
 import './guides';
 import './keys';
+import './channel';
 import './reports';
 import './notify';
 import { loadProfile } from './profile';

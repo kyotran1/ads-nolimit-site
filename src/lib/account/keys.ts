@@ -1,10 +1,11 @@
 /**
- * Key & máy (ADS-NOLIMIT AI Office): key của mình (che bớt, nút hiện/chép), gói, số máy đã dùng / tối đa,
+ * Key & máy (ADS-NOLIMIT AI Office, phần mềm xây kênh): key của mình (che bớt, nút hiện/chép), sản phẩm, gói, số máy đã dùng / tối đa,
  * danh sách máy đã kích hoạt, nút "Yêu cầu đổi máy" (tạo keyRequests/ cho chủ xử lý).
  */
 import { dataErrorMessage, m } from '../auth/messages';
 import { byId, confirmDialog, copyButton, h, icon, toast } from '../ui/dom';
-import { badge, isVisible, lang, loadError, me, register, when } from './ctx';
+import { badge, go, isVisible, lang, loadError, me, register, when } from './ctx';
+import { keyProductLabel } from '../keys/products';
 import { ensure, errors, isLoaded, on, ops, reload, state } from './store';
 import type { LicenseKey } from './store';
 import { tx } from './text';
@@ -81,6 +82,7 @@ const keyCard = (k: LicenseKey) => {
     h(
       'dl',
       { class: 'key-facts' },
+      h('div', {}, h('dt', { text: tx('keyProduct') }), h('dd', { text: keyProductLabel(k.product, lang) })),
       h('div', {}, h('dt', { text: tx('keyPlan') }), h('dd', { text: k.plan })),
       h('div', {}, h('dt', { text: tx('keyIssued') }), h('dd', { text: when(k.createdAt) })),
       h(
@@ -98,7 +100,12 @@ const keyCard = (k: LicenseKey) => {
     machines,
     k.status !== 'active'
       ? h('p', { class: 'muted small', text: tx('keyRevokedHelp') })
-      : h('div', { class: 'key-foot' }, reset, pending ? h('p', { class: 'key-pending' }, icon('clock'), h('span', { text: tx('keyResetPending', { date: when(pending.createdAt) }) })) : null),
+      : h(
+          'div',
+          { class: 'key-foot' },
+          reset,
+          k.product === 'xay-kenh' ? h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onclick: () => go('channel') }, tx('keyOpenBoard'), icon('arrow')) : null,
+          pending ? h('p', { class: 'key-pending' }, icon('clock'), h('span', { text: tx('keyResetPending', { date: when(pending.createdAt) }) })) : null),
   );
 };
 

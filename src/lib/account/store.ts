@@ -28,6 +28,10 @@ import { toDate } from '../ui/dom';
 import { mergeSettled, parseAdAccount, parseAdBudgetTopup, parseAdReport, parseAdTopupSettings } from '../ads/report';
 import type { AdAccount, AdBudgetTopup, AdReport, AdTopupSettings } from '../ads/report';
 import { EMPTY_SERVICES, parseCustomerServices } from '../customer/services';
+import { keyProduct } from '../ledger/ops';
+import type { KeyProduct } from '../ledger/ops';
+import { parseBoard } from './channel-board';
+import type { ChannelBoard } from './channel-board';
 import type { AutoFacts, CustomerServices } from '../customer/services';
 
 export const db = getFirestore(app);
@@ -86,6 +90,8 @@ export interface Machine {
 export interface LicenseKey {
   id: string;
   key: string;
+  /** 'ai-office' | 'xay-kenh' (key cũ không có trường = 'ai-office') */
+  product: KeyProduct;
   plan: string;
   maxMachines: number;
   machines: Machine[];
@@ -176,6 +182,8 @@ export const state = {
   requests: [] as ServiceRequest[],
   keys: [] as LicenseKey[],
   keyRequests: [] as KeyRequest[],
+  /** Bảng phần mềm xây kênh của mình (channelBoards where uid == mình); chỉ tải khi mở mục Phần mềm xây kênh */
+  channelBoards: [] as ChannelBoard[],
   access: new Set<string>(),
   courses: [] as Course[],
   guides: [] as Guide[],
@@ -198,6 +206,7 @@ export type StoreKey =
   | 'requests'
   | 'keys'
   | 'keyRequests'
+  | 'channelBoards'
   | 'access'
   | 'courses'
   | 'guides'
@@ -312,6 +321,7 @@ const loaders: Record<StoreKey, () => Promise<void>> = {
         return {
           id: x.id,
           key: s(d, 'key') || x.id,
+          product: keyProduct(d),
           plan: s(d, 'plan'),
           maxMachines: n(d, 'maxMachines') || 1,
           machines: machines.map((m) => ({ id: s(m, 'id'), name: s(m, 'name'), activatedAt: toDate(m.activatedAt) })),
@@ -349,6 +359,11 @@ const loaders: Record<StoreKey, () => Promise<void>> = {
         return { id: x.id, keyId: s(d, 'keyId'), status: s(d, 'status'), createdAt: toDate(d.createdAt) };
       })
       .sort(newestFirst);
+  },
+  channelBoards: async () => {
+    // Luật cũ (chưa có channelBoards) từ chối truy vấn này → errors.get('channelBoards'); mục Phần mềm xây kênh coi là "chưa có dữ liệu".
+    const snap = await mine('channelBoards');
+    state.channelBoards = snap.docs.map((x) => parseBoard(x.id, x.data()));
   },
   access: async () => {
     const snap = await mine('courseAccess');

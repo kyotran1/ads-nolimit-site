@@ -17,7 +17,7 @@ export interface DashConfig {
   picker: PickerGroup[];
   contact: { zalo: string; telegram: string; email: string };
   links: { zalo: string; telegram: string; primary: string };
-  paths: { terms: string; pricing: string; software: string };
+  paths: { terms: string; pricing: string; software: string; channel: string };
 }
 
 export const config: DashConfig = JSON.parse(document.getElementById('dash-config')?.textContent ?? '{}');

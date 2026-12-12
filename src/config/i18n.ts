@@ -32,6 +32,8 @@ export const routes: readonly RoutePair[] = [
   { vi: '/quang-cao/', en: '/en/advertising/' },
   { vi: '/thiet-ke-website/', en: '/en/web-design/' },
   { vi: '/phan-mem/', en: '/en/software/' },
+  // Phần mềm xây kênh (12/12/2026)
+  { vi: '/phan-mem/xay-kenh/', en: '/en/software/channel-builder/' },
   { vi: '/bang-gia/', en: '/en/pricing/' },
   { vi: '/du-an/', en: '/en/projects/' },
   // V4.9: khóa học chỉ có tiếng Việt; /en/courses/ là trang ngắn dẫn sang bản tiếng Việt

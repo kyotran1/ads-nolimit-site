@@ -2,6 +2,7 @@
  * Mục chưa được cấp (V4.2): Báo cáo quảng cáo, Khóa học, Key & máy, Hướng dẫn vẫn nằm trên menu (có biểu tượng khóa);
  * mở ra thấy giới thiệu ngắn + nút liên hệ để mở, thay vì trang trống. Mục mở khi chủ cấp quyền (customerServices.access)
  * HOẶC đã có dữ liệu thật (TKQC gắn, khóa học đã mua, key đã cấp) — xem isOpen() trong ../customer/services.
+ * Phần mềm xây kênh (12/12/2026): KHÔNG theo customerServices — chỉ mở khi có ≥ 1 key product 'xay-kenh' đang hoạt động.
  *
  * main.ts chỉ gọi hai chỗ: gate(section, view) trong show() và initLocks(reshow) lúc khởi động.
  */
@@ -10,13 +11,15 @@ import { isOpen } from '../customer/services';
 import type { AccessKey } from '../customer/services';
 import { h, icon } from '../ui/dom';
 import type { IconName } from '../../components/icon-paths';
-import { go, lang, route } from './ctx';
+import { config, go, lang, route } from './ctx';
+import { channelKeys } from './channel-board';
 import type { SectionId } from './routes';
 import { autoFacts, ensure, errors, isLoaded, isLoading, on, state } from './store';
 
 // Khóa học KHÔNG khóa: khách phải xem được danh mục để tự mua/mở khóa (như V4.1); bài học vẫn theo courseAccess.
 const LOCKABLE: readonly AccessKey[] = ['ads', 'keys', 'guides'];
-const isLockable = (id: SectionId): id is AccessKey => (LOCKABLE as readonly string[]).includes(id);
+type LockId = AccessKey | 'channel';
+const isLockable = (id: SectionId): id is LockId => id === 'channel' || (LOCKABLE as readonly string[]).includes(id);
 
 const T = {
   vi: {
@@ -35,9 +38,15 @@ const T = {
     },
     keys: {
       title: 'Key & máy',
-      text: 'Quản lý key phần mềm ADS-NOLIMIT AI Office và các máy đã kích hoạt. Mục này mở khi bạn được cấp key.',
+      text: 'Quản lý key phần mềm của ADS-Nolimit (ADS-NOLIMIT AI Office, phần mềm xây kênh) và các máy đã kích hoạt. Mục này mở khi bạn được cấp key.',
       icon: 'key',
     },
+    channel: {
+      title: 'Phần mềm xây kênh',
+      text: 'Theo dõi phần mềm xây kênh chạy trên máy tính của bạn: các kênh, lịch bài, trạng thái từng bài và đường dẫn bài đã đăng. Mục này mở khi bạn được cấp key Xây kênh.',
+      icon: 'ads',
+    },
+    channelMore: 'Tìm hiểu phần mềm',
     guides: {
       title: 'Hướng dẫn sử dụng',
       text: 'Hướng dẫn từng bước cho phần mềm và dịch vụ bạn đang dùng. ADS-Nolimit mở mục này cho khách đang dùng dịch vụ.',
@@ -60,9 +69,15 @@ const T = {
     },
     keys: {
       title: 'Keys & devices',
-      text: 'Manage your ADS-NOLIMIT AI Office software keys and activated devices. Opens once you are issued a key.',
+      text: 'Manage your ADS-Nolimit software keys (ADS-NOLIMIT AI Office, Channel Builder) and activated devices. Opens once you are issued a key.',
       icon: 'key',
     },
+    channel: {
+      title: 'Channel Builder',
+      text: 'Follow the Channel Builder software running on your computer: your channels, post schedule, the status of each post and links to published posts. Opens once you are issued a Channel Builder key.',
+      icon: 'ads',
+    },
+    channelMore: 'About the software',
     guides: {
       title: 'User guides',
       text: 'Step-by-step guides for the software and services you use. ADS-Nolimit enables this for active customers.',
@@ -77,10 +92,10 @@ const READY = ['customerServices', 'adAccounts', 'access', 'keys'] as const;
 const done = (k: (typeof READY)[number]) => isLoaded(k) || errors.has(k);
 const ready = () => READY.every(done);
 const anyError = () => READY.some((k) => errors.has(k));
-const locked = (id: AccessKey) => !isOpen(id, state.customerServices, autoFacts());
+const locked = (id: LockId) => (id === 'channel' ? channelKeys(state.keys).length === 0 : !isOpen(id, state.customerServices, autoFacts()));
 
 /** Nội dung thay cho mục bị khóa. */
-export const lockedView = (id: AccessKey): HTMLElement => {
+export const lockedView = (id: LockId): HTMLElement => {
   const c = T[id];
   const support = primaryChannel[lang];
   return h(
@@ -94,7 +109,9 @@ export const lockedView = (id: AccessKey): HTMLElement => {
       'div',
       { class: 'btn-row' },
       h('a', { class: 'btn btn-primary', href: support.href, target: '_blank', rel: 'noopener' }, icon(support.icon as IconName), T.contact),
-      h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => go('services') }, T.services, icon('arrow')),
+      id === 'channel'
+        ? h('a', { class: 'btn btn-ghost', href: config.paths.channel }, T.channelMore, icon('arrow'))
+        : h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => go('services') }, T.services, icon('arrow')),
     ),
   );
 };
