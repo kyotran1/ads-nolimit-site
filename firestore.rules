@@ -19,7 +19,10 @@ rules_version = '2';
 //   courses/{id}         Khóa học; courses/{id}/lessons/{id} chỉ đọc được khi có courseAccess.
 //   courseAccess/{uid_courseId}  Quyền học (mua bằng số dư, khóa miễn phí, hoặc quản trị viên cấp).
 //   guides/{id}          Hướng dẫn sử dụng (khách đã đăng nhập đọc bài đã đăng).
-//   keys/{key}           Key bản quyền ADS-NOLIMIT AI Office (quản trị viên cấp, khách chỉ đọc).
+//   keys/{key}           Key bản quyền (quản trị viên cấp, khách chỉ đọc). product: 'ai-office' | 'xay-kenh'
+//                        (tùy chọn; không có = 'ai-office', key cũ); không ai đổi được product sau khi cấp.
+//   channelBoards/{key}  Bảng điều khiển phần mềm xây kênh: CHỈ trạm (Apps Script, vượt luật) ghi;
+//                        chủ bảng (uid) và quản trị viên đọc; web (kể cả quản trị) không ghi được.
 //   keyRequests/{id}     Yêu cầu đổi máy của khách.
 //   settings/payment     Thông tin nhận chuyển khoản (khách đã đăng nhập đọc, quản trị viên ghi).
 //   settings/adTopup     Mức nạp ngân sách TKQC, tối thiểu/tối đa, % phí (khách đọc, quản trị viên ghi).
@@ -674,9 +677,15 @@ service cloud.firestore {
       return kid.matches('^AINO-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$');
     }
 
+    // Sản phẩm của key (12/12/2026, phần mềm xây kênh). Không có trường = 'ai-office' (key cũ).
+    function keyProductOk(d) {
+      return !('product' in d) || (d.product is string && d.product in ['ai-office', 'xay-kenh']);
+    }
+
     function validNewKey(kid, d) {
       return keyIdOk(kid)
-        && d.keys().hasOnly(['uid', 'email', 'key', 'plan', 'maxMachines', 'machines', 'status', 'note', 'createdAt', 'updatedAt', 'issuedBy'])
+        && d.keys().hasOnly(['uid', 'email', 'key', 'product', 'plan', 'maxMachines', 'machines', 'status', 'note', 'createdAt', 'updatedAt', 'issuedBy'])
+        && keyProductOk(d)
         && safeId(d.uid)
         && reqString(d, 'email', 3, 200)
         && d.key == kid
@@ -690,6 +699,7 @@ service cloud.firestore {
         && d.issuedBy == request.auth.uid;
     }
 
+    // 'product' KHÔNG nằm trong danh sách trường được sửa: không đổi / thêm / xóa được sản phẩm của key đã cấp.
     function validKeyUpdate() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plan', 'maxMachines', 'machines', 'status', 'note', 'updatedAt'])
         && reqString(request.resource.data, 'plan', 1, 60)
@@ -735,6 +745,17 @@ service cloud.firestore {
         && request.resource.data.decidedAt == request.time
         && optString(request.resource.data, 'adminNote', 300);
       allow delete: if false;
+    }
+
+    // ======================================================================
+    // channelBoards/{key} — bảng điều khiển phần mềm xây kênh (12/12/2026)
+    // ======================================================================
+    // Trạm (Apps Script web app, chạy bằng OAuth của chủ, vượt luật) ghi khi phần mềm trên PC báo về bằng key
+    // Xây kênh còn hiệu lực và máy đã kích hoạt; uid chép từ keys/{key}.uid. Web chỉ đọc: chủ bảng và quản trị viên.
+    // Web đọc bằng truy vấn where('uid', '==', mình); bảng chưa có → truy vấn rỗng (get thẳng thì bị chặn).
+    match /channelBoards/{kid} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow write: if false;
     }
 
     // ======================================================================
