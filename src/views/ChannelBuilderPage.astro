@@ -1,0 +1,265 @@
+---
+/**
+ * Trang giới thiệu Phần mềm xây kênh (/phan-mem/xay-kenh/ và /en/software/channel-builder/).
+ * CHỈ ghi tính năng ĐÃ CÓ (hợp đồng /home/claude/xay-kenh/docs/2026-12-12-xay-kenh-len-web.md mục 6.4);
+ * thứ chưa có ghi "Sắp có". Không giá, không cam kết ngày ra mắt.
+ */
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
+import CtaBand from '../components/CtaBand.astro';
+import Icon from '../components/Icon.astro';
+import type { IconName } from '../components/Icon.astro';
+import { localize } from '../config/i18n';
+import type { Lang } from '../config/i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const L = (href: string) => localize(href, lang);
+
+interface Feature {
+  icon: IconName;
+  tone: string;
+  title: string;
+  text: string;
+}
+
+const copy = {
+  vi: {
+    title: 'Phần mềm xây kênh | ADS-Nolimit',
+    description:
+      'Phần mềm xây kênh của ADS-Nolimit: xếp hàng bài, gửi từng bài cho chủ trang duyệt trên Telegram, tự đăng đúng giờ lên Trang Facebook qua cổng chính thức của Meta, theo dõi trên web bằng key bản quyền.',
+    h1: 'Phần mềm xây kênh',
+    lead: 'Phần mềm chạy trên máy tính Windows: xếp hàng bài, gửi từng bài cho chủ trang duyệt một chạm trên Telegram, rồi tự đăng đúng giờ lên Trang Facebook. Hiện phần mềm đang chạy nội bộ cho page ADS-Nolimit.',
+    primary: 'Gửi yêu cầu tư vấn',
+    board: 'Đã có key? Mở bảng theo dõi',
+    statusTag: 'Đang chạy nội bộ',
+    statusText: 'Phần mềm đang chạy nội bộ cho page ADS-Nolimit. Bạn quan tâm phần mềm xây kênh, hãy gửi yêu cầu tư vấn để ADS-Nolimit trao đổi với bạn.',
+    haveTitle: 'Phần mềm đã làm được',
+    have: [
+      { icon: 'clock', tone: 'tone-violet', title: 'Xếp hàng bài theo lịch', text: 'Mỗi bài có giờ đăng, kênh, loại bài và số hình. Phần mềm giữ hàng bài và theo dõi trạng thái từng bài.' },
+      { icon: 'telegram', tone: 'tone-blue', title: 'Duyệt một chạm trên Telegram', text: 'Phần mềm gửi từng bài cho chủ trang duyệt trên Telegram. Một lần bấm Duyệt trong tin nhắn là xong.' },
+      { icon: 'facebook', tone: 'tone-teal', title: 'Tự đăng đúng giờ lên Trang Facebook', text: 'Bài đã duyệt được đăng đúng giờ lên Trang Facebook qua cổng chính thức của Meta dành cho Trang.' },
+      { icon: 'shield', tone: 'tone-green', title: 'Chốt an toàn', text: 'Không có lần bấm Duyệt thì không đăng. Một bài không bị đăng hai lần.' },
+      { icon: 'chart', tone: 'tone-sun', title: 'Bảng theo dõi trên web', text: 'Trong tài khoản ADS-Nolimit, người có key xem các kênh, lịch bài theo giờ Việt Nam, trạng thái từng bài, đường dẫn bài đã đăng và giờ phần mềm báo về lần cuối.' },
+      { icon: 'key', tone: 'tone-violet', title: 'Key bản quyền', text: 'Phần mềm kích hoạt trên máy tính bằng key bản quyền dạng AINO-XXXX-XXXX-XXXX. Key và máy đã kích hoạt nằm trong mục Key & máy của tài khoản.' },
+    ] as Feature[],
+    flowTitle: 'Một bài đi thế nào',
+    flow: [
+      { title: 'Bài vào hàng', text: 'Bài được xếp vào lịch với giờ đăng và kênh.' },
+      { title: 'Chủ trang duyệt trên Telegram', text: 'Phần mềm gửi bài cho chủ trang; chủ trang bấm Duyệt.' },
+      { title: 'Đăng đúng giờ, báo lên web', text: 'Đến giờ, bài đã duyệt được đăng lên Trang Facebook; trạng thái và đường dẫn bài hiện trong bảng theo dõi trên web.' },
+    ],
+    soonTitle: 'Sắp có',
+    soonTag: 'Sắp có',
+    soon: [
+      { icon: 'play', title: 'YouTube', text: 'Đăng lên kênh YouTube.' },
+      { icon: 'play', title: 'TikTok', text: 'Đăng lên tài khoản TikTok.' },
+      { icon: 'spark', title: 'Tự viết bài, tạo ảnh, dựng video', text: 'AI soạn nội dung, tạo ảnh và dựng video để bạn duyệt.' },
+    ] as { icon: IconName; title: string; text: string }[],
+    soonNote: 'Các phần “Sắp có” chưa có trong phần mềm. ADS-Nolimit sẽ báo khi có.',
+    brands: 'Facebook, Telegram, YouTube, TikTok là thương hiệu của chủ sở hữu tương ứng; phần mềm của ADS-Nolimit không liên kết với các hãng này.',
+    ctaTitle: 'Quan tâm phần mềm xây kênh?',
+    ctaText: 'Gửi yêu cầu tư vấn hoặc nhắn ADS-Nolimit. Chúng tôi trao đổi với bạn về nhu cầu xây kênh của bạn.',
+  },
+  en: {
+    title: 'Channel Builder software | ADS-Nolimit',
+    description:
+      'ADS-Nolimit Channel Builder: queues posts, sends each one to the page owner for one-tap approval on Telegram, publishes on time to a Facebook Page through Meta’s official Pages interface, with a web board and a licence key.',
+    h1: 'Channel Builder software',
+    lead: 'Desktop software for Windows that queues posts, sends each one to the page owner for one-tap approval on Telegram, then publishes it on time to a Facebook Page. It currently runs in-house for the ADS-Nolimit page.',
+    primary: 'Request a consultation',
+    board: 'Have a key? Open your board',
+    statusTag: 'Running in-house',
+    statusText: 'The software currently runs in-house for the ADS-Nolimit page. If you are interested in Channel Builder, send a consultation request and ADS-Nolimit will talk it through with you.',
+    haveTitle: 'What the software does today',
+    have: [
+      { icon: 'clock', tone: 'tone-violet', title: 'Post queue on a schedule', text: 'Each post has a time, a channel, a post type and an image count. The software keeps the queue and tracks the status of every post.' },
+      { icon: 'telegram', tone: 'tone-blue', title: 'One-tap approval on Telegram', text: 'The software sends each post to the page owner on Telegram. One tap on Approve in the message is all it takes.' },
+      { icon: 'facebook', tone: 'tone-teal', title: 'On-time posting to a Facebook Page', text: 'Approved posts are published on time to the Facebook Page through Meta’s official interface for Pages.' },
+      { icon: 'shield', tone: 'tone-green', title: 'Safety locks', text: 'No approval tap, no post. The same post is never published twice.' },
+      { icon: 'chart', tone: 'tone-sun', title: 'Web board', text: 'In their ADS-Nolimit account, key holders see the channels, the post schedule in Vietnam time, the status of each post, links to published posts and when the software last reported.' },
+      { icon: 'key', tone: 'tone-violet', title: 'Licence key', text: 'The software is activated on your computer with a licence key in the form AINO-XXXX-XXXX-XXXX. Keys and activated computers are listed under Keys & devices in your account.' },
+    ] as Feature[],
+    flowTitle: 'How a post moves',
+    flow: [
+      { title: 'Post joins the queue', text: 'The post is scheduled with a time and a channel.' },
+      { title: 'The page owner approves on Telegram', text: 'The software sends the post to the page owner, who taps Approve.' },
+      { title: 'Published on time, shown on the web', text: 'At the scheduled time the approved post goes to the Facebook Page; its status and link appear on the web board.' },
+    ],
+    soonTitle: 'Coming soon',
+    soonTag: 'Coming soon',
+    soon: [
+      { icon: 'play', title: 'YouTube', text: 'Posting to a YouTube channel.' },
+      { icon: 'play', title: 'TikTok', text: 'Posting to a TikTok account.' },
+      { icon: 'spark', title: 'Writing posts, making images and videos', text: 'AI drafts the text, creates images and edits videos for you to approve.' },
+    ] as { icon: IconName; title: string; text: string }[],
+    soonNote: 'The “Coming soon” items are not in the software yet. ADS-Nolimit will let you know when they are.',
+    brands: 'Facebook, Telegram, YouTube and TikTok are trademarks of their respective owners; ADS-Nolimit’s software is not affiliated with them.',
+    ctaTitle: 'Interested in Channel Builder?',
+    ctaText: 'Send a consultation request or message ADS-Nolimit, and we will talk through what you need for your channels.',
+  },
+}[lang];
+---
+
+<BaseLayout title={copy.title} description={copy.description} lang={lang}>
+  <PageHero title={copy.h1} lead={copy.lead}>
+    <a class="btn btn-primary" href={L('/lien-he/')}>{copy.primary}<Icon name="arrow" /></a>
+    <a class="btn btn-secondary" href={`${L('/tai-khoan/')}${lang === 'en' ? '#channel-builder' : '#xay-kenh'}`}>{copy.board}</a>
+  </PageHero>
+
+  <section class="section section--tight" aria-label={copy.statusTag}>
+    <div class="container">
+      <div class="xk-status card tone-green">
+        <span class="tag tag--green"><Icon name="check" />{copy.statusTag}</span>
+        <p>{copy.statusText}</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="xk-have">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="xk-have">{copy.haveTitle}</h2>
+      </div>
+      <ul class="xk-grid">
+        {
+          copy.have.map((f) => (
+            <li class:list={['xk-card card', f.tone]} data-glow>
+              <span class="icon-tile">
+                <Icon name={f.icon} />
+              </span>
+              <h3>{f.title}</h3>
+              <p>{f.text}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section class="section section--raise" aria-labelledby="xk-flow">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="xk-flow">{copy.flowTitle}</h2>
+      </div>
+      <ol class="xk-flow">
+        {
+          copy.flow.map((s, i) => (
+            <li class="card">
+              <span class="xk-num" aria-hidden="true">{i + 1}</span>
+              <h3>{s.title}</h3>
+              <p>{s.text}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="xk-soon">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="xk-soon">{copy.soonTitle}</h2>
+      </div>
+      <ul class="xk-grid xk-grid--soon">
+        {
+          copy.soon.map((s) => (
+            <li class="xk-card card tone-sun">
+              <div class="xk-soon-head">
+                <span class="icon-tile">
+                  <Icon name={s.icon} />
+                </span>
+                <span class="tag tag--sun">{copy.soonTag}</span>
+              </div>
+              <h3>{s.title}</h3>
+              <p>{s.text}</p>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="xk-fine">{copy.soonNote}</p>
+      <p class="xk-fine">{copy.brands}</p>
+    </div>
+  </section>
+
+  <CtaBand lang={lang} title={copy.ctaTitle} text={copy.ctaText} />
+</BaseLayout>
+
+<style>
+  .xk-status {
+    display: grid;
+    gap: 0.6rem;
+    justify-items: start;
+    max-width: 52rem;
+  }
+  .xk-status p {
+    color: var(--text-2);
+  }
+  .xk-grid {
+    list-style: none;
+    display: grid;
+    gap: 1rem;
+  }
+  @media (min-width: 720px) {
+    .xk-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+  }
+  @media (min-width: 1100px) {
+    .xk-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .xk-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    height: 100%;
+  }
+  .xk-card h3 {
+    font-size: var(--step-1);
+  }
+  .xk-card p,
+  .xk-flow p {
+    color: var(--text-2);
+  }
+  .xk-soon-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .xk-flow {
+    list-style: none;
+    display: grid;
+    gap: 1rem;
+  }
+  @media (min-width: 820px) {
+    .xk-flow {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+  }
+  .xk-flow li {
+    display: grid;
+    gap: 0.5rem;
+    align-content: start;
+  }
+  .xk-num {
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1;
+    background: var(--grad-ink);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .xk-fine {
+    margin-top: 1rem;
+    font-size: 0.8125rem;
+    color: var(--text-3);
+  }
+</style>

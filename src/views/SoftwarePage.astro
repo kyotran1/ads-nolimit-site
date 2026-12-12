@@ -103,6 +103,13 @@ const copy = {
         href: L('/bang-gia/#training'),
       },
     ] as Tool[],
+    xkTitle: 'Phần mềm ADS-Nolimit đang chạy',
+    xk: {
+      tag: 'Đang chạy nội bộ',
+      title: 'Phần mềm xây kênh',
+      text: 'Xếp hàng bài, gửi từng bài cho chủ trang duyệt một chạm trên Telegram, tự đăng đúng giờ lên Trang Facebook qua cổng chính thức của Meta. Có bảng theo dõi trên web và key bản quyền. YouTube, TikTok: sắp có.',
+      more: 'Xem phần mềm xây kênh',
+    },
     ctaTitle: 'Chưa biết công cụ nào hợp với mình?',
     ctaText:
       'Kể cho ADS-Nolimit nghe công việc hằng ngày của bạn. Chúng tôi gợi ý công cụ phù hợp, kể cả khi câu trả lời là chưa cần AI.',
@@ -170,6 +177,13 @@ const copy = {
         href: L('/bang-gia/#training'),
       },
     ] as Tool[],
+    xkTitle: 'ADS-Nolimit software in use',
+    xk: {
+      tag: 'Running in-house',
+      title: 'Channel Builder',
+      text: 'Queues posts, sends each one to the page owner for one-tap approval on Telegram, and publishes on time to a Facebook Page through Meta’s official interface. Comes with a web board and a licence key. YouTube and TikTok: coming soon.',
+      more: 'See Channel Builder',
+    },
     ctaTitle: 'Not sure which tool fits?',
     ctaText:
       'Tell us about your day-to-day work. We will suggest the right tool, even if the honest answer is that you do not need AI yet.',
@@ -210,6 +224,25 @@ const privacyLabel = lang === 'en' ? 'Privacy policy' : 'Chính sách bảo mậ
           ))
         }
       </ul>
+    </div>
+  </section>
+
+  <section class="section section--tight" aria-labelledby="xk-title">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="xk-title">{copy.xkTitle}</h2>
+      </div>
+      <a class="tool card tone-teal xk-card" href={L('/phan-mem/xay-kenh/')} data-glow data-xay-kenh-card>
+        <span class="icon-tile">
+          <Icon name="ads" />
+        </span>
+        <span class="tool-body">
+          <span class="tag tag--green xk-tag"><Icon name="check" />{copy.xk.tag}</span>
+          <strong class="tool-title">{copy.xk.title}</strong>
+          <span class="tool-text">{copy.xk.text}</span>
+          <span class="tool-meta xk-more">{copy.xk.more}<Icon name="arrow" /></span>
+        </span>
+      </a>
     </div>
   </section>
 
@@ -339,6 +372,18 @@ const privacyLabel = lang === 'en' ? 'Privacy policy' : 'Chính sách bảo mậ
     color: var(--text-2);
   }
 
+  .xk-tag {
+    justify-self: start;
+  }
+  .xk-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .xk-more :global(svg) {
+    width: 1rem;
+    height: 1rem;
+  }
   .tool-meta {
     margin-top: 0.35rem;
     padding-top: 0.75rem;

@@ -181,3 +181,7 @@
   margin-left: 0.35rem;
   white-space: nowrap;
 }
+.ch-post-main p,
+.ch-guide p {
+  margin: 0;
+}
