@@ -76,8 +76,8 @@ float streaks(float a, float r, float seed){
 
 vec3 ramp(float x){
   vec3 lo = mix(vec3(0.16, 0.05, 0.50), vec3(0.42, 0.07, 0.01), uWarm);
-  vec3 mid = mix(vec3(0.20, 0.36, 1.00), vec3(1.00, 0.36, 0.04), uWarm);
-  vec3 hi = mix(vec3(0.42, 0.86, 1.00), vec3(1.00, 0.74, 0.30), uWarm);
+  vec3 mid = mix(vec3(0.20, 0.36, 1.00), vec3(1.00, 0.27, 0.02), uWarm);
+  vec3 hi = mix(vec3(0.42, 0.86, 1.00), vec3(1.00, 0.60, 0.16), uWarm);
   vec3 c = mix(lo, mid, smoothstep(0.10, 0.45, x));
   c = mix(c, hi, smoothstep(0.40, 0.80, x));
   c = mix(c, vec3(1.00, 0.98, 0.94), smoothstep(0.75, 1.35, x));
@@ -98,6 +98,8 @@ vec4 disk(vec3 q, vec3 v){
 
   float prof = pow(RIN / r, 1.55) * smoothstep(RIN * 0.9, RIN * 1.12, r) * smoothstep(uRout, uRout * 0.55, r);
   float I = prof * (0.25 + 2.3 * n * n * n + 0.6 * n);
+  // tông cam: mép trong của đĩa sáng trắng, thành vòng mảnh ôm sát bóng hố đen
+  I += uWarm * 1.6 * exp(-pow((r - RIN * 1.04) / 0.2, 2.0));
 
   // Doppler: phía đĩa quay về phía người xem sáng và xanh hơn
   float beta = uDop * sqrt(0.5 / r);
