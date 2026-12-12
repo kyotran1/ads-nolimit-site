@@ -165,7 +165,7 @@ const showRow2 = !accountPaths.includes(path);
   syncToggle();
   // Sau khi đổi thuộc tính data-theme: màu thanh trình duyệt, nhãn nút, sự kiện cho phần khác.
   const applyTheme = (theme: 'light' | 'dark') => {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f6f7fb' : '#070a1a');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f6f7fb' : '#050507');
     syncToggle();
     window.dispatchEvent(new CustomEvent('adsnl-theme', { detail: { theme } }));
   };

@@ -14,25 +14,25 @@
 :root {
   color-scheme: dark;
 
-  --bg: #070a1a;
-  --bg-deep: #050716;
-  --footer-bg: #050716;
-  --surface: #0c1130;
-  --surface-2: #121a40;
+  --bg: #050507;
+  --bg-deep: #000;
+  --footer-bg: #000;
+  --surface: #0e0f14;
+  --surface-2: #16181f;
   /* tên cũ, giữ để tương thích */
   --bg-raise: var(--surface);
   --bg-raise-2: var(--surface-2);
-  --line: #1f2756;
-  --line-strong: #343e7c;
+  --line: #24262f;
+  --line-strong: #3c3f4d;
 
   /* Lớp phủ trên nền (viền, hover, nền thẻ): bộ ba RGB dùng dạng rgb(var(--ov) / alpha).
      Tối = trắng mờ; sáng = mực đậm mờ. --scrim: nền mờ của thanh đầu trang, ô nổi… */
   --ov: 255 255 255;
-  --scrim: 7 10 26;
+  --scrim: 5 5 7;
 
-  --text: #eef0fb;
-  --text-2: #aab1d8;
-  --text-3: #8f96c0;
+  --text: #f3f4f8;
+  --text-2: #b4b7c6;
+  --text-3: #9094a6;
   --text-hi: #fff; /* chữ nhấn mạnh khi rê chuột */
 
   /* Màu logo (dùng cho mảng màu, viền, gradient) */
@@ -138,17 +138,17 @@
   color-scheme: dark;
   color: var(--text);
 
-  --bg: #070a1a;
-  --bg-deep: #050716;
-  --surface: #0c1130;
-  --surface-2: #121a40;
-  --line: #1f2756;
-  --line-strong: #343e7c;
-  --text: #eef0fb;
-  --text-2: #aab1d8;
-  --text-3: #8f96c0;
+  --bg: #050507;
+  --bg-deep: #000;
+  --surface: #0e0f14;
+  --surface-2: #16181f;
+  --line: #24262f;
+  --line-strong: #3c3f4d;
+  --text: #f3f4f8;
+  --text-2: #b4b7c6;
+  --text-3: #9094a6;
   --ov: 255 255 255;
-  --scrim: 7 10 26;
+  --scrim: 5 5 7;
   --violet-ink: #a58cff;
   --focus: #eed65a; /* viền khi chọn bằng bàn phím */
   --blue-ink: #8592ff;
