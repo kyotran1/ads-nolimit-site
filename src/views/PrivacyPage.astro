@@ -13,7 +13,7 @@ interface Props {
 const { lang } = Astro.props;
 
 /** Ngày cập nhật — sửa khi chính sách thay đổi (cả hai ngôn ngữ). */
-const updated = { vi: '04/12/2026', en: '4 December 2026' };
+const updated = { vi: '12/12/2026', en: '12 December 2026' };
 const deletionPage = localize('/xoa-du-lieu/', lang);
 const accountPage = { vi: localize('/tai-khoan/', 'vi'), en: localize('/tai-khoan/', 'en') };
 const termsPage = { vi: localize('/dieu-khoan/', 'vi'), en: localize('/dieu-khoan/', 'en') };
@@ -145,6 +145,28 @@ const termsPage = { vi: localize('/dieu-khoan/', 'vi'), en: localize('/dieu-khoa
               <li>
                 Chúng tôi chỉ gửi thông báo về tài khoản (số dư thấp, sắp hết ngân sách), không gửi quảng cáo hay khuyến mãi qua các kênh này.
                 Bạn tắt hoặc bỏ nối bất cứ lúc nào ở mục Thông báo; khi bỏ nối hoặc xóa tài khoản, mã Messenger được xóa.
+              </li>
+            </ul>
+
+            <h3 id="xay-kenh">Phần mềm xây kênh (nếu bạn được cấp key Xây kênh)</h3>
+            <ul>
+              <li>
+                Khi bạn dùng Phần mềm xây kênh, phần mềm trên máy tính của bạn gửi về ADS-Nolimit: <strong>tên kênh và nền tảng,
+                tiêu đề hoặc dòng đầu của từng bài, loại bài, số hình, giờ đăng, trạng thái, đường dẫn bài đã đăng, ghi chú lỗi,
+                tên máy tính, phiên bản phần mềm và giờ báo về</strong>. ADS-Nolimit cũng lưu key Xây kênh được cấp cho bạn và
+                tên các máy đã kích hoạt key.
+              </li>
+              <li>
+                Phần mềm <strong>không gửi</strong> hình ảnh, không gửi toàn văn bài và không gửi khóa đăng bài (mã truy cập) của Trang.
+              </li>
+              <li>
+                Dữ liệu này chỉ dùng để hiện bảng theo dõi ở <a href={`${accountPage.vi}#xay-kenh`}>Tài khoản → Phần mềm xây kênh</a>;
+                chỉ bạn và quản trị viên ADS-Nolimit xem được.
+              </li>
+              <li>
+                Dữ liệu được lưu tới khi bạn yêu cầu xóa, kể cả sau khi key bị thu hồi. Bạn yêu cầu xóa qua email
+                <a href={links.email}>{contact.email}</a> hoặc theo <a href={deletionPage}>Hướng dẫn xóa dữ liệu</a>. Nút
+                "Xóa tài khoản" trên website không tự xóa bảng theo dõi này; ADS-Nolimit xóa giúp bạn khi nhận được yêu cầu.
               </li>
             </ul>
 
@@ -401,6 +423,30 @@ const termsPage = { vi: localize('/dieu-khoan/', 'vi'), en: localize('/dieu-khoa
               <li>
                 We only send account notifications (low balance, budget running out), never advertising or promotions, on these channels.
                 You can turn them off or disconnect at any time under Notifications; disconnecting or deleting your account removes the Messenger ID.
+              </li>
+            </ul>
+
+            <h3 id="channel-builder">Channel Builder software (if you are issued a Channel Builder key)</h3>
+            <ul>
+              <li>
+                When you use the Channel Builder software, the software on your computer sends ADS-Nolimit: <strong>the channel
+                names and platforms, the title or first line of each post, the post type, the number of images, the scheduled
+                time, the status, links to published posts, error notes, the computer name, the software version and the time
+                it last reported</strong>. ADS-Nolimit also keeps the Channel Builder key issued to you and the names of the
+                computers activated with it.
+              </li>
+              <li>
+                The software <strong>does not send</strong> images, the full text of posts or the Page’s posting key (access token).
+              </li>
+              <li>
+                This data is only used to show the board under <a href={`${accountPage.en}#channel-builder`}>Account → Channel Builder</a>;
+                only you and ADS-Nolimit administrators can see it.
+              </li>
+              <li>
+                It is kept until you ask us to delete it, including after the key is revoked. Ask for deletion by email at
+                <a href={links.email}>{contact.email}</a> or follow the <a href={deletionPage}>Data deletion instructions</a>. The
+                "Delete account" button on the website does not delete this board by itself; ADS-Nolimit deletes it for you when
+                we receive your request.
               </li>
             </ul>
 
