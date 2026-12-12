@@ -1,0 +1,179 @@
+---
+/**
+ * Dải giới thiệu ngắn "Phần mềm xây kênh" ở trang chủ (đặt dưới AI Office).
+ * Chữ lấy đúng ý đã công khai ở trang /phan-mem/xay-kenh/: đang chạy nội bộ, không ghi giá, không cam kết.
+ * Bảng bên phải là MINH HỌA (ghi rõ trên bảng); nhãn trạng thái dùng đúng chữ của bảng theo dõi thật.
+ */
+import { localize } from '../config/i18n';
+import type { Lang } from '../config/i18n';
+
+interface Props {
+  lang?: Lang;
+}
+
+const { lang = 'vi' } = Astro.props;
+
+const copy = {
+  vi: {
+    tag: 'Đang chạy nội bộ',
+    title: 'Phần mềm xây kênh',
+    text: 'Xếp hàng bài, gửi từng bài cho chủ trang duyệt một chạm trên Telegram, rồi tự đăng đúng giờ lên Trang Facebook. Hiện phần mềm đang chạy nội bộ cho page ADS-Nolimit.',
+    cta: 'Xem phần mềm xây kênh',
+    boardLabel: 'Minh họa bảng lịch bài',
+    rows: [
+      { when: 'T2 19:30', what: 'Bài 01', status: 'Đã đăng', tone: 'done' },
+      { when: 'T3 19:30', what: 'Bài 02', status: 'Đã duyệt, chờ giờ đăng', tone: 'ok' },
+      { when: 'T4 11:30', what: 'Bài 03', status: 'Đang chờ bạn duyệt', tone: 'wait' },
+    ],
+  },
+  en: {
+    tag: 'Running in-house',
+    title: 'Channel Builder software',
+    text: 'Queues posts, sends each one to the page owner for one-tap approval on Telegram, then publishes it on time to a Facebook Page. It currently runs in-house for the ADS-Nolimit page.',
+    cta: 'See Channel Builder',
+    boardLabel: 'Illustration of the post schedule board',
+    rows: [
+      { when: 'Mon 19:30', what: 'Post 01', status: 'Posted', tone: 'done' },
+      { when: 'Tue 19:30', what: 'Post 02', status: 'Approved, waiting for post time', tone: 'ok' },
+      { when: 'Wed 11:30', what: 'Post 03', status: 'Waiting for your approval', tone: 'wait' },
+    ],
+  },
+}[lang];
+
+const href = localize('/phan-mem/xay-kenh/', lang);
+---
+
+<div class="cb card">
+  <div class="cb-copy">
+    <span class="tag tag--green">{copy.tag}</span>
+    <h2 class="cb-title">{copy.title}</h2>
+    <p class="cb-text">{copy.text}</p>
+    <a class="btn btn-secondary btn-sm cb-cta" href={href}>{copy.cta}</a>
+  </div>
+
+  <div class="cb-board" role="img" aria-label={copy.boardLabel}>
+    <p class="cb-board-label" aria-hidden="true">{copy.boardLabel}</p>
+    <ul class="cb-rows" aria-hidden="true">
+      {
+        copy.rows.map((r) => (
+          <li class="cb-row">
+            <span class="cb-when">{r.when}</span>
+            <span class="cb-what">{r.what}</span>
+            <span class={`cb-status cb-status--${r.tone}`}>{r.status}</span>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</div>
+
+<style>
+  .cb {
+    display: grid;
+    gap: 1.5rem;
+    margin-top: 1.25rem;
+  }
+
+  @media (min-width: 960px) {
+    .cb {
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      align-items: center;
+      gap: 3rem;
+    }
+  }
+
+  .cb-title {
+    margin-top: 0.85rem;
+    font-size: var(--step-2);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    font-weight: 700;
+  }
+
+  .cb-text {
+    margin-top: 0.6rem;
+    max-width: 34rem;
+    color: var(--text-2);
+  }
+
+  .cb-cta {
+    margin-top: 1.1rem;
+  }
+
+  .cb-board {
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    overflow: hidden;
+  }
+
+  .cb-board-label {
+    padding: 0.5rem 0.85rem;
+    font-size: 0.75rem;
+    color: var(--text-3);
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .cb-rows {
+    list-style: none;
+  }
+
+  .cb-row {
+    display: grid;
+    grid-template-columns: 5.25rem minmax(0, 1fr);
+    gap: 0.15rem 0.75rem;
+    align-items: center;
+    padding: 0.6rem 0.85rem;
+    font-size: 0.875rem;
+  }
+  .cb-row + .cb-row {
+    border-top: 1px solid var(--line);
+  }
+
+  .cb-when {
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .cb-what {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .cb-status {
+    grid-column: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8125rem;
+    color: var(--text-2);
+  }
+  .cb-status::before {
+    content: '';
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--text-3);
+  }
+  .cb-status--done::before {
+    background: var(--green-ink);
+  }
+  .cb-status--ok::before {
+    background: var(--teal-ink);
+  }
+  .cb-status--wait::before {
+    background: var(--sun-ink);
+  }
+
+  @media (min-width: 560px) {
+    .cb-row {
+      grid-template-columns: 5.25rem 4.5rem minmax(0, 1fr);
+    }
+    .cb-status {
+      grid-column: auto;
+    }
+  }
+</style>

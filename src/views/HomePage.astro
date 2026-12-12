@@ -11,6 +11,8 @@ import type { ChatMessage } from '../components/ChatDemo.astro';
 import ProcessSteps from '../components/ProcessSteps.astro';
 import ReportBotCase from '../components/ReportBotCase.astro';
 import AiOfficeTeaser from '../components/AiOfficeTeaser.astro';
+import ChannelBuilderTeaser from '../components/ChannelBuilderTeaser.astro';
+import PainScene from '../components/PainScene.astro';
 import PricingSummary from '../components/PricingSummary.astro';
 import Faq from '../components/Faq.astro';
 import CtaBand from '../components/CtaBand.astro';
@@ -29,6 +31,9 @@ interface Props {
 }
 const { lang } = Astro.props;
 const L = (href: string) => localize(href, lang);
+
+/** Hình minh họa cho 3 nỗi đau, theo đúng thứ tự trong `copy.pains`. */
+const painScenes = ['chat', 'sheet', 'cost'] as const;
 
 const ads = getPlan('ads', lang);
 const chotA = getPlan('ai-chot-don-a', lang);
@@ -345,9 +350,10 @@ const faq = getFaq(lang);
       </div>
       <ul class="pains">
         {
-          copy.pains.map((p) => (
+          copy.pains.map((p, i) => (
             <li class={`pain tone-${p.tone}`} data-glow="soft">
               <span class="pain-cue">{p.cue}</span>
+              <PainScene kind={painScenes[i]} lang={lang} />
               <h3>{p.title}</h3>
               <p>{p.text}</p>
             </li>
@@ -465,6 +471,7 @@ const faq = getFaq(lang);
   <section class="section section--tight" aria-label="ADS-NOLIMIT AI Office">
     <div class="container">
       <AiOfficeTeaser lang={lang} />
+      <ChannelBuilderTeaser lang={lang} />
     </div>
   </section>
 
