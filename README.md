@@ -163,6 +163,13 @@ Trang chỉ tiếng Việt, `noindex`, không có trong sitemap. Đăng nhập b
 - Mục "Tài khoản khách hàng" trong `src/views/PrivacyPage.astro` và trang `/dieu-khoan/` mô tả dữ liệu và cách dùng số dư;
   thêm dữ liệu mới thì cập nhật hai trang này.
 
+### Khi khách yêu cầu xóa dữ liệu
+
+Ngoài các bước sẵn có (hồ sơ, ví…), quản trị viên phải **tự xóa `channelBoards/{key}` của mọi key thuộc khách đó** trong
+Firebase Console (Firestore Database → Data → `channelBoards` → tài liệu có id là key, kiểm `uid` đúng khách → Delete document).
+Web không xóa được bảng này (luật `allow write: if false`, chỉ trạm Apps Script ghi), kể cả khi khách tự xóa tài khoản.
+Nên thu hồi key Xây kênh của khách trước (mục Key & máy ở `/quan-tri/`), để phần mềm trên máy khách không báo về tạo lại bảng.
+
 ### Trước khi mở cho khách dùng (dự án thật)
 
 1. Publish `firestore.rules` mới (bước trên). **Làm trước khi deploy website V4**: luật cũ (V3) chặn mọi dữ liệu mới, còn luật V4

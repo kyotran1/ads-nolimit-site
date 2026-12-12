@@ -185,3 +185,22 @@
 .ch-guide p {
   margin: 0;
 }
+/* Chữ động từ bảng (tên máy, bản, tiêu đề, ghi chú, tên kênh…) có thể là chuỗi dài không dấu cách: luôn ngắt, không tràn ngang */
+.ch-board,
+.ch-board .key-id,
+.ch-facts > div,
+.ch-post > * {
+  min-width: 0;
+}
+.ch-facts dd,
+.ch-title,
+.ch-board .key-id p,
+.ch-channels li,
+.ch-channel-name,
+.ch-post-title,
+.ch-post-meta,
+.ch-post-note,
+.ch-post-time {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}

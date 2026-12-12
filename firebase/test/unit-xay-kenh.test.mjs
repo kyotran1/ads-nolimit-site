@@ -114,7 +114,7 @@ describe('channel-board.ts — đọc bảng (dữ liệu từ trạm, không ti
     assert.equal(b.posts[0].note.length, 200);
     assert.equal(b.posts[0].images, 0);
     assert.equal(b.machineName.length, 60);
-    assert.equal(b.live, false);
+    assert.equal(b.live, null);
     assert.equal(b.version, '');
   });
   test('tài liệu rỗng / thiếu → bảng rỗng an toàn', () => {
@@ -133,7 +133,7 @@ describe('channel-board.ts — giờ báo về, giờ Việt Nam', () => {
     assert.equal(isStale(b, now + 29 * 60e3), false);
     assert.equal(isStale(b, now + 31 * 60e3), true);
     const noServer = parseBoard('k', rawBoard({ updatedAt: null }));
-    assert.equal(lastSeen(noServer).toISOString(), '2026-12-12T08:00:00.000Z');
+    assert.equal(lastSeen(noServer, now).toISOString(), '2026-12-12T08:00:00.000Z');
     assert.equal(isStale(parseBoard('k', rawBoard({ updatedAt: null, lastBeat: 'rac' })), now), true);
     // updatedAt dạng Timestamp của Firestore (có toDate)
     class FakeTs {
@@ -173,5 +173,73 @@ describe('channel-board.ts — key nào mở bảng', () => {
     assert.equal(isDenied({ code: 'unavailable' }), false);
     assert.equal(isDenied(new Error('x')), false);
     assert.equal(isDenied(undefined), false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Sửa theo kiểm tra độc lập (N2, N3, N11) + tài liệu tối thiểu từ trạm bản mới.
+describe('channel-board.ts — sửa theo kiểm tra độc lập', () => {
+  test('N2. giờ thiếu múi giờ được hiểu là giờ Việt Nam (+07:00), ở mọi múi giờ trình duyệt', () => {
+    const at = (s) => fmtVn(parseBoard('k', rawBoard({ posts: [{ id: 'x', title: 't', status: 'nhap', scheduledAt: s }] })).posts[0].scheduledAt, 'vi');
+    assert.equal(at('2026-12-14T09:00:00'), '09:00 14/12/2026');
+    assert.equal(at('2026-12-14T09:00'), '09:00 14/12/2026');
+    assert.equal(at('2026-12-14T09:00:00.250'), '09:00 14/12/2026');
+    assert.equal(at('2026-12-14 09:00:00'), '09:00 14/12/2026');
+    assert.equal(at('2026-12-14'), '00:00 14/12/2026');
+    // có múi giờ thì giữ nguyên
+    assert.equal(at('2026-12-14T02:00:00Z'), '09:00 14/12/2026');
+    assert.equal(at('2026-12-14T09:00:00+07:00'), '09:00 14/12/2026');
+    assert.equal(at('2026-12-14T03:30:00+01:00'), '09:30 14/12/2026');
+    assert.equal(at('rac'), '—');
+    // lastBeat và postedAt thiếu múi giờ cũng vậy
+    const b = parseBoard('k', rawBoard({ updatedAt: null, lastBeat: '2026-12-12T15:00:00' }));
+    assert.equal(b.lastBeat.toISOString(), '2026-12-12T08:00:00.000Z');
+  });
+  test('N3. thiếu updatedAt mà lastBeat ở tương lai (> 5 phút so với giờ máy người xem) → không tin: không có giờ, có cảnh báo', () => {
+    const now = Date.parse('2026-12-12T08:00:00Z');
+    const fut = parseBoard('k', rawBoard({ updatedAt: null, lastBeat: '2026-12-12T08:10:00Z' }));
+    assert.equal(lastSeen(fut, now), null);
+    assert.equal(isStale(fut, now), true);
+    const far = parseBoard('k', rawBoard({ updatedAt: null, lastBeat: '2099-01-01T00:00:00Z' }));
+    assert.equal(isStale(far, now), true);
+    // lệch đồng hồ nhỏ (≤ 5 phút) vẫn tin
+    const near = parseBoard('k', rawBoard({ updatedAt: null, lastBeat: '2026-12-12T08:04:00Z' }));
+    assert.equal(lastSeen(near, now).toISOString(), '2026-12-12T08:04:00.000Z');
+    assert.equal(isStale(near, now), false);
+    // có updatedAt (giờ máy chủ) thì dùng updatedAt như cũ
+    const srv = parseBoard('k', rawBoard({ updatedAt: new Date('2026-12-12T07:50:00Z'), lastBeat: '2099-01-01T00:00:00Z' }));
+    assert.equal(lastSeen(srv, now).toISOString(), '2026-12-12T07:50:00.000Z');
+    assert.equal(isStale(srv, now), false);
+  });
+  test('N11. trạng thái rỗng / sai kiểu → nhãn "Không rõ" / "Unknown", không bao giờ huy hiệu rỗng', () => {
+    assert.equal(statusLabel('', 'vi'), 'Không rõ');
+    assert.equal(statusLabel('', 'en'), 'Unknown');
+    for (const st of [5, null, true, {}, [], '']) {
+      const p = parseBoard('k', rawBoard({ posts: [{ id: 'x', title: 't', scheduledAt: '2026-12-14T09:00:00+07:00', status: st }] })).posts[0];
+      assert.equal(statusLabel(p.status, 'vi'), 'Không rõ', String(st));
+      assert.equal(statusTone(p.status), 'revoked');
+    }
+  });
+  test('tài liệu tối thiểu từ trạm {uid, key, product, lastBeat, updatedAt}: không vỡ, biết là CHƯA GỬI lịch bài / kênh', () => {
+    const b = parseBoard('k', { uid: 'alice', key: 'k', product: 'xay-kenh', lastBeat: '2026-12-12T15:00:00+07:00', updatedAt: new Date('2026-12-12T08:00:30Z') });
+    assert.equal(b.hasPosts, false);
+    assert.equal(b.hasChannels, false);
+    assert.deepEqual(b.posts, []);
+    assert.deepEqual(b.channels, []);
+    assert.equal(b.version, '');
+    assert.equal(b.mode, '');
+    assert.equal(b.machineName, '');
+    assert.equal(b.live, null); // thiếu "live" → không rõ (không được hiện là "Tắt")
+    assert.equal(parseBoard('k', rawBoard({ live: 'true' })).live, null);
+    assert.equal(parseBoard('k', rawBoard({ live: false })).live, false);
+    assert.equal(lastSeen(b, Date.parse('2026-12-12T08:01:00Z')).toISOString(), '2026-12-12T08:00:30.000Z');
+    // posts / channels là mảng rỗng: đã gửi nhưng chưa có bài / kênh (khác với chưa gửi)
+    const e = parseBoard('k', rawBoard({ posts: [], channels: [] }));
+    assert.equal(e.hasPosts, true);
+    assert.equal(e.hasChannels, true);
+    // sai kiểu (chuỗi, map) = coi như chưa gửi
+    const w = parseBoard('k', rawBoard({ posts: 'rac', channels: { a: 1 } }));
+    assert.equal(w.hasPosts, false);
+    assert.equal(w.hasChannels, false);
   });
 });

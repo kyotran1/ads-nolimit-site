@@ -43,7 +43,7 @@ const T = {
     },
     channel: {
       title: 'Phần mềm xây kênh',
-      text: 'Theo dõi phần mềm xây kênh chạy trên máy tính của bạn: các kênh, lịch bài, trạng thái từng bài và đường dẫn bài đã đăng. Mục này mở khi bạn được cấp key Xây kênh.',
+      text: 'Theo dõi phần mềm xây kênh: các kênh, lịch bài, trạng thái từng bài và đường dẫn bài đã đăng. Phần mềm hiện đang chạy nội bộ cho Trang ADS-Nolimit, chưa mở cho khách tự nối Trang của mình. Mục này mở khi bạn được cấp key Xây kênh.',
       icon: 'ads',
     },
     channelMore: 'Tìm hiểu phần mềm',
@@ -74,7 +74,7 @@ const T = {
     },
     channel: {
       title: 'Channel Builder',
-      text: 'Follow the Channel Builder software running on your computer: your channels, post schedule, the status of each post and links to published posts. Opens once you are issued a Channel Builder key.',
+      text: 'Track the Channel Builder software: the channels, post schedule, the status of each post and links to published posts. The software currently runs in-house for the ADS-Nolimit Page and is not yet open for customers to connect their own Page. Opens once you are issued a Channel Builder key.',
       icon: 'ads',
     },
     channelMore: 'About the software',

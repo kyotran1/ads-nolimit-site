@@ -31,16 +31,22 @@ export const renderKeys = async (root: HTMLElement) => {
     'Cấp key',
   );
   const issued = h('div', { class: 'adm-issued', 'aria-live': 'polite' });
-  // Đổi sản phẩm: gói / số máy còn là mặc định thì đổi theo (Xây kênh → gói "Xây kênh", 1 máy)
-  f.inputs.get('product')?.addEventListener('change', () => {
-    const next = f.value('product');
+  // Nhắc ngay cạnh nút "Cấp key" khi đang chọn Xây kênh (không dùng hộp confirm của trình duyệt)
+  const productNote = h('p', { class: 'adm-product-note', role: 'status', hidden: true }, icon('info'), h('span', { text: 'Bạn đang cấp key Xây kênh. Sản phẩm không đổi được sau khi cấp.' }));
+  f.submit.parentElement?.prepend(productNote);
+  const setProduct = (next: string) => {
     if (!isKeyProduct(next)) return;
     const d = switchKeyDefaults(next, { plan: f.value('plan'), maxMachines: f.value('maxMachines') });
     const plan = f.inputs.get('plan');
     const max = f.inputs.get('maxMachines');
+    const sel = f.inputs.get('product');
+    if (sel) sel.value = next;
     if (plan) plan.value = d.plan;
     if (max) max.value = d.maxMachines;
-  });
+    productNote.hidden = next !== 'xay-kenh';
+  };
+  // Đổi sản phẩm: gói / số máy còn là mặc định thì đổi theo (Xây kênh → gói "Xây kênh", 1 máy)
+  f.inputs.get('product')?.addEventListener('change', () => setProduct(f.value('product')));
   f.form.addEventListener('submit', async (e) => {
     e.preventDefault();
     f.clearErrors();
@@ -72,6 +78,8 @@ export const renderKeys = async (root: HTMLElement) => {
         ),
       );
       toast('Đã cấp key.');
+      // Trả ô Sản phẩm về AI Office (mặc định cũ) để lần cấp sau không nhầm sản phẩm
+      setProduct('ai-office');
       void drawLists();
     } catch (err) {
       f.alert.replaceChildren(h('p', { text: errText(err) }));

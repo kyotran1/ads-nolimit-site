@@ -6,7 +6,7 @@
 //                              chủ bảng (uid) và quản trị viên đọc; mọi lần ghi từ web (kể cả quản trị) bị chặn.
 //
 // Thao tác hợp lệ dùng ĐÚNG code của website (src/lib/ledger/ops.ts); các phép tấn công ghi tay.
-// Tài liệu hợp đồng: /home/claude/xay-kenh/docs/2026-12-12-xay-kenh-len-web.md (mục 3, mục 6 NV-W).
+// Tài liệu hợp đồng: tài liệu thiết kế nội bộ "Phần mềm xây kênh lên web" (12/12/2026), mục 3 và mục 6 (phần web + luật).
 // Chạy: cd firebase && npm test (Firebase Emulator, dự án giả "demo-ads-nolimit", không chạm dữ liệu thật).
 import { test, before, after, beforeEach, describe } from 'node:test';
 import assert from 'node:assert/strict';

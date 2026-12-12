@@ -58,8 +58,9 @@ const postRow = (p: ChannelPost, names: Map<string, string>) => {
 };
 
 const boardBody = (b: ChannelBoard): Node[] => {
-  const seen = lastSeen(b);
-  const stale = isStale(b, Date.now());
+  const now = Date.now();
+  const seen = lastSeen(b, now);
+  const stale = isStale(b, now);
   const names = new Map(b.channels.map((c) => [c.id, c.name || c.id]));
   return [
     stale ? h('p', { class: 'ch-warn', role: 'status' }, icon('clock'), h('span', { text: tx('chStale') })) : null,
@@ -68,7 +69,7 @@ const boardBody = (b: ChannelBoard): Node[] => {
       { class: 'key-facts ch-facts' },
       fact(tx('chVersion'), b.version || '—'),
       fact(tx('chMode'), b.mode ? modeLabel(b.mode, lang) : '—'),
-      fact(tx('chLive'), h('span', { class: b.live ? 'ch-live is-on' : 'ch-live', text: b.live ? tx('chLiveOn') : tx('chLiveOff') })),
+      fact(tx('chLive'), b.live === null ? '—' : h('span', { class: b.live ? 'ch-live is-on' : 'ch-live', text: b.live ? tx('chLiveOn') : tx('chLiveOff') })),
       fact(tx('chMachine'), b.machineName || '—'),
       fact(tx('chLastSeen'), h('time', { datetime: seen ? seen.toISOString() : undefined, text: fmtVn(seen, lang) }), { class: stale ? 'is-stale' : '' }),
     ),
@@ -82,8 +83,13 @@ const boardBody = (b: ChannelBoard): Node[] => {
           ),
         )
       : h('p', { class: 'muted small', text: tx('chNoChannels') }),
-    h('div', { class: 'ch-sub-row' }, h('h4', { class: 'ch-sub', text: tx('chPosts', { n: b.posts.length }) }), h('p', { class: 'muted small', text: tx('chPostsHint') })),
-    b.posts.length ? h('ul', { class: 'ch-posts' }, ...b.posts.map((p) => postRow(p, names))) : h('p', { class: 'muted small', text: tx('chNoPosts') }),
+    h('div', { class: 'ch-sub-row' }, h('h4', { class: 'ch-sub', text: b.hasPosts ? tx('chPosts', { n: b.posts.length }) : tx('chPostsTitle') }), h('p', { class: 'muted small', text: tx('chPostsHint') })),
+    // Trạm bản mới: lần báo về đầu tiên có thể chưa có posts (phần mềm chỉ báo "còn chạy") — khác với hàng bài rỗng
+    !b.hasPosts
+      ? h('p', { class: 'muted small ch-no-schedule', text: tx('chNoSchedule') })
+      : b.posts.length
+        ? h('ul', { class: 'ch-posts' }, ...b.posts.map((p) => postRow(p, names)))
+        : h('p', { class: 'muted small', text: tx('chNoPosts') }),
   ].filter(Boolean) as Node[];
 };
 

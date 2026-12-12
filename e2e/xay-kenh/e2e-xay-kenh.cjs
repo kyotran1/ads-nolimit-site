@@ -23,6 +23,20 @@ const check = (name, ok, detail = '') => {
   console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : detail);
 };
 const MIN = 60e3;
+/** N6: dò giá, ngày / thời hạn, "100%" trong chữ trang công khai (không phân biệt hoa thường, đủ dấu tiếng Việt). */
+const PRICE_DATE = [
+  /100\s*%/,
+  /\d[\d.,]*\s*(?:đ|₫|vnđ|vnd|usd|triệu|nghìn|ngàn|tr|k)(?![\p{L}\d])/iu,
+  /\$/,
+  /(?<![\p{L}])(?:USD|VNĐ|VND)(?![\p{L}])/iu,
+  /tháng\s*\d{1,2}(?:\s*[\/-]\s*\d{2,4})?/iu,
+  /quý\s*(?:[1-4]|I{1,3}|IV)(?![\p{L}])/iu,
+  /(?<![\p{L}\d])Q[1-4](?![\p{L}\d])/u,
+  /(?<!\d)(?:19|20)\d{2}(?!\d)/,
+  /\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\b/,
+  /\b(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+\d/,
+  /cuối năm|đầu năm|năm nay|năm sau|tuần sau|tháng sau|trước Tết|sau Tết|next (?:week|month|year)|this year|end of (?:the )?year/iu,
+];
 const lightInit = THEME === 'sang' ? "try{ localStorage.setItem('adsnl-theme','light'); }catch(e){}" : '';
 
 const K1 = 'AINO-XK7P-2MQA-4RTW'; // Lan — Xây kênh, có bảng
@@ -30,6 +44,8 @@ const K2 = 'AINO-XK9B-3NHC-5SUV'; // Lan — Xây kênh, chưa báo về (chưa 
 const K3 = 'AINO-XKRV-6PQD-7TWX'; // Lan — Xây kênh ĐÃ THU HỒI, có bảng cũ (không được hiện)
 const KH = 'AINO-XKHH-8RSE-9UYZ'; // Hoa — Xây kênh, có bảng (Lan không được thấy)
 const KAIO = 'AINO-K7QP-2XRT-9MZA'; // Lan — AI Office cũ (seedCustomer), không có product
+const KT = 'AINO-AQ2T-3UAN-4AIO'; // Tuấn — CHỈ có key AI Office (đang dùng)
+const KM = 'AINO-XKMM-5AIR-6RVK'; // Mai — CHỈ có key Xây kênh ĐÃ THU HỒI (có bảng cũ)
 
 /** Giờ đăng: giờ Việt Nam cố định để so chữ hiện ra (máy chạy thử đặt múi giờ New York). */
 const VN = (d, hm) => `2026-12-${d}T${hm}:00+07:00`;
@@ -82,6 +98,16 @@ const keyDoc = (kid, uid, email, extra = {}) => ({
   await emu.set(`channelBoards/${K1}`, board(K1, lan.uid));
   await emu.set(`channelBoards/${K3}`, board(K3, lan.uid, { machineName: 'MÁY KEY THU HỒI' }));
   await emu.set(`channelBoards/${KH}`, board(KH, hoa.uid, { machineName: 'MÁY CỦA HOA' }));
+  // N5: 2 tài khoản phải bị khóa mục — chỉ key AI Office (cả có product 'ai-office' lẫn không có) / chỉ key Xây kênh đã thu hồi
+  const tuan = fake.addUser({ email: 'tuan@example.com', password: 'pass-12345', displayName: 'Tuấn Phạm', emailVerified: true });
+  const mai = fake.addUser({ email: 'mai@example.com', password: 'pass-12345', displayName: 'Mai Đỗ', emailVerified: true });
+  await seedCustomer(tuan.uid, tuan.email, { rich: false });
+  await seedCustomer(mai.uid, mai.email, { rich: false });
+  await emu.set(`keys/${KT}`, keyDoc(KT, tuan.uid, tuan.email, { product: 'ai-office', plan: 'AI Office' }));
+  const { product: _bo, ...oldAio } = keyDoc('AINO-AQ2T-7UAN-8AIO', tuan.uid, tuan.email, { plan: 'AI Office cũ' }); // key cũ: không có trường product
+  await emu.set('keys/AINO-AQ2T-7UAN-8AIO', oldAio);
+  await emu.set(`keys/${KM}`, keyDoc(KM, mai.uid, mai.email, { status: 'revoked' }));
+  await emu.set(`channelBoards/${KM}`, board(KM, mai.uid, { machineName: 'MÁY CỦA MAI' }));
 
   const logs = [];
   const mkCtx = async () => {
@@ -92,7 +118,7 @@ const keyDoc = (kid, uid, email, extra = {}) => ({
   };
   const tag = `${W}-${THEME}${LUAT === 'cu' ? '-luat-cu' : ''}${WEB === 'cu' ? '-web-cu' : ''}`;
   // Ảnh chụp riêng một khối: thanh dính (đầu trang, thanh mục, thanh liên hệ, nút trợ lý) để tĩnh / ẩn để khỏi đè giữa ảnh
-  const STATIC = '.site-header,.side-nav,.dash-side,.adm-top{position:static!important}.contact-bar,.trl{display:none!important}';
+  const STATIC = '.site-header,.side-nav,.dash-side,.adm-top{position:static!important}.contact-bar,.trl,.toasts{display:none!important}';
   const shot = async (page, name, sel) => {
     await page.addStyleTag({ content: NO_ANIM + STATIC }).catch(() => {});
     await page.waitForTimeout(300);
@@ -296,6 +322,51 @@ const keyDoc = (kid, uid, email, extra = {}) => ({
   const evil = await p1.evaluate(() => ({ xss: window.__xss, imgs: document.querySelectorAll('.ch-post img').length, links: document.querySelectorAll('.ch-post a').length, title: document.querySelector('.ch-post .ch-post-title').textContent, badge: document.querySelector('.ch-post .badge').textContent }));
   check('18. dữ liệu độc: tiêu đề HTML hiện như chữ, không chạy; javascript: / http: không thành liên kết; trạng thái lạ hiện nguyên văn', evil.xss === 0 && evil.imgs === 0 && evil.links === 0 && evil.title.startsWith('<img') && evil.badge === 'trang-thai-moi', JSON.stringify(evil));
 
+  // N1 + N2 + N11: chuỗi dài không dấu cách, giờ thiếu múi giờ, trạng thái sai kiểu
+  const LONG = (c, n) => c.repeat(n);
+  await emu.set(`channelBoards/${K1}`, board(K1, lan.uid, {
+    machineName: LONG('M', 80),
+    version: LONG('9', 20),
+    mode: LONG('m', 20),
+    channels: [{ id: 'kenh-dai', name: LONG('K', 80), platform: LONG('p', 30) }],
+    posts: [
+      { id: 'n2', channel: 'kenh-dai', title: LONG('T', 120), kind: LONG('k', 30), images: 2, scheduledAt: '2026-12-14T09:00:00', status: 5, postedAt: '', url: '', note: LONG('N', 200) },
+      { id: 'n2b', channel: 'kenh-dai', title: 'Giờ thiếu giây', kind: 'anh', images: 1, scheduledAt: '2026-12-14T20:30', status: '', postedAt: '', url: '', note: '' },
+    ],
+  }));
+  await p1.click('#acc-refresh');
+  await p1.waitForFunction(() => document.querySelectorAll('.ch-post').length === 2 && document.querySelector('.ch-post .ch-post-title')?.textContent.startsWith('TTTT'), null, { timeout: 15000 });
+  await p1.waitForTimeout(200);
+  await noOverflow(p1, 'N1. tên máy 80 ký tự liền (cắt còn 60), bản / chế độ / tên kênh / tiêu đề / ghi chú dài không dấu cách');
+  const n2 = await p1.locator('.ch-post').evaluateAll((els) => els.map((e) => [e.querySelector('.ch-post-time').textContent, e.querySelector('.badge').textContent]));
+  check('N2. giờ đăng thiếu múi giờ hiểu là giờ Việt Nam (trình duyệt ở New York): "09:00 14/12/2026", "20:30 14/12/2026"', n2[0][0] === '09:00 14/12/2026' && n2[1][0] === '20:30 14/12/2026', JSON.stringify(n2));
+  check('N11b. trạng thái sai kiểu (số) / rỗng → huy hiệu "Không rõ", không rỗng', n2.every((r) => r[1] === 'Không rõ'), JSON.stringify(n2));
+  await shot(p1, 'xay-kenh-chuoi-dai', `.ch-board[data-key="${K1}"]`);
+
+  // Tài liệu tối thiểu từ trạm bản mới: chỉ {uid, key, product, lastBeat, updatedAt}
+  await emu.set(`channelBoards/${K2}`, { uid: lan.uid, key: K2, product: 'xay-kenh', lastBeat: new Date(Date.now() - 3 * MIN).toISOString(), updatedAt: new Date(Date.now() - 3 * MIN) });
+  await p1.click('#acc-refresh');
+  await p1.waitForSelector(`.ch-board[data-key="${K2}"][data-board="yes"]`, { timeout: 15000 });
+  const b2 = p1.locator(`.ch-board[data-key="${K2}"]`);
+  const b2t = await b2.innerText();
+  check('M1. bảng tối thiểu {uid, key, product, lastBeat, updatedAt}: vẫn có thẻ trạng thái (thiếu "live" → "Đăng thật —", không ghi "Tắt") + "Báo về lần cuối" có giờ, không cảnh báo',
+    (await b2.locator('.ch-facts').count()) === 1 && /Đăng thật\s*—/.test(b2t) && !/Tắt/.test(b2t) && /Báo về lần cuối\s*\d{2}:\d{2} \d{2}\/\d{2}\/\d{4}/.test(b2t) && (await b2.locator('.ch-warn').count()) === 0, b2t.slice(0, 300));
+  check('M2. bảng tối thiểu: lịch bài hiện "Phần mềm chưa gửi lịch bài.", kênh hiện "Chưa có kênh nào.", không có hướng dẫn kích hoạt', /Phần mềm chưa gửi lịch bài\./.test(b2t) && /Chưa có kênh nào\./.test(b2t) && (await b2.locator('.ch-guide').count()) === 0, b2t.slice(0, 300));
+  await shot(p1, 'xay-kenh-bang-toi-thieu', `.ch-board[data-key="${K2}"]`);
+
+  // N3: thiếu updatedAt, lastBeat ở tương lai (đồng hồ PC chạy nhanh) → không tin, có cảnh báo
+  await emu.set(`channelBoards/${K2}`, { uid: lan.uid, key: K2, product: 'xay-kenh', lastBeat: '2099-01-01T00:00:00+07:00' });
+  await p1.click('#acc-refresh');
+  await p1.waitForSelector(`.ch-board[data-key="${K2}"] .ch-warn`, { timeout: 15000 });
+  check('N3. thiếu updatedAt, lastBeat năm 2099 → "Báo về lần cuối —" + cảnh báo chưa báo về', !/2099/.test(await b2.innerText()) && /Báo về lần cuối\s*—/.test(await b2.innerText()));
+  await emu.set(`channelBoards/${K2}`, { uid: lan.uid, key: K2, product: 'xay-kenh', lastBeat: new Date(Date.now() - 3 * MIN).toISOString(), updatedAt: new Date(Date.now() - 3 * MIN) });
+
+  // N7, N8: chữ hướng dẫn / đoạn mở đầu
+  const lead = await p1.locator('[data-view="channel"] .view-lead').innerText();
+  const guideTpl = await p1.locator('#ch-guide-tpl').evaluate((t) => t.content.textContent);
+  check('N7. hướng dẫn không dựa vào chữ "Làm mới" (điện thoại chỉ có biểu tượng): ghi "nút làm mới (biểu tượng mũi tên xoay)"', !/Làm mới/.test(guideTpl) && /nút làm mới \(biểu tượng mũi tên xoay\)/.test(guideTpl), guideTpl.slice(-200));
+  check('N8. đoạn mở đầu: có "đang chạy nội bộ cho Trang ADS-Nolimit, chưa mở cho khách tự nối Trang", không còn "như trước"', /đang chạy nội bộ cho Trang ADS-Nolimit, chưa mở cho khách tự nối Trang của mình/.test(lead) && !/như trước/.test(lead), lead);
+
   // Key & máy: tên sản phẩm từng key + nút mở bảng
   await openSection(p1, '#key-may', 'keys');
   await p1.waitForSelector('#key-list .key-card');
@@ -306,14 +377,15 @@ const keyDoc = (kid, uid, email, extra = {}) => ({
   check('20. nút "Mở bảng theo dõi" chuyển sang #xay-kenh', new URL(p1.url()).hash === '#xay-kenh', p1.url());
 
   // Tiếng Anh: neo #xay-kenh trên trang EN đổi thành #channel-builder; nhãn EN
+  await emu.set(`channelBoards/${K1}`, board(K1, lan.uid));
   await p1.goto(`${BASE}/en/account/#xay-kenh`);
   await p1.waitForSelector('[data-view="channel"]:not([hidden])');
   await p1.waitForSelector('#ch-boards[aria-busy="false"]', { timeout: 15000 });
-  await emu.set(`channelBoards/${K1}`, board(K1, lan.uid));
   await p1.click('#acc-refresh');
   await p1.waitForFunction(() => document.querySelectorAll('.ch-post').length === 6, null, { timeout: 15000 });
   const en = await p1.locator('[data-view="channel"]').innerText();
   check('21. EN: neo đổi thành #channel-builder; nhãn "Posted", "Waiting for your approval", "Approve each post", "Last report"', new URL(p1.url()).hash === '#channel-builder' && /Posted/.test(en) && /Waiting for your approval/.test(en) && /Approve each post/.test(en) && /Last report/.test(en) && !/Đã đăng/.test(en), p1.url());
+  check('21b. EN: bảng tối thiểu hiện "The software has not sent its post schedule yet."; lời mở đầu có "in-house" + "not yet open", không "as before"', /The software has not sent its post schedule yet\./.test(en) && /runs in-house for the ADS-Nolimit Page and is not yet open for customers to connect their own Page/.test(en) && !/as before/.test(en));
   await noOverflow(p1, '22. EN mục Channel Builder');
   await shot(p1, 'xay-kenh-mo-en', '[data-view="channel"]');
 
@@ -357,6 +429,32 @@ const keyDoc = (kid, uid, email, extra = {}) => ({
   await noOverflow(p2, '28. mục bị khóa');
   await shot(p2, 'xay-kenh-khoa', '[data-view="channel"]');
   await audit(p2, '29. mục bị khóa');
+  check('N8b. lời mục bị khóa có "đang chạy nội bộ cho Trang ADS-Nolimit, chưa mở cho khách tự nối Trang"', /đang chạy nội bộ cho Trang ADS-Nolimit, chưa mở cho khách tự nối Trang của mình/.test(lvText), lvText);
+
+  // N5: chỉ có key AI Office (Tuấn) / chỉ có key Xây kênh đã thu hồi (Mai) → mục bị khóa, không truy vấn channelBoards, không lộ bảng
+  for (const [u, name, leak] of [[tuan, 'N5a. chỉ có key AI Office', 'PC văn phòng ADS'], [mai, 'N5b. chỉ có key Xây kênh đã thu hồi (có bảng cũ)', 'MÁY CỦA MAI']]) {
+    const cx = await mkCtx();
+    const px = await cx.newPage();
+    const lx = [];
+    watchConsole(px, lx);
+    const qx = watchQueries(px);
+    await signIn(px, u.email, 'pass-12345', '/tai-khoan/');
+    await openSection(px, '#xay-kenh', 'channel');
+    // chờ mục ngã ngũ: bị khóa HOẶC (nếu lỗi) đã vẽ bảng — để ca trượt rõ ràng thay vì dừng kịch bản
+    await px.waitForSelector('[data-view="channel"] .locked-view, #ch-boards[aria-busy="false"]', { timeout: 15000 }).catch(() => {});
+    await px.waitForTimeout(800);
+    const t = await px.locator('[data-view="channel"]').innerText();
+    check(`${name}: mục bị khóa, menu có khóa, không truy vấn channelBoards, không lộ chữ của bảng`,
+      (await px.locator('[data-view="channel"] .locked-view').count()) === 1 && (await px.locator('.ch-board').count()) === 0 && !(await px.locator('[data-lock="channel"]').evaluate((e) => e.hidden)) && askedBoards(qx).length === 0 && qx.length > 0 && !t.includes(leak),
+      JSON.stringify({ boards: askedBoards(qx).length, q: qx.length }));
+    // Key & máy theo luật mở / khóa sẵn có: có key đang dùng (Tuấn) → hiện key; chỉ có key đã thu hồi (Mai) → mục Key & máy cũng khóa như trước
+    await openSection(px, '#key-may', 'keys');
+    await px.waitForSelector('#key-list .key-card, [data-view="keys"] .locked-view', { timeout: 15000 });
+    const keyCards = await px.locator('#key-list .key-card').count();
+    check(`${name}: Key & máy giữ hành vi cũ (${u === tuan ? 'hiện 2 key AI Office' : 'mục khóa vì không có key đang dùng'})`, u === tuan ? keyCards === 2 : (await px.locator('[data-view="keys"] .locked-view').count()) === 1, String(keyCards));
+    noJsError(lx, name);
+    await cx.close();
+  }
 
   /* =================== QUẢN TRỊ CẤP KEY XÂY KÊNH =================== */
   const ca = await mkCtx();
@@ -368,10 +466,17 @@ const keyDoc = (kid, uid, email, extra = {}) => ({
   const form = a.locator('form.admin-form').first();
   await form.locator('select[name="product"]').waitFor();
   const opts = await form.locator('select[name="product"] option').evaluateAll((os) => os.map((o) => [o.value, o.textContent]));
+  const note = form.locator('.adm-product-note');
+  check('N4a. đang chọn AI Office: không có dòng nhắc', !(await note.isVisible()));
   check('30. ô "Sản phẩm": AI Office / Xây kênh', JSON.stringify(opts) === JSON.stringify([['ai-office', 'AI Office'], ['xay-kenh', 'Xây kênh']]), JSON.stringify(opts));
   await form.locator('select[name="product"]').selectOption('xay-kenh');
   const def = [await form.locator('input[name="plan"]').inputValue(), await form.locator('input[name="maxMachines"]').inputValue()];
   check('31. chọn Xây kênh → gói mặc định "Xây kênh", số máy 1', def[0] === 'Xây kênh' && def[1] === '1', JSON.stringify(def));
+  const noteBox = await note.boundingBox();
+  const btnBox = await form.locator('button[type="submit"]').boundingBox();
+  check('N4b. chọn Xây kênh → dòng nhắc "Sản phẩm không đổi được sau khi cấp" hiện ngay trên nút "Cấp key"',
+    (await note.isVisible()) && /Sản phẩm không đổi được sau khi cấp/.test(await note.innerText()) && noteBox && btnBox && btnBox.y >= noteBox.y + noteBox.height - 1 && btnBox.y - (noteBox.y + noteBox.height) < 40,
+    JSON.stringify({ noteBox, btnBox }));
   await form.locator('input[name="email"]').fill(nam.email);
   await a.waitForSelector(`.adm-item[data-key="${K1}"]`, { timeout: 15000 });
   await shot(a, 'quan-tri-cap-key-xay-kenh', '#adm-view');
@@ -379,6 +484,8 @@ const keyDoc = (kid, uid, email, extra = {}) => ({
   await a.waitForSelector('.adm-issued .auth-alert[data-kind="success"]', { timeout: 15000 });
   const nk = (await emu.all('keys')).filter((k) => k.uid === nam.uid);
   check('32. cấp key Xây kênh cho Nam: keys/{kid}.product = "xay-kenh", gói "Xây kênh", 1 máy', nk.length === 1 && nk[0].product === 'xay-kenh' && nk[0].plan === 'Xây kênh' && nk[0].maxMachines === 1, JSON.stringify(nk));
+  const after = [await form.locator('select[name="product"]').inputValue(), await form.locator('input[name="plan"]').inputValue(), await form.locator('input[name="maxMachines"]').inputValue(), await note.isVisible()];
+  check('N4c. cấp xong: ô Sản phẩm tự về AI Office, gói "AI Office", 1 máy, dòng nhắc ẩn', JSON.stringify(after) === JSON.stringify(['ai-office', 'AI Office', '1', false]), JSON.stringify(after));
   await a.waitForSelector(`.adm-item[data-key="${nk[0]?.id}"]`, { timeout: 15000 });
   check('33. danh sách key hiện Sản phẩm (key mới "Xây kênh", key cũ không có product = "AI Office")',
     /Sản phẩm\s*Xây kênh/.test(await a.locator(`.adm-item[data-key="${nk[0]?.id}"]`).innerText()) && /Sản phẩm\s*AI Office/.test(await a.locator(`.adm-item[data-key="${KAIO}"]`).innerText()));
@@ -398,6 +505,13 @@ const keyDoc = (kid, uid, email, extra = {}) => ({
   await c2.close();
 
   /* =================== TRANG CÔNG KHAI =================== */
+  // N6: bộ dò giá / ngày / "100%" — tự kiểm trước trên các mẫu phải bắt được và các câu sạch không được bắt nhầm
+  const mustCatch = ['199.000đ', '199.000 đ', '199.000 ₫', '199,000 VND', '2 triệu', '1.5tr', '1,5 tr', '500k', '$49', '49$', 'giá 49 USD', 'USD', 'VNĐ', 'tháng 1/2027', 'tháng 12', 'quý 1', 'Quý II', 'Q1 2027', 'January 2027', 'in March', 'năm 2027', 'cuối năm nay', '100%', '100 %', 'trước Tết'];
+  const mustPass = ['Mỗi bài có giờ đăng, kênh, loại bài và số hình.', 'key bản quyền dạng AINO-XXXX-XXXX-XXXX', 'Một bài không bị đăng hai lần.', 'theo giờ Việt Nam (UTC+7)', 'Posting to a YouTube channel.', '3 bước', 'Each post has a time, a channel, a post type and an image count.'];
+  const caught = (txt) => [...PRICE_DATE].some((re) => re.test(txt));
+  const miss = mustCatch.filter((t) => !caught(t));
+  const wrong = mustPass.filter((t) => caught(t));
+  check('N6. bộ dò giá / ngày bắt đủ mẫu và không bắt nhầm câu sạch', miss.length === 0 && wrong.length === 0, JSON.stringify({ miss, wrong }));
   const c3 = await mkCtx();
   const p3 = await c3.newPage();
   const l3 = [];
@@ -415,7 +529,9 @@ const keyDoc = (kid, uid, email, extra = {}) => ({
     const haveSec = await p3.locator('section[aria-labelledby="xk-have"]').innerText().catch(() => '');
     check(`39-${lang}. ${url}: YouTube, TikTok, tự viết bài / tạo ảnh / dựng video nằm trong mục "${lang === 'vi' ? 'Sắp có' : 'Coming soon'}", không nằm trong mục đã có`,
       soonHead === (lang === 'vi' ? 'Sắp có' : 'Coming soon') && /YouTube/.test(soonSec) && /TikTok/.test(soonSec) && (lang === 'vi' ? /dựng video/ : /videos/).test(soonSec) && !/YouTube|TikTok/.test(haveSec), JSON.stringify({ soonHead }));
-    check(`40-${lang}. ${url}: không ghi giá, không "100%", không hứa ngày`, !/100\s*%|\d[\d.,]*\s*(đ|₫|VND|USD)\b|\$\s*\d/.test(body) && !/(ra mắt|launch(es|ing)?)\s+(vào|on|in)\s+\d/i.test(body), body.slice(0, 200));
+    const hits = [...PRICE_DATE].map((re) => (body.match(re) || [])[0]).filter(Boolean);
+    check(`40-${lang}. ${url}: không ghi giá, không "100%", không hứa ngày (dò cả "199.000đ", "2 triệu", "1.5tr", "$", "USD", "tháng 1/2027", "quý 1", "Q1 2027"…)`, hits.length === 0, JSON.stringify(hits));
+    if (lang === 'en') check('N9. EN: "A post is not published twice." (khớp mức chữ bản VI), không "never published twice"', /A post is not published twice\./.test(body) && !/never published twice/i.test(body));
     const alt = await p3.locator('link[rel="alternate"][hreflang]').evaluateAll((ls) => ls.map((l) => [l.hreflang, new URL(l.href).pathname]));
     check(`41-${lang}. ${url}: hreflang vi/en trỏ đúng cặp trang`, alt.some(([h, p]) => h === 'vi' && p === '/phan-mem/xay-kenh/') && alt.some(([h, p]) => h === 'en' && p === '/en/software/channel-builder/'), JSON.stringify(alt));
     await noOverflow(p3, `42-${lang}. ${url}`);
