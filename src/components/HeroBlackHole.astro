@@ -309,7 +309,8 @@ void main(){
       let lastDraw = 0;
       let drewPrev = false;
       let startedAt = 0;
-      let slow = 0;
+      let slowN = 0;
+      let fastN = 0;
       let frames = 0;
       let fastRuns = 0;
       let ups = 0;
@@ -321,16 +322,21 @@ void main(){
         if (!visible || document.hidden || dead || lost) return;
         if (now - lastInput > IDLE_MS) return; // đứng yên; có tương tác thì chạy lại
         // Đo tốc độ bằng khoảng cách tới lần gọi ngay SAU một lần vẽ (máy vẽ không kịp thì lần gọi sau đến trễ).
-        // Bỏ 1 giây đầu sau khi bắt đầu / mở lại thẻ (biên dịch shader, trang đang tải).
+        // Bỏ 1 giây đầu sau khi bắt đầu / mở lại thẻ. Xét theo SỐ khung chậm trong 20 khung chứ không lấy trung bình,
+        // để một lần khựng lẻ (biên dịch shader lần đầu trên Windows có thể mất hơn 1 giây) không làm hạ độ nét oan.
         if (drewPrev && lastRaf && now - startedAt > 1000) {
-          slow += Math.min(now - lastRaf, 1000);
+          const d = now - lastRaf;
+          if (d > 40) slowN++;
+          if (d < 22) fastN++;
           frames++;
           if (frames === 20) {
-            const avg = slow / frames;
-            slow = 0;
+            const isSlow = slowN >= 10;
+            const isFast = fastN >= 18;
+            slowN = 0;
+            fastN = 0;
             frames = 0;
             if (!cv.dataset.bhLock) {
-              if (avg > 45) {
+              if (isSlow) {
                 fastRuns = 0;
                 if (scale > 0.5) {
                   scale = Math.max(0.5, scale * 0.72);
@@ -338,10 +344,11 @@ void main(){
                   dead = true; // đã ở mức thấp nhất mà vẫn chậm: dừng hẳn, giữ khung hiện tại
                   return;
                 }
-              } else if (avg < 22 && scale < scaleMax && ups < 2) {
+              } else if (isFast && scale < scaleMax && ups < 3) {
                 fastRuns++;
-                if (fastRuns >= 8) {
-                  scale = Math.min(scaleMax, scale / 0.85);
+                if (fastRuns >= 6) {
+                  scale = scale / 0.85;
+                  if (scale > scaleMax - 0.06) scale = scaleMax;
                   fastRuns = 0;
                   ups++;
                 }
@@ -366,7 +373,8 @@ void main(){
         if (raf || reduce || dead || lost) return;
         lastRaf = 0;
         drewPrev = false;
-        slow = 0;
+        slowN = 0;
+        fastN = 0;
         frames = 0;
         startedAt = performance.now();
         raf = requestAnimationFrame(loop);
