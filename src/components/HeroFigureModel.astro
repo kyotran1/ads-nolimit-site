@@ -1,6 +1,6 @@
 ---
 /**
- * BẢN THỬ: hình người AI của ADS-Nolimit dựng 3D thật (mô hình GLB dựng bằng Rodin V2 trên Figma Weave từ ảnh riêng
+ * BẢN THỬ: hình người AI của ADS-Nolimit dựng 3D thật (mô hình GLB dựng bằng Rodin V2 trên Figma Weave từ ảnh nhìn thẳng 2K riêng
  * của ADS-Nolimit), đầu quay nhìn theo con trỏ chuột mọi hướng: trái, phải, lên, xuống, chéo.
  * Thân và vai đứng yên; cổ có hai khớp (chân cổ và dưới cằm), khuôn mặt xoay cứng không biến dạng (xoay ngay trong bộ vẽ).
  * Máy tính có chuột: vẽ 3D (three.js chỉ tải khi cần). Điện thoại / máy tính bảng: phát video hình người quay qua quay lại.
@@ -27,8 +27,8 @@ const {
   src = '/media/hinh-nguoi-ai.glb',
   srcLoop = '/media/hinh-nguoi-ai-lap.mp4',
   poster = '/media/hinh-nguoi-ai.webp',
-  neck1 = [0.35, 0.41],
-  neck2 = [0.53, 0.585],
+  neck1 = [0.4, 0.44],
+  neck2 = [0.475, 0.525],
   neckShare = 0.4,
   centerX = 0.7,
 } = Astro.props;
@@ -161,8 +161,8 @@ const {
       const v = Number(box.dataset[k]);
       return Number.isFinite(v) && v > 0 ? v : d;
     };
-    const n1 = [num('neck1a', 0.35), num('neck1b', 0.41)];
-    const n2 = [num('neck2a', 0.53), num('neck2b', 0.585)];
+    const n1 = [num('neck1a', 0.4), num('neck1b', 0.44)];
+    const n2 = [num('neck2a', 0.475), num('neck2b', 0.525)];
     const uniforms = {
       uYaw: { value: 0 },
       uPitch: { value: 0 },
@@ -217,6 +217,16 @@ const {
     const patch = (mat: THREE.Material) => {
       mat.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, uniforms);
+        // kính mắt vô cực và các điểm sáng (vùng màu đậm trên giáp trắng) tự phát sáng nhẹ
+        sh.fragmentShader = sh.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+           {
+             float adsMx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+             float adsMn = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+             totalEmissiveRadiance += diffuseColor.rgb * smoothstep(0.30, 0.55, adsMx - adsMn) * 0.8;
+           }`,
+        );
         sh.vertexShader = sh.vertexShader
           .replace('#include <common>', '#include <common>\n' + GL_HEAD)
           .replace(
@@ -275,7 +285,7 @@ const {
         const hy = r.top + ((1 - head.y) / 2) * r.height;
         const reach = Math.max(window.innerWidth, window.innerHeight) * 0.24;
         goal.yaw = THREE.MathUtils.clamp(Math.atan2(e.clientX - hx, reach), -0.9, 0.9);
-        goal.pitch = THREE.MathUtils.clamp(Math.atan2(e.clientY - hy, reach), -0.5, 0.5);
+        goal.pitch = THREE.MathUtils.clamp(Math.atan2(e.clientY - hy, reach), -0.4, 0.4);
         lastMove = performance.now();
         draw = true;
       },
