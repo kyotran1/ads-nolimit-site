@@ -5,7 +5,7 @@
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
 import HeroLoop from '../components/HeroLoop.astro';
-import HeroFigureVideo from '../components/HeroFigureVideo.astro';
+import HeroFigureModel from '../components/HeroFigureModel.astro';
 import ChatDemo from '../components/ChatDemo.astro';
 import System3D from '../components/System3D.astro';
 import type { ChatMessage } from '../components/ChatDemo.astro';
@@ -321,10 +321,10 @@ const faq = getFaq(lang);
 ---
 
 <BaseLayout title={copy.title} description={copy.description} lang={lang}>
-  <!-- 1. Hero (BẢN THỬ mẫu trắng): tiêu đề tự gõ, nút chọn dịch vụ, hình người AI nhìn theo chuột (video riêng) -->
+  <!-- 1. Hero (BẢN THỬ mẫu trắng): tiêu đề tự gõ, nút chọn dịch vụ, hình người AI 3D nhìn theo chuột mọi hướng (mô hình riêng) -->
   <section class="hero hero--lab">
     <div class="lab-stage">
-    <HeroFigureVideo />
+    <HeroFigureModel />
     <div class="container lab-grid">
       <div class="hero-copy">
         <NewsBadge lang={lang} />
