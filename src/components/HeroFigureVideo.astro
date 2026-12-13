@@ -1,0 +1,79 @@
+---
+/**
+ * BẢN THỬ: hình người nhìn theo chuột bằng đúng kỹ thuật của mẫu Chủ tịch gửi: một video quay hình người xoay đầu,
+ * rê chuột ngang thì "tua" video tới / lui (máy tính); điện thoại thì video tự phát lặp lại.
+ * Video hiện trỏ thẳng tới tệp của mẫu (đường dẫn trong lời nhắc Chủ tịch dán). CHỈ DÙNG ĐỂ XEM THỬ:
+ * trước khi lên web thật phải xác minh điều khoản sử dụng, hoặc thay bằng video riêng của ADS-Nolimit (đổi `src`).
+ */
+interface Props {
+  src?: string;
+}
+const {
+  src = 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260601_110537_3a579fa0-7bbc-4d94-9d25-0e816c7840f5.mp4',
+} = Astro.props;
+---
+
+<div class="figv" aria-hidden="true">
+  <video data-figure-video muted playsinline preload="auto" src={src}></video>
+</div>
+
+<style>
+  .figv {
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .figv video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 100% 12%;
+  }
+</style>
+
+<script>
+  const v = document.querySelector<HTMLVideoElement>('[data-figure-video]');
+  if (v) {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const desktop = () => window.innerWidth >= 1024 && !window.matchMedia('(pointer: coarse)').matches;
+    let target = 0;
+    let prevX: number | null = null;
+    let seeking = false;
+    // chỉ đặt thời điểm mới khi lần tua trước đã xong → tua mượt, không dồn lệnh
+    const seek = () => {
+      if (seeking || !v.duration || Math.abs(v.currentTime - target) < 0.01) return;
+      seeking = true;
+      v.currentTime = target;
+    };
+    v.addEventListener('seeked', () => {
+      seeking = false;
+      seek();
+    });
+    v.addEventListener('loadedmetadata', () => {
+      if (desktop() || reduce) {
+        target = v.duration * 0.5; // bắt đầu ở giữa: hình người nhìn thẳng
+        seek();
+      }
+    });
+    if (!reduce) {
+      window.addEventListener(
+        'pointermove',
+        (e) => {
+          if (!desktop() || e.pointerType !== 'mouse' || !v.duration) return;
+          if (prevX !== null) {
+            target = Math.max(0, Math.min(v.duration - 0.05, target + ((e.clientX - prevX) / window.innerWidth) * 0.8 * v.duration));
+            seek();
+          }
+          prevX = e.clientX;
+        },
+        { passive: true },
+      );
+      // điện thoại / máy tính bảng: không tua được bằng chuột → tự phát, lặp lại
+      if (!desktop()) {
+        v.loop = true;
+        v.autoplay = true;
+        v.play().catch(() => {});
+      }
+    }
+  }
+</script>

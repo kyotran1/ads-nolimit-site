@@ -5,7 +5,7 @@
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
 import HeroLoop from '../components/HeroLoop.astro';
-import HeroFigure3D from '../components/HeroFigure3D.astro';
+import HeroFigureVideo from '../components/HeroFigureVideo.astro';
 import ChatDemo from '../components/ChatDemo.astro';
 import System3D from '../components/System3D.astro';
 import type { ChatMessage } from '../components/ChatDemo.astro';
@@ -323,6 +323,8 @@ const faq = getFaq(lang);
 <BaseLayout title={copy.title} description={copy.description} lang={lang}>
   <!-- 1. Hero (BẢN THỬ mẫu trắng): tiêu đề tự gõ, nút chọn dịch vụ, vòng vô cực 3D xoay theo chuột -->
   <section class="hero hero--lab">
+    <div class="lab-stage">
+    <HeroFigureVideo />
     <div class="container lab-grid">
       <div class="hero-copy">
         <NewsBadge lang={lang} />
@@ -354,9 +356,7 @@ const faq = getFaq(lang);
         </div>
       </div>
 
-      <div class="lab-art">
-        <HeroFigure3D />
-      </div>
+    </div>
     </div>
 
     <div class="container hero-grid lab-under">
@@ -687,7 +687,7 @@ const faq = getFaq(lang);
   }
   /* ---------- Hero BẢN THỬ mẫu trắng ---------- */
   .hero--lab {
-    padding-top: clamp(2rem, 1rem + 3vw, 4rem);
+    padding-top: 0;
     background: none;
     border-bottom-color: var(--line);
   }
@@ -704,35 +704,54 @@ const faq = getFaq(lang);
     background: none;
   }
   .hero--lab h1 {
-    font-size: clamp(2.4rem, 1.5rem + 3.6vw, 4rem);
+    font-size: clamp(2.1rem, 1.5rem + 2.2vw, 3.1rem);
   }
-  .lab-art :global(.fig) {
+  /* sân khấu: video hình người làm nền (máy tính: phủ kín, neo góc phải dưới; điện thoại: nằm dưới nội dung) */
+  .lab-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  .lab-stage :global(.figv) {
+    order: 2;
     width: 100%;
     aspect-ratio: 1 / 1;
-    max-height: 22rem;
+    max-height: 26rem;
+  }
+  .lab-stage .lab-grid {
+    width: 100%;
+    padding-bottom: 1.5rem;
   }
   @media (min-width: 1024px) {
-    .lab-grid {
-      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-      align-items: center;
-      gap: 2rem;
-      min-height: min(40rem, calc(100vh - 9rem));
+    .lab-stage {
+      display: block;
+      min-height: calc(100vh - 4.5rem);
     }
-    .lab-art :global(.fig) {
+    .lab-stage :global(.figv) {
+      position: absolute;
+      inset: 0;
       aspect-ratio: auto;
-      height: min(40rem, calc(100vh - 7rem));
-      align-self: end;
       max-height: none;
-      /* cho hình tràn nhẹ ra mép phải như video nền của mẫu */
-      width: calc(100% + 4rem);
+    }
+    .lab-stage .lab-grid {
+      position: relative;
+      z-index: 1;
+      grid-template-columns: minmax(0, 36rem);
+      min-height: calc(100vh - 4.5rem);
+      align-content: center;
+      padding-block: 2rem;
     }
   }
   .hero--lab h1 {
-    max-width: 11em;
+    max-width: 12.5em;
     white-space: pre-wrap;
   }
   .hero--lab .hero-lead {
-    margin: 1.25rem 0 1.75rem;
+    margin: 0.9rem 0 1.25rem;
+    font-size: var(--step-0);
+  }
+  .hero--lab :global(.news-pill) {
+    margin-bottom: 0.75rem;
   }
   :global(.tw-rest) {
     visibility: hidden;
@@ -753,7 +772,7 @@ const faq = getFaq(lang);
   }
 
   .svc-title {
-    font-size: var(--step-2);
+    font-size: var(--step-1);
     font-weight: 600;
     letter-spacing: -0.02em;
     color: var(--text);
@@ -765,15 +784,15 @@ const faq = getFaq(lang);
   .svc-pills {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
-    margin-top: 1.25rem;
+    gap: 0.5rem;
+    margin-top: 0.85rem;
   }
   .svc-pill {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    min-height: 48px;
-    padding: 0.6rem 1.25rem;
+    min-height: 44px;
+    padding: 0.5rem 1.1rem;
     border-radius: 999px;
     border: 1px solid var(--line-strong);
     background: var(--surface);
@@ -812,8 +831,8 @@ const faq = getFaq(lang);
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem 1.25rem;
-    margin-top: 1.25rem;
-    padding: 0.9rem 1rem 0.9rem 1.25rem;
+    margin-top: 0.9rem;
+    padding: 0.6rem 0.7rem 0.6rem 1.1rem;
     border: 1px solid var(--line);
     border-radius: 20px;
     background: var(--bg-deep);
