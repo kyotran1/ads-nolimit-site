@@ -105,12 +105,12 @@ vec4 disk(vec3 q, vec3 v){
   float r = length(q.xz);
   if (r < RIN * 0.9 || r > uRout) return vec4(0.0);
   float a = atan(q.z, q.x);
-  float w = 1.5 * pow(r, -1.5);                 // quay vừa phải: thấy rõ đang chuyển động, trong nhanh hơn ngoài
+  float w = 3.2 * pow(r, -1.5);                 // quay nhanh, thấy rõ ngay (Chủ tịch chọn 13/12): trong nhanh hơn ngoài
   // hai pha thời gian hòa vào nhau để vệt sáng không bị xoắn mãi
-  const float T = 44.0;
+  const float T = 24.0;
   float t1 = mod(uT, T), t2 = mod(uT + 0.5 * T, T);
   float w1 = 1.0 - abs(2.0 * t1 / T - 1.0);
-  float n = mix(streaks(a - w * t2 - 0.20 * uT, r, 17.0), streaks(a - w * t1 - 0.20 * uT, r, 0.0), w1);
+  float n = mix(streaks(a - w * t2 - 0.42 * uT, r, 17.0), streaks(a - w * t1 - 0.42 * uT, r, 0.0), w1);
 
   float prof = pow(RIN / r, 1.55) * smoothstep(RIN * 0.9, RIN * 1.12, r) * (1.0 - smoothstep(uRout * 0.55, uRout, r));
   float I = prof * (0.25 + 2.3 * n * n * n + 0.6 * n);

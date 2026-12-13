@@ -329,7 +329,7 @@ Lớp CSS có sẵn trong `src/styles/global.css` — dùng lại, không viết
 
 ### Hình đầu trang chủ: hố đen 3D
 
-- Phần đầu trang chủ dùng thành phần `HeroBlackHole` (`tone="orange"`): hố đen dựng bằng WebGL, không ảnh, không video, không thư viện. Đĩa quay vừa phải (nhìn là thấy đang chuyển động); sao nền ba lớp trôi chậm và nhấp nháy.
+- Phần đầu trang chủ dùng thành phần `HeroBlackHole` (`tone="orange"`): hố đen dựng bằng WebGL, không ảnh, không video, không thư viện. Đĩa quay nhanh, nhìn là thấy ngay đang chuyển động (tốc độ Chủ tịch chọn ngày 13/12); sao nền ba lớp trôi chậm và nhấp nháy.
 - Đây là điểm nhấn chính của phần đầu trang chủ (trang chủ còn mô hình 3D "Hệ thống làm việc thế nào" ở giữa trang, có vài hoạt ảnh nhỏ lặp lại và xoay theo thao tác của người dùng). Không thêm hình động lớn nào khác, không đặt hố đen ở trang khác khi chưa có lời Chủ tịch.
 - Hố đen là NGOẠI LỆ duy nhất của quy tắc "không chạy lặp vô hạn ở vùng đọc chữ": nó nằm phía trên chữ, quay chậm, và tự đứng yên khi lâu không có tương tác (điện thoại 90 giây, máy tính 5 phút).
 - Tông cam của hố đen chỉ dùng trong hình này; nút, liên kết và điểm nhấn giao diện vẫn theo màu logo.
