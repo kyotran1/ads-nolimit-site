@@ -2,7 +2,7 @@
 /**
  * BẢN THỬ: hình người AI của ADS-Nolimit dựng 3D thật (mô hình GLB dựng bằng Rodin V2 trên Figma Weave từ ảnh riêng
  * của ADS-Nolimit), đầu quay nhìn theo con trỏ chuột mọi hướng: trái, phải, lên, xuống, chéo.
- * Thân và vai đứng yên; chỉ phần trên cổ xoay, vùng cổ uốn dần cho liền mạch (xoay ngay trong bộ vẽ, không cần khung xương).
+ * Thân và vai đứng yên; cổ có hai khớp (chân cổ và dưới cằm), khuôn mặt xoay cứng không biến dạng (xoay ngay trong bộ vẽ).
  * Máy tính có chuột: vẽ 3D (three.js chỉ tải khi cần). Điện thoại / máy tính bảng: phát video hình người quay qua quay lại.
  * Không vẽ được 3D: dùng video. Bật giảm chuyển động: chỉ hiện ảnh tĩnh.
  * Mọi tệp tự lưu trên web mình (public/media/), không trỏ máy chủ ngoài.
@@ -14,10 +14,12 @@ interface Props {
   srcLoop?: string;
   /** ảnh tĩnh hiện trước khi mô hình tải xong */
   poster?: string;
-  /** độ cao (0–1 của chiều cao mô hình) nơi cổ bắt đầu uốn; cũng là điểm xoay */
-  neckLow?: number;
-  /** độ cao (0–1) mà từ đó trở lên xoay trọn theo đầu */
-  neckHigh?: number;
+  /** dải khớp cổ dưới (0–1 của chiều cao mô hình): chân cổ */
+  neck1?: [number, number];
+  /** dải khớp cổ trên: ngay dưới cằm; từ đây trở lên (cả khuôn mặt) xoay cứng */
+  neck2?: [number, number];
+  /** phần góc quay do khớp dưới gánh (0–1) */
+  neckShare?: number;
   /** vị trí ngang của bức tượng trong khung (0–1 của bề rộng khung) */
   centerX?: number;
 }
@@ -25,8 +27,9 @@ const {
   src = '/media/hinh-nguoi-ai.glb',
   srcLoop = '/media/hinh-nguoi-ai-lap.mp4',
   poster = '/media/hinh-nguoi-ai.webp',
-  neckLow = 0.4,
-  neckHigh = 0.56,
+  neck1 = [0.35, 0.41],
+  neck2 = [0.53, 0.585],
+  neckShare = 0.4,
   centerX = 0.7,
 } = Astro.props;
 ---
@@ -37,8 +40,11 @@ const {
   data-figure-model
   data-src={src}
   data-src-loop={srcLoop}
-  data-neck-low={neckLow}
-  data-neck-high={neckHigh}
+  data-neck1a={neck1[0]}
+  data-neck1b={neck1[1]}
+  data-neck2a={neck2[0]}
+  data-neck2b={neck2[1]}
+  data-neck-share={neckShare}
   data-center-x={centerX}>
   <img class="figm-layer figm-poster" src={poster} alt="" decoding="async" />
   <video class="figm-layer figm-video" muted playsinline loop preload="none" disablepictureinpicture></video>
@@ -149,17 +155,25 @@ const {
     model.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z));
     model.updateMatrixWorld(true);
 
-    const low = Number(box.dataset.neckLow) || 0.4;
-    const high = Number(box.dataset.neckHigh) || 0.56;
+    // hai khớp cổ như người thật: khớp dưới (chân cổ) xoay một phần, khớp trên (dưới cằm) xoay phần còn lại.
+    // chỗ uốn chỉ nằm trong phần cổ máy móc; toàn bộ khuôn mặt và đầu xoay cứng, không biến dạng.
+    const num = (k: string, d: number) => {
+      const v = Number(box.dataset[k]);
+      return Number.isFinite(v) && v > 0 ? v : d;
+    };
+    const n1 = [num('neck1a', 0.35), num('neck1b', 0.41)];
+    const n2 = [num('neck2a', 0.53), num('neck2b', 0.585)];
     const uniforms = {
       uYaw: { value: 0 },
       uPitch: { value: 0 },
-      uLow: { value: low },
-      uHigh: { value: high },
-      uPivot: { value: new THREE.Vector3(0, low, 0) },
+      uN1: { value: new THREE.Vector2(n1[0], n1[1]) },
+      uN2: { value: new THREE.Vector2(n2[0], n2[1]) },
+      uP1: { value: new THREE.Vector3(0, (n1[0] + n1[1]) / 2, 0) },
+      uP2: { value: new THREE.Vector3(0, (n2[0] + n2[1]) / 2, 0) },
+      uShare: { value: num('neckShare', 0.4) },
     };
 
-    // điểm xoay = tâm cổ: trung bình các đỉnh nằm trong dải cổ
+    // tâm cổ (theo chiều ngang và chiều sâu): trung bình các đỉnh giữa hai khớp, gần trục giữa
     {
       const v = new THREE.Vector3();
       let sx = 0, sz = 0, n = 0;
@@ -169,47 +183,52 @@ const {
         const pa = m.geometry.attributes.position;
         for (let i = 0; i < pa.count; i += 3) {
           v.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld);
-          if (v.y > low && v.y < (low + high) / 2) {
+          if (v.y > n1[1] && v.y < n2[0] && Math.abs(v.x) < 0.12) {
             sx += v.x;
             sz += v.z;
             n++;
           }
         }
       });
-      if (n) uniforms.uPivot.value.set(sx / n, low, sz / n);
+      if (n) {
+        uniforms.uP1.value.x = uniforms.uP2.value.x = sx / n;
+        uniforms.uP1.value.z = uniforms.uP2.value.z = sz / n;
+      }
     }
 
-    // xoay phần trên cổ ngay trong bộ vẽ, theo độ cao (hệ tọa độ thế giới)
+    const GL_HEAD = `
+      uniform float uYaw; uniform float uPitch; uniform vec2 uN1; uniform vec2 uN2;
+      uniform vec3 uP1; uniform vec3 uP2; uniform float uShare;
+      mat3 adsRot(float k){
+        float y = uYaw * k, p = uPitch * k;
+        float cy = cos(y), sy = sin(y), cp = cos(p), sp = sin(p);
+        mat3 ry = mat3(cy,0.,-sy, 0.,1.,0., sy,0.,cy);
+        mat3 rx = mat3(1.,0.,0., 0.,cp,sp, 0.,-sp,cp);
+        return ry * rx;
+      }
+      vec3 adsPose(vec3 wp, out mat3 R){
+        float w1 = smoothstep(uN1.x, uN1.y, wp.y), w2 = smoothstep(uN2.x, uN2.y, wp.y);
+        mat3 R1 = adsRot(uShare * w1), R1f = adsRot(uShare), R2 = adsRot((1. - uShare) * w2);
+        vec3 p1 = uP1 + R1 * (wp - uP1);
+        vec3 P2 = uP1 + R1f * (uP2 - uP1);
+        R = R2 * R1;
+        return P2 + R2 * (p1 - P2);
+      }`;
     const patch = (mat: THREE.Material) => {
       mat.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, uniforms);
         sh.vertexShader = sh.vertexShader
-          .replace(
-            '#include <common>',
-            `#include <common>
-             uniform float uYaw; uniform float uPitch; uniform float uLow; uniform float uHigh; uniform vec3 uPivot;
-             mat3 adsRot(float w){
-               float y = uYaw * w, p = uPitch * w;
-               float cy = cos(y), sy = sin(y), cp = cos(p), sp = sin(p);
-               mat3 ry = mat3(cy,0.,-sy, 0.,1.,0., sy,0.,cy);
-               mat3 rx = mat3(1.,0.,0., 0.,cp,sp, 0.,-sp,cp);
-               return ry * rx;
-             }
-             float adsW(vec3 p){ return smoothstep(uLow, uHigh, (modelMatrix * vec4(p,1.)).y); }`,
-          )
+          .replace('#include <common>', '#include <common>\n' + GL_HEAD)
           .replace(
             '#include <beginnormal_vertex>',
             `#include <beginnormal_vertex>
-             objectNormal = adsRot(adsW(position)) * objectNormal;`,
+             { mat3 R; adsPose((modelMatrix * vec4(position,1.)).xyz, R); objectNormal = R * objectNormal; }`,
           )
           .replace(
             '#include <begin_vertex>',
             `#include <begin_vertex>
-             {
-               vec3 wp = (modelMatrix * vec4(transformed,1.)).xyz;
-               wp = uPivot + adsRot(adsW(position)) * (wp - uPivot);
-               transformed = (inverse(modelMatrix) * vec4(wp,1.)).xyz;
-             }`,
+             { mat3 R; vec3 wp = adsPose((modelMatrix * vec4(transformed,1.)).xyz, R);
+               transformed = (inverse(modelMatrix) * vec4(wp,1.)).xyz; }`,
           );
       };
       mat.needsUpdate = true;
@@ -225,7 +244,7 @@ const {
 
     // khung hình: thấy từ ngực tới đỉnh đầu; bức tượng đứng ở vị trí centerX của khung
     const centerX = Number(box.dataset.centerX) || 0.7;
-    const headY = (high + 1) / 2;
+    const headY = (n2[1] + 1) / 2;
     let draw = true;
     const fit = () => {
       const w = box.clientWidth, h = box.clientHeight;
@@ -250,7 +269,7 @@ const {
       'pointermove',
       (e) => {
         if (e.pointerType !== 'mouse') return;
-        head.set(uniforms.uPivot.value.x, headY, 0).project(camera);
+        head.set(uniforms.uP2.value.x, headY, 0).project(camera);
         const r = canvas.getBoundingClientRect();
         const hx = r.left + ((head.x + 1) / 2) * r.width;
         const hy = r.top + ((1 - head.y) / 2) * r.height;
