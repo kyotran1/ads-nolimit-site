@@ -81,20 +81,10 @@
   mask-composite: intersect;
 }
 
+/* 14/12/2026 (Chủ tịch): BỎ vệt sáng / quầng sáng khi rê chuột. Thẻ chỉ còn nổi nhẹ lên. */
 @media (hover: hover) and (pointer: fine) {
-  [data-glow]:hover::after {
-    opacity: 1;
-  }
-  /* Thẻ có viền: nổi nhẹ + quầng tím-xanh dưới thẻ khi rê chuột (v3.1: sáng rõ hơn) */
   [data-glow]:not([data-glow='soft']) {
-    transition:
-      box-shadow 0.35s ease,
-      translate 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
-  }
-  [data-glow]:not([data-glow='soft']):hover {
-    box-shadow:
-      0 22px 50px -28px rgb(124 92 255 / 0.9),
-      0 10px 30px -22px rgb(46 232 154 / 0.55);
+    transition: translate 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
@@ -119,42 +109,13 @@
       box-shadow 0.35s ease;
   }
   [data-tilt]:hover {
-    box-shadow:
-      0 30px 60px -34px rgb(72 0 168 / 0.8),
-      0 20px 40px -30px rgb(0 0 0 / 0.85);
+    box-shadow: 0 20px 40px -30px rgb(0 0 0 / 0.85);
   }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   [data-tilt]:hover {
     transform: perspective(900px) translateY(-3px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
     transition-duration: 0.2s, 0.35s;
-  }
-}
-
-/* ---------- Section: quầng sáng rất nhẹ theo chuột ---------- */
-
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  main > section {
-    position: relative;
-    isolation: isolate;
-  }
-  main > section::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: radial-gradient(
-      46rem circle at var(--mx, 50%) var(--my, 0%),
-      rgb(124 92 255 / 0.1),
-      rgb(0 216 120 / 0.04) 42%,
-      transparent 70%
-    );
-    opacity: 0;
-    transition: opacity 0.6s ease;
-    pointer-events: none;
-  }
-  main > section:hover::before {
-    opacity: 1;
   }
 }
 
