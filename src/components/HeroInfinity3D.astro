@@ -1,0 +1,279 @@
+---
+/**
+ * Hình nền phần đầu trang chủ (bản thử "mẫu trắng"): vòng vô cực 3D bóng như kim loại, mang dải màu logo.
+ * Thay cho video nền của mẫu tham khảo (video đó là tài sản của người khác, không dùng).
+ * - Máy tính: xoay theo chuột ("tua" như mẫu), chỉ vẽ lại khi có thay đổi → gần như không tốn máy khi để yên.
+ * - Điện thoại: tự xoay chậm, tối đa khoảng 30 khung hình/giây, dừng khi khuất màn hình hoặc chuyển thẻ.
+ * - Giảm chuyển động: một khung đứng yên. Không có WebGL / máy vẽ bằng CPU / shader lỗi: hiện logo tĩnh.
+ * Dựng bằng WebGL thuần, không thư viện, không ảnh ngoài logo có sẵn.
+ */
+import { Image } from 'astro:assets';
+import logoMark from '../assets/brand/logo-mark.png';
+---
+
+<div class="inf" aria-hidden="true">
+  <Image src={logoMark} alt="" width={320} densities={[1, 2]} loading="eager" class="inf-fallback" />
+  <canvas data-infinity hidden></canvas>
+</div>
+
+<style>
+  .inf {
+    position: relative;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+  /* bóng mềm dưới vật thể */
+  .inf::after {
+    content: '';
+    position: absolute;
+    left: 14%;
+    right: 14%;
+    bottom: 9%;
+    height: 9%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(var(--ov) / 0.16), transparent);
+    filter: blur(6px);
+  }
+  .inf canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .inf canvas[hidden] {
+    display: none;
+  }
+  .inf :global(.inf-fallback) {
+    width: min(60%, 20rem);
+    height: auto;
+  }
+  .inf:has(canvas:not([hidden])) :global(.inf-fallback) {
+    visibility: hidden;
+  }
+</style>
+
+<script>
+  const VERT = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
+  const FRAG = `
+precision highp float;
+uniform vec2 uRes;
+uniform float uYaw;
+uniform float uPitch;
+
+mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+float sdTorus(vec3 p, float R, float r){ return length(vec2(length(p.xy) - R, p.z)) - r; }
+float smin(float a, float b, float k){ float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+
+// vật thể: hai vòng nghiêng ngược nhau, hòa vào nhau ở giữa → hình vô cực
+vec3 toObj(vec3 p){ p.xz *= rot(uYaw); p.yz *= rot(uPitch); return p; }
+float map(vec3 p){
+  vec3 q = toObj(p);
+  vec3 a = q - vec3(-0.84, 0.0, 0.0); a.yz *= rot(0.46);
+  vec3 b = q - vec3(0.84, 0.0, 0.0);  b.yz *= rot(-0.46);
+  return smin(sdTorus(a, 0.9, 0.275), sdTorus(b, 0.9, 0.275), 0.24);
+}
+vec3 normal(vec3 p){
+  vec2 e = vec2(0.0015, 0.0);
+  return normalize(vec3(map(p + e.xyy) - map(p - e.xyy), map(p + e.yxy) - map(p - e.yxy), map(p + e.yyx) - map(p - e.yyx)));
+}
+// dải màu logo: tím → xanh dương → xanh ngọc → xanh lá
+vec3 brand(float t){
+  vec3 c = mix(vec3(0.42, 0.10, 0.92), vec3(0.16, 0.22, 1.00), smoothstep(0.0, 0.34, t));
+  c = mix(c, vec3(0.08, 0.66, 0.66), smoothstep(0.30, 0.68, t));
+  c = mix(c, vec3(0.00, 0.85, 0.47), smoothstep(0.62, 1.0, t));
+  return c;
+}
+// "phòng chụp" giả: nền sáng dịu + hai hộp đèn, để mặt kim loại có thứ mà phản chiếu
+vec3 env(vec3 r){
+  vec3 c = mix(vec3(0.58, 0.62, 0.70), vec3(1.0), smoothstep(-0.5, 0.7, r.y));
+  c += 1.6 * pow(max(0.0, dot(r, normalize(vec3(0.45, 0.80, -0.40)))), 26.0);
+  c += 0.7 * pow(max(0.0, dot(r, normalize(vec3(-0.75, 0.25, -0.55)))), 10.0);
+  return c;
+}
+
+void main(){
+  float aspect = uRes.x / uRes.y;
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+  float k = max(0.56, 0.84 / aspect);          // khung dọc (điện thoại): lùi máy quay để vừa bề ngang
+  vec3 ro = vec3(0.0, 0.0, -5.2);
+  vec3 rd = normalize(vec3(uv * k, 1.0));
+  float t = 2.6;
+  bool hit = false;
+  for (int i = 0; i < 72; i++){
+    float d = map(ro + rd * t);
+    if (d < 0.0012){ hit = true; break; }
+    t += d * 0.9;
+    if (t > 8.2) break;
+  }
+  if (!hit){ gl_FragColor = vec4(0.0); return; }
+  vec3 p = ro + rd * t;
+  vec3 n = normal(p);
+  vec3 q = toObj(p);
+  vec3 base = brand(clamp((q.x + 2.0) / 4.0, 0.0, 1.0));
+  vec3 l = normalize(vec3(0.5, 0.8, -0.6));
+  float diff = max(0.0, dot(n, l));
+  float fres = pow(1.0 - max(0.0, dot(n, -rd)), 3.0);
+  vec3 refl = reflect(rd, n);
+  vec3 col = base * (0.30 + 0.80 * diff);
+  col = mix(col, env(refl) * mix(base, vec3(1.0), 0.55), 0.38 + 0.50 * fres);
+  col += 0.55 * pow(max(0.0, dot(refl, l)), 48.0);
+  col = pow(clamp(col, 0.0, 1.0), vec3(0.92));
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+  const cv = document.querySelector<HTMLCanvasElement>('[data-infinity]');
+  if (cv) {
+    let soft = false;
+    try {
+      soft = localStorage.getItem('adsnl-bh-soft') === '1'; // khóa thử: cho vẽ bằng CPU trên máy không có card đồ họa
+    } catch (e) {
+      /* bộ nhớ bị chặn */
+    }
+    const gl = cv.getContext('webgl', { antialias: false, alpha: true, failIfMajorPerformanceCaveat: !soft });
+    const hp = gl ? gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT) : null;
+    const info = gl ? gl.getExtension('WEBGL_debug_renderer_info') : null;
+    const renderer = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    const cpu = /swiftshader|llvmpipe|software|basic render/i.test(renderer);
+    if (gl && hp && hp.precision > 0 && (!cpu || soft)) {
+      let uRes: WebGLUniformLocation | null = null;
+      let uYaw: WebGLUniformLocation | null = null;
+      let uPitch: WebGLUniformLocation | null = null;
+      const build = () => {
+        const sh = (type: number, src: string) => {
+          const o = gl.createShader(type);
+          if (!o) return null;
+          gl.shaderSource(o, src);
+          gl.compileShader(o);
+          return o;
+        };
+        const vs = sh(gl.VERTEX_SHADER, VERT);
+        const fs = sh(gl.FRAGMENT_SHADER, FRAG);
+        const prog = gl.createProgram();
+        if (!vs || !fs || !prog) return false;
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          if (!gl.isContextLost()) console.warn('[vo-cuc-3d]', gl.getShaderInfoLog(fs) || gl.getProgramInfoLog(prog));
+          return false;
+        }
+        gl.useProgram(prog);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(prog, 'p');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        uRes = gl.getUniformLocation(prog, 'uRes');
+        uYaw = gl.getUniformLocation(prog, 'uYaw');
+        uPitch = gl.getUniformLocation(prog, 'uPitch');
+        return true;
+      };
+
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const autoplay = () => window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 1024;
+      const MAX_PIXELS = 900000;
+      // dựng dư nét rồi để trình duyệt thu nhỏ → mép vật thể mịn
+      const scale = Math.min(Math.max((window.devicePixelRatio || 1) * 1.5, 1.5), 2);
+      let yaw = -1.1; // bắt đầu lệch, rồi xoay về vị trí nghỉ: một nhịp mở trang
+      let yawTo = 0.45;
+      let pitch = 0.16;
+      let pitchTo = 0.16;
+      let prevX: number | null = null;
+      let raf = 0;
+      let visible = true;
+      let lost = false;
+      let last = 0;
+
+      const draw = () => {
+        if (gl.isContextLost()) return;
+        const b = cv.getBoundingClientRect();
+        const k = Math.min(scale, Math.sqrt(MAX_PIXELS / Math.max(1, b.width * b.height)));
+        const w = Math.max(2, Math.floor(b.width * k));
+        const h = Math.max(2, Math.floor(b.height * k));
+        if (cv.width !== w || cv.height !== h) {
+          cv.width = w;
+          cv.height = h;
+        }
+        gl.viewport(0, 0, w, h);
+        gl.uniform2f(uRes, w, h);
+        gl.uniform1f(uYaw, yaw);
+        gl.uniform1f(uPitch, pitch);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      };
+      const loop = (now: number) => {
+        raf = 0;
+        if (!visible || document.hidden || lost) return;
+        if (now - last < 29) {
+          raf = requestAnimationFrame(loop);
+          return;
+        }
+        const dt = last ? Math.min(now - last, 100) / 1000 : 0.033;
+        last = now;
+        if (autoplay()) yawTo += 0.32 * dt; // điện thoại: tự xoay chậm
+        yaw += (yawTo - yaw) * 0.12;
+        pitch += (pitchTo - pitch) * 0.12;
+        draw();
+        // máy tính: chỉ vẽ tiếp khi còn đang xoay tới đích
+        if (autoplay() || Math.abs(yawTo - yaw) > 0.0015 || Math.abs(pitchTo - pitch) > 0.0015) raf = requestAnimationFrame(loop);
+      };
+      const start = () => {
+        if (raf || reduce || lost) return;
+        last = 0;
+        raf = requestAnimationFrame(loop);
+      };
+
+      cv.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        lost = true;
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+        cv.hidden = true;
+      });
+      cv.addEventListener('webglcontextrestored', () => {
+        if (!build()) return;
+        lost = false;
+        cv.hidden = false;
+        draw();
+        start();
+      });
+
+      if (build()) {
+        cv.hidden = false;
+        cv.dataset.ready = '1';
+        if (reduce) {
+          yaw = yawTo;
+          draw();
+        } else {
+          start();
+          if ('IntersectionObserver' in window) {
+            new IntersectionObserver((es) => {
+              visible = es[es.length - 1].isIntersecting;
+              if (visible) start();
+            }).observe(cv);
+          }
+          document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) start();
+          });
+          // "tua" bằng chuột như mẫu: rê ngang hết bề rộng cửa sổ = xoay khoảng 0,8 vòng
+          window.addEventListener(
+            'pointermove',
+            (e) => {
+              if (e.pointerType !== 'mouse' || autoplay()) return;
+              if (prevX !== null) yawTo += ((e.clientX - prevX) / window.innerWidth) * 0.8 * Math.PI * 2;
+              prevX = e.clientX;
+              pitchTo = 0.16 + (e.clientY / window.innerHeight - 0.5) * 0.5;
+              start();
+            },
+            { passive: true },
+          );
+        }
+        const redraw = () => {
+          if (!raf && !lost) draw();
+        };
+        if ('ResizeObserver' in window) new ResizeObserver(redraw).observe(cv);
+        else window.addEventListener('resize', () => requestAnimationFrame(() => requestAnimationFrame(redraw)));
+      }
+    }
+  }
+</script>

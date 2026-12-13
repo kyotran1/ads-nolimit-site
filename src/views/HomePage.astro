@@ -5,7 +5,7 @@
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
 import HeroLoop from '../components/HeroLoop.astro';
-import HeroBlackHole from '../components/HeroBlackHole.astro';
+import HeroInfinity3D from '../components/HeroInfinity3D.astro';
 import ChatDemo from '../components/ChatDemo.astro';
 import System3D from '../components/System3D.astro';
 import type { ChatMessage } from '../components/ChatDemo.astro';
@@ -67,6 +67,11 @@ const copy = {
       { value: 'Facebook · Google · TikTok', label: 'quảng cáo đa kênh', wide: true },
     ],
     trustLabel: 'Kinh nghiệm và đối tác',
+    svcTitle: 'Bạn cần dịch vụ nào?',
+    svcSub: 'Chọn một hoặc nhiều mục',
+    svcList: ['AI Agent', 'Quảng cáo', 'Tự động hóa', 'Website & phần mềm'],
+    svcEmpty: 'Bấm chọn dịch vụ ở trên, hoặc nhắn thẳng cho ADS-Nolimit.',
+    svcReady: 'Sẵn sàng tư vấn về:',
     painsTitle: 'Ba chỗ đang làm shop mất khách và mất thời gian',
     painsNote: 'Hình và số trong ba khung trên là ví dụ minh họa.',
     softwareLabel: 'Phần mềm của ADS-Nolimit',
@@ -192,6 +197,11 @@ const copy = {
       { value: 'Facebook · Google · TikTok', label: 'multi-channel advertising', wide: true },
     ],
     trustLabel: 'Experience and partners',
+    svcTitle: 'What do you need?',
+    svcSub: 'Select all that apply',
+    svcList: ['AI agents', 'Advertising', 'Automation', 'Website & software'],
+    svcEmpty: 'Pick a service above, or message ADS-Nolimit directly.',
+    svcReady: 'Ready to talk about:',
     painsTitle: 'Three things that cost shops customers and time',
     painsNote: 'The pictures and numbers in the three panels above are illustrative examples.',
     softwareLabel: 'ADS-Nolimit software',
@@ -311,24 +321,45 @@ const faq = getFaq(lang);
 ---
 
 <BaseLayout title={copy.title} description={copy.description} lang={lang}>
-  <!-- 1. Hero -->
-  <section class="hero hero--orbit">
-    <!-- Hố đen 3D dựng bằng WebGL (không ảnh, không video) -->
-    <HeroBlackHole tone="orange" />
-    <div class="container hero-grid">
+  <!-- 1. Hero (BẢN THỬ mẫu trắng): tiêu đề tự gõ, nút chọn dịch vụ, vòng vô cực 3D xoay theo chuột -->
+  <section class="hero hero--lab">
+    <div class="container lab-grid">
       <div class="hero-copy">
         <NewsBadge lang={lang} />
-        <h1>{copy.h1}</h1>
+        <h1 class="tw" data-typewriter aria-label={copy.h1}>{copy.h1}</h1>
         <p class="lead hero-lead">{copy.lead}</p>
-        <div class="btn-row btn-row--stack-mobile">
-          <a class="btn btn-primary" href={copy.primary.href} rel="noopener">
-            <Icon name={copy.primary.icon} />
-            {copy.primary.label}
-          </a>
-          <a class="btn btn-secondary" href={L('/giai-phap-ai-agent/')}>{copy.secondary}</a>
+
+        <div class="svc" data-svc>
+          <p class="svc-title">{copy.svcTitle}</p>
+          <p class="svc-sub">{copy.svcSub}</p>
+          <div class="svc-pills">
+            {
+              copy.svcList.map((name) => (
+                <button type="button" class="svc-pill" aria-pressed="false" data-svc-pill={name}>
+                  <Icon name="check" class="svc-check" />
+                  {name}
+                </button>
+              ))
+            }
+          </div>
+          <div class="svc-banner">
+            <p class="svc-status" aria-live="polite" data-svc-status data-empty={copy.svcEmpty} data-ready={copy.svcReady}>
+              {copy.svcEmpty}
+            </p>
+            <a class="btn btn-primary" href={copy.primary.href} rel="noopener">
+              <Icon name={copy.primary.icon} />
+              {copy.primary.label}
+            </a>
+          </div>
         </div>
       </div>
 
+      <div class="lab-art">
+        <HeroInfinity3D />
+      </div>
+    </div>
+
+    <div class="container hero-grid lab-under">
       <div class="hero-art">
         <HeroLoop lang={lang} wide />
       </div>
@@ -348,6 +379,48 @@ const faq = getFaq(lang);
       </div>
     </div>
   </section>
+
+  <script>
+    // Tiêu đề tự gõ từng chữ (giữ nguyên chỗ, không đẩy bố cục): chữ chưa gõ vẫn chiếm chỗ nhưng ẩn.
+    // Giảm chuyển động / không JS: hiện đủ ngay.
+    const h = document.querySelector<HTMLElement>('[data-typewriter]');
+    if (h && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const full = h.textContent ?? '';
+      const typed = document.createElement('span');
+      const caret = document.createElement('span');
+      const rest = document.createElement('span');
+      caret.className = 'tw-caret';
+      rest.className = 'tw-rest';
+      typed.setAttribute('aria-hidden', 'true');
+      rest.setAttribute('aria-hidden', 'true');
+      rest.textContent = full;
+      h.replaceChildren(typed, caret, rest);
+      let i = 0;
+      window.setTimeout(() => {
+        const id = window.setInterval(() => {
+          i++;
+          typed.textContent = full.slice(0, i);
+          rest.textContent = full.slice(i);
+          if (i >= full.length) {
+            window.clearInterval(id);
+            window.setTimeout(() => caret.remove(), 1600);
+          }
+        }, 38);
+      }, 600);
+    }
+
+    // Nút chọn dịch vụ (chọn nhiều): đổi trạng thái và câu tóm tắt bên dưới.
+    const box = document.querySelector<HTMLElement>('[data-svc]');
+    const status = box?.querySelector<HTMLElement>('[data-svc-status]');
+    box?.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-svc-pill]');
+      if (!b || !status) return;
+      b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+      const picked = [...box.querySelectorAll<HTMLButtonElement>('[data-svc-pill][aria-pressed="true"]')].map((x) => x.dataset.svcPill);
+      status.textContent = picked.length ? `${status.dataset.ready} ${picked.join(', ')}` : (status.dataset.empty ?? '');
+      status.classList.toggle('is-ready', picked.length > 0);
+    });
+  </script>
 
   <!-- 2. Ba nỗi đau -->
   <section class="section" aria-labelledby="pains-title">
@@ -612,6 +685,157 @@ const faq = getFaq(lang);
       transform: translateY(14px);
     }
   }
+  /* ---------- Hero BẢN THỬ mẫu trắng ---------- */
+  .hero--lab {
+    padding-top: clamp(2rem, 1rem + 3vw, 4rem);
+    background: none;
+    border-bottom-color: var(--line);
+  }
+  .lab-grid {
+    position: relative;
+    display: grid;
+    gap: 1.5rem;
+  }
+  .lab-grid .hero-copy {
+    grid-area: auto;
+    min-width: 0;
+  }
+  :global(:root[data-theme='light']) .hero.hero--lab {
+    background: none;
+  }
+  .hero--lab h1 {
+    font-size: clamp(2.4rem, 1.5rem + 3.6vw, 4rem);
+  }
+  .lab-art :global(.inf) {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    max-height: 22rem;
+  }
+  @media (min-width: 1024px) {
+    .lab-grid {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      align-items: center;
+      gap: 2rem;
+      min-height: min(40rem, calc(100vh - 9rem));
+    }
+    .lab-art :global(.inf) {
+      aspect-ratio: auto;
+      height: min(34rem, calc(100vh - 12rem));
+      max-height: none;
+      /* cho hình tràn nhẹ ra mép phải như video nền của mẫu */
+      width: calc(100% + 4rem);
+    }
+  }
+  .hero--lab h1 {
+    max-width: 11em;
+    white-space: pre-wrap;
+  }
+  .hero--lab .hero-lead {
+    margin: 1.25rem 0 1.75rem;
+  }
+  :global(.tw-rest) {
+    visibility: hidden;
+  }
+  :global(.tw-caret) {
+    display: inline-block;
+    width: 2px;
+    height: 1.05em;
+    margin-left: 2px;
+    vertical-align: -0.12em;
+    background: currentColor;
+    animation: tw-blink 1s step-end infinite;
+  }
+  @keyframes tw-blink {
+    50% {
+      opacity: 0;
+    }
+  }
+
+  .svc-title {
+    font-size: var(--step-2);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .svc-sub {
+    margin-top: 0.25rem;
+    color: var(--text-3);
+  }
+  .svc-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1.25rem;
+  }
+  .svc-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 48px;
+    padding: 0.6rem 1.25rem;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease,
+      border-color 0.15s ease;
+  }
+  .svc-pill:hover {
+    background: var(--surface-2);
+  }
+  .svc-pill :global(.svc-check) {
+    width: 0;
+    height: 1.1em;
+    opacity: 0;
+    transition:
+      width 0.2s cubic-bezier(0.3, 1.4, 0.5, 1),
+      opacity 0.15s ease;
+  }
+  .svc-pill[aria-pressed='true'] {
+    background: var(--text);
+    border-color: var(--text);
+    color: var(--bg);
+  }
+  .svc-pill[aria-pressed='true'] :global(.svc-check) {
+    width: 1.1em;
+    opacity: 1;
+  }
+  .svc-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.25rem;
+    margin-top: 1.25rem;
+    padding: 0.9rem 1rem 0.9rem 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--bg-deep);
+  }
+  .svc-status {
+    flex: 1 1 14rem;
+    color: var(--text-3);
+    font-size: var(--step--1);
+  }
+  .svc-status.is-ready {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .lab-under {
+    margin-top: clamp(2.5rem, 2rem + 2vw, 4rem);
+  }
+  @media (min-width: 1024px) {
+    .lab-under {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: 'art' 'trust';
+    }
+  }
+
   /* ---------- Trust row: số liệu + đối tác ---------- */
   .trust {
     grid-area: trust;

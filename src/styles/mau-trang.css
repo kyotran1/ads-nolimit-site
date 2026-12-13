@@ -1,0 +1,167 @@
+/* BẢN THỬ "MẪU TRẮNG" (13/12/2026): áp phong cách mẫu Chủ tịch gửi cho toàn bộ web ở giao diện sáng.
+   Nền trắng, chữ đen, tiêu đề chữ mảnh cỡ lớn, nút viên thuốc màu xanh rêu đậm, thanh đầu trang trong suốt.
+   Chỉ ghi đè lên global.css; giao diện tối giữ nguyên. Chưa lên web thật. */
+
+:root[data-theme='light'] {
+  --bg: #ffffff;
+  --bg-deep: #fafbf9;
+  --footer-bg: #fafbf9;
+  --surface: #ffffff;
+  --surface-2: #f4f6f3;
+  --line: #e7ebe6;
+  --line-strong: #cdd5cc;
+
+  --text: #0b0f0b;
+  --text-2: #4f584f;
+  --text-3: #667366;
+  --text-hi: #000;
+
+  --ov: 11 15 11;
+  --scrim: 255 255 255;
+
+  --green-ink: #2f5d2b;
+  --focus: #1c2e1e;
+  --moss: #1c2e1e; /* màu nút chính của mẫu */
+  --moss-hover: #2b4530;
+
+  --card-bg: var(--surface);
+  --shadow-lg: 0 24px 48px -26px rgb(6 40 20 / 0.22);
+  --shadow-glow: 0 30px 70px -44px rgb(6 40 20 / 0.25);
+  --glow-1: 40 90 50;
+  --glow-2: 10 140 90;
+}
+
+/* ---------- Chữ: tiêu đề mảnh, lớn, khít ---------- */
+:root[data-theme='light'] h1,
+:root[data-theme='light'] h2 {
+  font-weight: 400;
+  letter-spacing: -0.035em;
+}
+:root[data-theme='light'] h1 {
+  font-size: clamp(2.5rem, 1.5rem + 4.4vw, 4.75rem);
+  line-height: 1.08;
+}
+:root[data-theme='light'] h2 {
+  font-size: clamp(1.9rem, 1.3rem + 2.4vw, 3rem);
+  line-height: 1.14;
+}
+:root[data-theme='light'] h3 {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+:root[data-theme='light'] .lead {
+  color: var(--text-2);
+}
+
+/* ---------- Nút: viên thuốc ---------- */
+:root[data-theme='light'] .btn {
+  border-radius: 999px;
+  font-weight: 600;
+  --btn-bg: #fff;
+  --btn-border: var(--line);
+}
+:root[data-theme='light'] .btn:hover {
+  --btn-bg: var(--surface-2);
+  --btn-border: var(--line-strong);
+}
+:root[data-theme='light'] .btn-primary {
+  --btn-bg: var(--moss);
+  --btn-fg: #fff;
+  --btn-border: var(--moss);
+  box-shadow: 0 8px 18px -12px rgb(6 78 59 / 0.45);
+}
+:root[data-theme='light'] .btn-primary:hover {
+  --btn-bg: var(--moss-hover);
+  --btn-border: var(--moss-hover);
+}
+:root[data-theme='light'] .btn-ghost {
+  --btn-bg: transparent;
+  --btn-border: transparent;
+}
+
+/* ---------- Thẻ, dải nền, nhãn ---------- */
+:root[data-theme='light'] .card {
+  border-color: var(--line);
+  border-radius: 24px;
+}
+:root[data-theme='light'] .section--raise {
+  background: var(--bg-deep);
+}
+:root[data-theme='light'] .tag {
+  background: var(--surface-2);
+  border-color: var(--line);
+  color: var(--text-2);
+}
+:root[data-theme='light'] .tag--green {
+  background: #eef4ec;
+  border-color: #cfe0cb;
+  color: #2f5d2b;
+}
+
+/* ---------- Thanh đầu trang: trong suốt, chữ lớn, mục cách nhau bằng dấu phẩy ---------- */
+:root[data-theme='light'] .site-header {
+  background: rgb(255 255 255 / 0.86);
+  border-bottom-color: transparent;
+}
+:root[data-theme='light'] .site-header .brand-name {
+  font-weight: 500;
+  font-size: 1.3125rem;
+  white-space: nowrap;
+  letter-spacing: -0.03em;
+}
+@media (min-width: 1024px) {
+  :root[data-theme='light'] .site-header .nav-list {
+    gap: 0.4rem;
+  }
+  :root[data-theme='light'] .site-header .nav-list > li {
+    display: flex;
+    align-items: baseline;
+  }
+  :root[data-theme='light'] .site-header .nav-list > li:not(:last-child)::after {
+    content: ',';
+    color: var(--text);
+    opacity: 0.4;
+    font-size: 1.0625rem;
+  }
+  :root[data-theme='light'] .site-header .nav-link {
+    font-size: 1.0625rem;
+    font-weight: 400;
+    color: var(--text);
+    padding-inline: 0.2rem;
+    background: none;
+    white-space: nowrap;
+  }
+  :root[data-theme='light'] .site-header .nav-link:hover {
+    opacity: 0.6;
+    background: none;
+  }
+}
+:root[data-theme='light'] .site-header .header-cta {
+  --btn-bg: transparent;
+  --btn-fg: var(--text);
+  --btn-border: transparent;
+  box-shadow: none;
+  padding-inline: 0.25rem;
+  font-size: 1.0625rem;
+  font-weight: 400;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+:root[data-theme='light'] .site-header .header-cta:hover {
+  --btn-bg: transparent;
+  opacity: 0.6;
+}
+
+/* ---------- Chỗ tiêu đề nằm trong khung hẹp (đăng nhập, đăng ký…): giữ cỡ vừa ---------- */
+:root[data-theme='light'] .auth-title,
+:root[data-theme='light'] h1.auth-title,
+:root[data-theme='light'] .acc-head h1 {
+  font-size: clamp(1.6rem, 1.3rem + 1vw, 2rem);
+  line-height: 1.2;
+}
+
+/* ---------- Đầu trang con: nền trắng trơn như mẫu ---------- */
+:root[data-theme='light'] section.page-hero.page-hero {
+  background: none;
+}

@@ -5,6 +5,7 @@ import '@fontsource/be-vietnam-pro/700.css';
 import '@fontsource/be-vietnam-pro/800.css';
 import '../styles/global.css';
 import '../styles/fx.css';
+import '../styles/mau-trang.css'; // BẢN THỬ mẫu trắng
 
 import Seo from '../components/Seo.astro';
 import Header from '../components/Header.astro';
@@ -39,11 +40,14 @@ const { lang = langFromPath(Astro.url.pathname), ...seo } = Astro.props;
     <script is:inline>
       // Giao diện sáng/tối: chạy trong <head>, trước khi trang vẽ, để không bị nháy màu. Mặc định tối; lỗi → tối.
       try {
-        if (localStorage.getItem('adsnl-theme') === 'light') {
+        // BẢN THỬ mẫu trắng: mặc định SÁNG (chỉ tối khi người dùng đã chọn tối)
+        if (localStorage.getItem('adsnl-theme') !== 'dark') {
           document.documentElement.setAttribute('data-theme', 'light');
-          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f6f7fb');
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff');
         }
-      } catch (e) {}
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
     </script>
     <meta name="generator" content={Astro.generator} />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
