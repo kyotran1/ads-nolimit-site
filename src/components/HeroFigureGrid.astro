@@ -1,0 +1,228 @@
+---
+/**
+ * BẢN THỬ: hình người AI của ADS-Nolimit nhìn theo con trỏ chuột mọi hướng (trái, phải, lên, xuống, chéo).
+ * Không dựng lại bức tượng: dùng đúng ảnh thiết kế 2K riêng của ADS-Nolimit, đầu được xoay sẵn ra một lưới ảnh
+ * (mỗi 5 độ ngang và dọc) bằng LivePortrait; trình duyệt chỉ trộn bốn ảnh gần nhất theo vị trí chuột.
+ * Thân và vai là một ảnh nền đứng yên; chỉ vùng đầu được vẽ lại trên canvas.
+ * Máy tính có chuột: cả lưới. Điện thoại / cảm ứng: lưới thưa, tự nhìn quanh, chạm và kéo thì nhìn theo ngón tay.
+ * Bật giảm chuyển động: chỉ hiện ảnh nhìn thẳng. Mọi tệp tự lưu trên web mình (public/media/robot/).
+ */
+import luoi from '../data/robot-luoi.json';
+
+interface Props {
+  dir?: string;
+}
+const { dir = '/media/robot/' } = Astro.props;
+const [tx, ty, tw, th] = luoi.tile;
+const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(4)}%`;
+---
+
+<div
+  class="figv figg"
+  aria-hidden="true"
+  data-figure-grid
+  data-dir={dir}
+  data-pitches={luoi.pitches.join(',')}
+  data-yaws={luoi.yaws.join(',')}
+  style={`--figg-ar: ${luoi.w} / ${luoi.h}`}>
+  <img class="figg-base" src={`${dir}nen.webp`} width={luoi.w} height={luoi.h} alt="" decoding="async" fetchpriority="high" />
+  <canvas
+    class="figg-head"
+    width={tw}
+    height={th}
+    style={`left:${pct(tx, luoi.w)};top:${pct(ty, luoi.h)};width:${pct(tw, luoi.w)};height:${pct(th, luoi.h)}`}></canvas>
+</div>
+
+<style>
+  .figg {
+    position: relative;
+    aspect-ratio: var(--figg-ar);
+    pointer-events: none;
+    user-select: none;
+  }
+  .figg-base {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .figg-head {
+    position: absolute;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+  .figg.is-live .figg-head {
+    opacity: 1;
+  }
+</style>
+
+<script>
+  type Tile = HTMLImageElement;
+
+  const lerpExp = (k: number, dt: number) => 1 - Math.exp(-k * dt);
+  const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+  const key = (p: number, y: number) => `p${p >= 0 ? '+' : '-'}${String(Math.abs(p)).padStart(2, '0')}_y${y >= 0 ? '+' : '-'}${String(Math.abs(y)).padStart(2, '0')}`;
+
+  function setup(root: HTMLElement) {
+    const canvas = root.querySelector<HTMLCanvasElement>('.figg-head');
+    if (!canvas) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dir = root.dataset.dir || '/media/robot/';
+    const allP = (root.dataset.pitches || '').split(',').map(Number);
+    const allY = (root.dataset.yaws || '').split(',').map(Number);
+    const fine = matchMedia('(pointer: fine)').matches && innerWidth >= 1024;
+    // điện thoại / cảm ứng: lưới thưa cho nhẹ (15 ảnh)
+    const P = fine ? allP : allP.filter((p) => p % 10 === 0 && Math.abs(p) <= 10);
+    const Y = fine ? allY : allY.filter((y) => y % 10 === 0);
+    const pMax = Math.max(...P.map(Math.abs));
+    const yMax = Math.max(...Y.map(Math.abs));
+    const W = canvas.width;
+    const H = canvas.height;
+    const rowA = document.createElement('canvas');
+    const rowB = document.createElement('canvas');
+    rowA.width = rowB.width = W;
+    rowA.height = rowB.height = H;
+    const ca = rowA.getContext('2d')!;
+    const cb = rowB.getContext('2d')!;
+
+    const tiles = new Map<string, Tile>();
+    const order: [number, number][] = [];
+    for (const p of P) for (const y of Y) order.push([p, y]);
+    order.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+    let loading = 0;
+    let next = 0;
+    let dirty = true;
+    const pump = () => {
+      while (loading < 4 && next < order.length) {
+        const [p, y] = order[next++];
+        const k = key(p, y);
+        const im = new Image();
+        im.decoding = 'async';
+        im.src = `${dir}dau/${k}.webp`;
+        loading++;
+        im.decode()
+          .then(() => {
+            tiles.set(k, im);
+            dirty = true;
+            if (k === key(0, 0)) root.classList.add('is-live');
+          })
+          .catch(() => {})
+          .finally(() => {
+            loading--;
+            pump();
+          });
+      }
+    };
+    pump();
+
+    // tìm ảnh đã tải gần nhất với một ô lưới (khi ô đó chưa tải xong)
+    const pick = (p: number, y: number): Tile | undefined => {
+      const exact = tiles.get(key(p, y));
+      if (exact) return exact;
+      let best: Tile | undefined;
+      let bd = Infinity;
+      for (const [pp, yy] of order) {
+        const t = tiles.get(key(pp, yy));
+        if (!t) continue;
+        const d = Math.hypot(pp - p, yy - y);
+        if (d < bd) {
+          bd = d;
+          best = t;
+        }
+      }
+      return best;
+    };
+    const cell = (arr: number[], v: number): [number, number, number] => {
+      if (v <= arr[0]) return [arr[0], arr[0], 0];
+      if (v >= arr[arr.length - 1]) return [arr[arr.length - 1], arr[arr.length - 1], 0];
+      let i = 0;
+      while (arr[i + 1] < v) i++;
+      return [arr[i], arr[i + 1], (v - arr[i]) / (arr[i + 1] - arr[i])];
+    };
+    const blend = (c: CanvasRenderingContext2D, a?: Tile, b?: Tile, t = 0) => {
+      if (!a) return false;
+      c.globalAlpha = 1;
+      c.drawImage(a, 0, 0, W, H);
+      if (b && b !== a && t > 0.004) {
+        c.globalAlpha = t;
+        c.drawImage(b, 0, 0, W, H);
+      }
+      return true;
+    };
+    const draw = (pitch: number, yaw: number) => {
+      const [p0, p1, fp] = cell(P, pitch);
+      const [y0, y1, fy] = cell(Y, yaw);
+      if (!blend(ca, pick(p0, y0), pick(p0, y1), fy)) return;
+      ctx.globalAlpha = 1;
+      ctx.drawImage(rowA, 0, 0);
+      if (p1 !== p0 && fp > 0.004 && blend(cb, pick(p1, y0), pick(p1, y1), fy)) {
+        ctx.globalAlpha = fp;
+        ctx.drawImage(rowB, 0, 0);
+      }
+    };
+
+    // đích nhìn: theo con trỏ; không ai rê thì tự nhìn quanh chậm rãi
+    let tp = 0;
+    let ty = 0;
+    let cp = 0;
+    let cy = 0;
+    let lastMove = -1e9;
+    const onPoint = (e: PointerEvent) => {
+      if (!fine && e.pointerType === 'mouse') return;
+      const r = canvas.getBoundingClientRect();
+      if (r.width === 0) return;
+      // tâm nhìn: giữa hai mắt (khoảng 30% chiều cao vùng đầu)
+      const hx = r.left + r.width * 0.5;
+      const hy = r.top + r.height * 0.3;
+      const reach = Math.max(r.height * 1.2, 260);
+      ty = -yMax * Math.tanh((e.clientX - hx) / reach);
+      tp = pMax * Math.tanh((e.clientY - hy) / reach);
+      lastMove = performance.now();
+    };
+    addEventListener('pointermove', onPoint, { passive: true });
+    addEventListener('pointerdown', onPoint, { passive: true });
+
+    let visible = true;
+    new IntersectionObserver((en) => {
+      visible = en.some((x) => x.isIntersecting);
+      if (visible) loop();
+    }).observe(root);
+
+    let raf = 0;
+    let prev = performance.now();
+    let start = prev;
+    const tick = (now: number) => {
+      raf = 0;
+      const dt = Math.min(0.1, (now - prev) / 1000);
+      prev = now;
+      const idle = now - lastMove > 4000;
+      if (idle) {
+        const s = (now - start) / 1000;
+        ty = yMax * 0.7 * Math.sin(s / 3.1);
+        tp = pMax * 0.45 * Math.sin(s / 4.7 + 1.2);
+      }
+      const k = lerpExp(idle ? 1.6 : 6, dt);
+      const np = cp + (tp - cp) * k;
+      const ny = cy + (ty - cy) * k;
+      if (dirty || Math.abs(np - cp) > 0.01 || Math.abs(ny - cy) > 0.01) {
+        cp = np;
+        cy = ny;
+        dirty = false;
+        draw(clamp(cp, -pMax, pMax), clamp(cy, -yMax, yMax));
+      }
+      loop();
+    };
+    function loop() {
+      if (!raf && visible && !document.hidden) raf = requestAnimationFrame(tick);
+    }
+    document.addEventListener('visibilitychange', () => {
+      prev = performance.now();
+      loop();
+    });
+    loop();
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-figure-grid]').forEach(setup);
+</script>

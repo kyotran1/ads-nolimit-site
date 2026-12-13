@@ -5,7 +5,7 @@
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
 import HeroLoop from '../components/HeroLoop.astro';
-import HeroFigureModel from '../components/HeroFigureModel.astro';
+import HeroFigureGrid from '../components/HeroFigureGrid.astro';
 import ChatDemo from '../components/ChatDemo.astro';
 import System3D from '../components/System3D.astro';
 import type { ChatMessage } from '../components/ChatDemo.astro';
@@ -321,10 +321,10 @@ const faq = getFaq(lang);
 ---
 
 <BaseLayout title={copy.title} description={copy.description} lang={lang}>
-  <!-- 1. Hero (BẢN THỬ mẫu trắng): tiêu đề tự gõ, nút chọn dịch vụ, hình người AI 3D nhìn theo chuột mọi hướng (mô hình riêng) -->
+  <!-- 1. Hero (BẢN THỬ mẫu trắng): tiêu đề tự gõ, nút chọn dịch vụ, hình người AI nhìn theo chuột mọi hướng (lưới ảnh từ ảnh thiết kế 2K) -->
   <section class="hero hero--lab">
     <div class="lab-stage">
-    <HeroFigureModel />
+    <HeroFigureGrid />
     <div class="container lab-grid">
       <div class="hero-copy">
         <NewsBadge lang={lang} />
@@ -714,9 +714,11 @@ const faq = getFaq(lang);
   }
   .lab-stage :global(.figv) {
     order: 2;
-    width: 100%;
-    aspect-ratio: 1 / 1;
-    max-height: 26rem;
+    width: min(100%, 24rem);
+    margin-inline: auto;
+    /* nền xám của ảnh tan đều ra mọi phía (vầng sáng tròn, không lộ khung chữ nhật) */
+    -webkit-mask-image: radial-gradient(ellipse 56% 58% at 50% 46%, #000 52%, transparent 100%);
+    mask-image: radial-gradient(ellipse 56% 58% at 50% 46%, #000 52%, transparent 100%);
   }
   .lab-stage .lab-grid {
     width: 100%;
@@ -732,14 +734,20 @@ const faq = getFaq(lang);
       position: absolute;
       inset: auto 0 0 auto;
       width: auto;
-      height: min(100%, 46vw);
-      aspect-ratio: 16 / 9;
+      /* màn thấp mà rộng: cho hình cao quá sân khấu một chút (tràn lên phần lề trên), không bao giờ quá 6rem */
+      height: min(max(100%, 40.5vw), calc(100% + 6rem));
+      margin: 0;
       max-height: none;
       background: none;
-      -webkit-mask-image: linear-gradient(to right, transparent 4%, #000 30%), linear-gradient(to bottom, transparent 0, #000 12%);
+      -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22%), linear-gradient(to bottom, transparent 0, #000 10%, #000 80%, transparent 100%);
       -webkit-mask-composite: source-in;
-      mask-image: linear-gradient(to right, transparent 4%, #000 30%), linear-gradient(to bottom, transparent 0, #000 12%);
+      mask-image: linear-gradient(to right, transparent 0, #000 22%), linear-gradient(to bottom, transparent 0, #000 10%, #000 80%, transparent 100%);
       mask-composite: intersect;
+    }
+    /* giao diện tối: nền xám của ảnh tan dần vào bóng tối như một vùng đèn chiếu quanh hình người */
+    :global(:root:not([data-theme='light'])) .lab-stage :global(.figv) {
+      -webkit-mask-image: radial-gradient(ellipse 60% 62% at 56% 44%, #000 46%, transparent 100%), linear-gradient(to bottom, #000 80%, transparent 100%);
+      mask-image: radial-gradient(ellipse 60% 62% at 56% 44%, #000 46%, transparent 100%), linear-gradient(to bottom, #000 80%, transparent 100%);
     }
     .lab-stage .lab-grid {
       position: relative;
