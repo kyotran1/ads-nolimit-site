@@ -15,7 +15,7 @@ interface Props {
   poster?: string;
   /** thời điểm (0–1 của độ dài video) mà hình người nhìn thẳng */
   front?: number;
-  /** vị trí ngang (0–1 của bề rộng cửa sổ) của cái đầu trên máy tính */
+  /** vị trí ngang (0–1 của bề rộng cửa sổ) của con trỏ mà tại đó hình người nhìn thẳng */
   headX?: number;
 }
 const {
@@ -23,7 +23,7 @@ const {
   srcLoop = '/media/hinh-nguoi-ai-lap.mp4',
   poster = '/media/hinh-nguoi-ai.webp',
   front = 0.5,
-  headX = 0.68,
+  headX = 0.5,
 } = Astro.props;
 ---
 
@@ -43,16 +43,25 @@ const {
 
 <style>
   .figv {
+    position: relative;
     overflow: hidden;
     pointer-events: none;
     background: #f3f5f9;
+  }
+  /* mép dưới tan dần vào nền trang để không lộ đường cắt của video */
+  .figv::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 18%;
+    background: linear-gradient(to bottom, rgb(255 255 255 / 0), var(--bg, #fff));
   }
   .figv video {
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: 100% 10%;
+    object-position: 82% 0;
   }
 </style>
 
@@ -62,7 +71,7 @@ const {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const desktop = () => window.innerWidth >= 1024 && !window.matchMedia('(pointer: coarse)').matches;
     const front = Number(v.dataset.front) || 0.5;
-    const headX = Number(v.dataset.headX) || 0.68;
+    const headX = Number(v.dataset.headX) || 0.5;
 
     if (reduce) {
       // giảm chuyển động: chỉ hiện ảnh tĩnh, không tải video
@@ -99,7 +108,7 @@ const {
         (e) => {
           if (e.pointerType !== 'mouse' || !desktop()) return;
           const x = Math.max(0, Math.min(1, e.clientX / window.innerWidth));
-          // con trỏ ngay tại cái đầu → nhìn thẳng; bên trái đầu → quay trái; bên phải đầu → quay phải
+          // con trỏ ở giữa màn hình → nhìn thẳng; sang trái → quay trái; sang phải → quay phải
           goal = x <= headX ? (x / headX) * front : front + ((x - headX) / (1 - headX)) * (1 - front);
           kick();
         },
