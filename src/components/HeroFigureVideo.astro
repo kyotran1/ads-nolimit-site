@@ -1,7 +1,8 @@
 ---
 /**
  * BẢN THỬ: hình người AI của ADS-Nolimit nhìn theo con trỏ chuột.
- * Kỹ thuật: một video hình người quay đầu từ trái sang phải (mọi khung đều là khung chính nên tua tới / lui mượt).
+ * Kỹ thuật: một video hình người quay đầu 180 độ, từ nhìn hẳn sang trái tới nhìn hẳn sang phải
+ * (ghép từ 2 video cùng xuất phát một khung; mọi khung đều là khung chính nên tua tới / lui mượt).
  * Máy tính: vị trí ngang của con trỏ quyết định thời điểm của video → đầu quay về phía con trỏ.
  * Điện thoại / máy tính bảng: video tự phát, quay qua rồi quay lại, lặp liền mạch.
  * Video và ảnh do ADS-Nolimit tự tạo, lưu ngay trên web mình (public/media/), không trỏ máy chủ ngoài.
@@ -15,15 +16,15 @@ interface Props {
   poster?: string;
   /** thời điểm (0–1 của độ dài video) mà hình người nhìn thẳng */
   front?: number;
-  /** vị trí ngang (0–1 của bề rộng cửa sổ) của con trỏ mà tại đó hình người nhìn thẳng */
+  /** vị trí ngang của cái đầu trong khung video (0–1 của bề rộng video) */
   headX?: number;
 }
 const {
   src = '/media/hinh-nguoi-ai.mp4',
   srcLoop = '/media/hinh-nguoi-ai-lap.mp4',
   poster = '/media/hinh-nguoi-ai.webp',
-  front = 0.5,
-  headX = 0.5,
+  front = 0.552,
+  headX = 0.73,
 } = Astro.props;
 ---
 
@@ -71,7 +72,7 @@ const {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const desktop = () => window.innerWidth >= 1024 && !window.matchMedia('(pointer: coarse)').matches;
     const front = Number(v.dataset.front) || 0.5;
-    const headX = Number(v.dataset.headX) || 0.5;
+    const headX = Number(v.dataset.headX) || 0.73;
 
     if (reduce) {
       // giảm chuyển động: chỉ hiện ảnh tĩnh, không tải video
@@ -116,9 +117,13 @@ const {
         'pointermove',
         (e) => {
           if (e.pointerType !== 'mouse' || !desktop()) return;
-          const x = Math.max(0, Math.min(1, e.clientX / window.innerWidth));
-          // con trỏ ở giữa màn hình → nhìn thẳng; sang trái → quay trái; sang phải → quay phải
-          goal = x <= headX ? (x / headX) * front : front + ((x - headX) / (1 - headX)) * (1 - front);
+          // điểm "nhìn thẳng" nằm giữa tâm màn hình và cái đầu; mép trái màn hình = quay hẳn sang trái, mép phải = quay hẳn sang phải
+          const r = v.getBoundingClientRect();
+          const w = window.innerWidth;
+          const truc = (w * 0.5 + r.left + r.width * headX) / 2;
+          const lech = e.clientX - truc;
+          const goc = Math.max(-1, Math.min(1, lech < 0 ? lech / truc : lech / (w - truc))); // -1 … 1 (±90 độ)
+          goal = goc < 0 ? front + goc * front : front + goc * (1 - front);
           kick();
         },
         { passive: true },
