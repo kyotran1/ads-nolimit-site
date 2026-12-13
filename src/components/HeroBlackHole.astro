@@ -5,7 +5,7 @@
  * bóng đen ở giữa, vòng photon mảnh, đĩa bồi tụ bị uốn vòng lên trên và xuống dưới, một bên sáng hơn do hiệu ứng Doppler,
  * và sao nền bị bẻ cong quanh hố đen. Màu đĩa: trắng nóng ở trong → xanh → tím ở ngoài (theo màu logo).
  * - Tiết kiệm máy: tối đa khoảng 30 khung hình/giây, có trần số điểm ảnh, tự hạ độ nét nếu máy chậm (và dừng hẳn nếu vẫn chậm),
- *   dừng vẽ khi ra khỏi màn hình, chuyển thẻ, hoặc sau 60 giây không có tương tác.
+ *   dừng vẽ khi ra khỏi màn hình, chuyển thẻ, hoặc khi lâu không có tương tác (điện thoại 90 giây, máy tính 5 phút).
  * - Giảm chuyển động: vẽ MỘT khung đứng yên.
  * - Không có WebGL, máy không tăng tốc đồ họa, shader lỗi, mất ngữ cảnh, không JS: chỉ còn quầng sáng tĩnh bằng CSS.
  * - `data-bh-lock` trên canvas: khóa độ nét (chỉ dùng khi quay thử).
@@ -105,12 +105,12 @@ vec4 disk(vec3 q, vec3 v){
   float r = length(q.xz);
   if (r < RIN * 0.9 || r > uRout) return vec4(0.0);
   float a = atan(q.z, q.x);
-  float w = 0.85 * pow(r, -1.5);                // quay chậm rãi: trong nhanh hơn ngoài một chút
+  float w = 1.5 * pow(r, -1.5);                 // quay vừa phải: thấy rõ đang chuyển động, trong nhanh hơn ngoài
   // hai pha thời gian hòa vào nhau để vệt sáng không bị xoắn mãi
-  const float T = 64.0;
+  const float T = 44.0;
   float t1 = mod(uT, T), t2 = mod(uT + 0.5 * T, T);
   float w1 = 1.0 - abs(2.0 * t1 / T - 1.0);
-  float n = mix(streaks(a - w * t2 - 0.10 * uT, r, 17.0), streaks(a - w * t1 - 0.10 * uT, r, 0.0), w1);
+  float n = mix(streaks(a - w * t2 - 0.20 * uT, r, 17.0), streaks(a - w * t1 - 0.20 * uT, r, 0.0), w1);
 
   float prof = pow(RIN / r, 1.55) * smoothstep(RIN * 0.9, RIN * 1.12, r) * (1.0 - smoothstep(uRout * 0.55, uRout, r));
   float I = prof * (0.25 + 2.3 * n * n * n + 0.6 * n);
@@ -131,25 +131,27 @@ vec4 disk(vec3 q, vec3 v){
   return vec4(col, alpha);
 }
 
-// một lớp sao: chấm tròn sắc nét, trôi rất chậm và nhấp nháy nhẹ, mỗi ngôi sao một nhịp riêng
-vec3 starLayer(vec2 fc, float cells, vec2 drift, float keep, float size, float seed){
+// một lớp sao: chấm tròn sắc nét, trôi chậm và nhấp nháy, mỗi ngôi sao một nhịp riêng
+vec3 starLayer(vec2 fc, float cells, vec2 drift, float keep, float size, float halo, float seed){
   vec2 uv = fc / uRes.y * cells + drift * uT + seed;
   vec2 g = floor(uv), f = fract(uv) - 0.5;
   float h = hash(g + seed);
-  vec2 o = (vec2(hash(g + 1.3), hash(g + 7.1)) - 0.5) * 0.8;
-  float s = smoothstep(size, 0.0, length(f - o)) * step(keep, h);
-  float base = 0.2 + 0.8 * hash(g + 5.0);
-  // nhấp nháy: phần lớn sao đổi sáng rất khẽ, một số ít "thở" rõ hơn
-  float rate = 0.35 + 1.5 * hash(g + 11.0);
-  float depth = 0.18 + 0.55 * step(0.72, hash(g + 13.0));
+  vec2 o = (vec2(hash(g + 1.3), hash(g + 7.1)) - 0.5) * 0.7;
+  float d = length(f - o);
+  float s = (smoothstep(size, 0.0, d) + halo * smoothstep(size * 2.6, 0.0, d)) * step(keep, h);
+  float base = 0.35 + 0.65 * hash(g + 5.0);
+  // nhấp nháy "dập dìu": sáng lên rồi dịu xuống, chu kỳ khoảng 2–8 giây; khoảng một nửa số sao nháy rõ
+  float rate = 0.8 + 2.4 * hash(g + 11.0);
+  float depth = 0.35 + 0.55 * step(0.5, hash(g + 13.0));
   float tw = 1.0 - depth * (0.5 + 0.5 * sin(uT * rate + TAU * hash(g + 17.0)));
   vec3 tint = mix(mix(vec3(0.72, 0.80, 1.0), vec3(1.0, 0.86, 0.70), uWarm), vec3(1.0), hash(g + 3.0));
   return tint * s * base * tw;
 }
-// sao nền gồm hai lớp xa gần: lớp gần thưa, to và trôi nhanh hơn một chút → có chiều sâu
+// sao nền gồm ba lớp xa gần: lớp gần thưa, to, có quầng và trôi nhanh hơn → có chiều sâu
 vec3 stars(vec2 fc){
-  return starLayer(fc, 13.0, vec2(0.016, 0.004), 0.62, 0.050, 0.0)
-       + starLayer(fc, 24.0, vec2(0.009, 0.002), 0.70, 0.070, 31.7) * 0.55;
+  return starLayer(fc, 13.0, vec2(0.050, 0.012), 0.62, 0.060, 0.0, 0.0)
+       + starLayer(fc, 24.0, vec2(0.028, 0.007), 0.70, 0.080, 0.0, 31.7) * 0.6
+       + starLayer(fc, 6.0, vec2(0.075, 0.018), 0.80, 0.040, 0.28, 77.3) * 1.15;
 }
 
 void main(){
@@ -195,7 +197,7 @@ void main(){
     if (tr < 0.02) break;
   }
   col += tr * glow * mix(vec3(0.16, 0.30, 0.95), vec3(1.0, 0.42, 0.08), uWarm) * 0.11;
-  if (!fell) col += tr * stars(gl_FragCoord.xy) * 0.9;
+  if (!fell) col += tr * stars(gl_FragCoord.xy) * 1.1;
 
   col = 1.0 - exp(-col * 1.15);
   col = pow(col, vec3(0.86));
@@ -230,7 +232,8 @@ void main(){
       const phone = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
       const MAX_PIXELS = 650000; // trần số điểm ảnh dựng mỗi khung
       const FRAME_MS = 29; // trần khoảng 30 khung hình/giây: đĩa quay chậm nên không cần hơn
-      const IDLE_MS = 60000; // không cuộn / chạm / rê chuột trong 60 giây thì đứng yên cho đỡ tốn pin
+      // không cuộn / chạm / rê chuột lâu thì đứng yên cho đỡ tốn pin: điện thoại 90 giây, máy tính 5 phút
+      const IDLE_MS = phone ? 90000 : 300000;
       const WRAP_S = 21600; // quay vòng thời gian mỗi 6 giờ để số thực không mất độ chính xác
       const scaleMax = Math.min(window.devicePixelRatio || 1, phone ? 1.25 : 1.5);
       let scale = scaleMax; // tỉ lệ dựng hình; tự hạ nếu máy chậm, tăng lại nếu máy nhanh
@@ -278,7 +281,7 @@ void main(){
       let tiltY = 0;
       let aimX = 0;
       let aimY = 0;
-      let tNow = 12; // thời gian của khung vừa vẽ (giây)
+      let tNow = 12; // thời gian của khung vừa vẽ (giây); chỉ trôi khi đang vẽ, nên chạy lại sau lúc nghỉ không bị nhảy hình
 
       const size = () => {
         const b = cv.getBoundingClientRect();
@@ -315,7 +318,6 @@ void main(){
       let fastRuns = 0;
       let ups = 0;
       let lastInput = performance.now();
-      const t0 = performance.now();
 
       const loop = (now: number) => {
         raf = 0;
@@ -361,17 +363,19 @@ void main(){
         lastRaf = now;
         drewPrev = false;
         if (now - lastDraw >= FRAME_MS) {
+          const dt = lastDraw ? Math.min(now - lastDraw, 100) : 33;
           lastDraw = now;
           drewPrev = true;
           tiltX += (aimX - tiltX) * 0.04;
           tiltY += (aimY - tiltY) * 0.04;
-          draw(((now - t0) / 1000) % WRAP_S);
+          draw((tNow + dt / 1000) % WRAP_S);
         }
         raf = requestAnimationFrame(loop);
       };
       const start = () => {
         if (raf || reduce || dead || lost) return;
         lastRaf = 0;
+        lastDraw = 0;
         drewPrev = false;
         slowN = 0;
         fastN = 0;
@@ -397,8 +401,9 @@ void main(){
         lost = false;
         cv.hidden = false;
         cv.dataset.ready = '1';
-        if (reduce) draw(12);
-        else start();
+        lastInput = performance.now();
+        draw(reduce ? 12 : tNow);
+        start();
       });
 
       if (!build()) {
@@ -415,14 +420,15 @@ void main(){
               if (visible) start();
             }).observe(cv);
           }
-          document.addEventListener('visibilitychange', () => {
-            if (!document.hidden) start();
-          });
           const wake = () => {
             lastInput = performance.now();
             start();
           };
-          for (const ev of ['scroll', 'pointerdown', 'keydown', 'touchstart']) {
+          // quay lại thẻ / cửa sổ cũng tính là đang xem: chạy lại ngay
+          document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) wake();
+          });
+          for (const ev of ['scroll', 'wheel', 'pointerdown', 'keydown', 'touchstart', 'focus', 'pageshow']) {
             window.addEventListener(ev, wake, { passive: true });
           }
           window.addEventListener(
