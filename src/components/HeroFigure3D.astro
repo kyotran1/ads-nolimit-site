@@ -1,0 +1,323 @@
+---
+/**
+ * Hình nền phần đầu trang chủ (bản thử "mẫu trắng"): tượng bán thân dạng người bằng "kim loại lỏng" xanh đậm,
+ * mặt ánh ngũ sắc theo màu logo, ĐẦU LUÔN QUAY NHÌN THEO CON TRỎ CHUỘT.
+ * Tự dựng bằng WebGL (dò tia trên khối toán học), không dùng video, ảnh hay mô hình 3D của ai.
+ * - Máy tính: đầu quay theo chuột, chỉ vẽ lại khi có thay đổi → để yên thì gần như không tốn máy.
+ * - Điện thoại: đầu tự nhìn quanh chậm rãi, và nhìn theo ngón tay khi chạm; tối đa ~30 khung hình/giây, dừng khi khuất.
+ * - Giảm chuyển động: một khung đứng yên. Không có WebGL / máy vẽ bằng CPU / shader lỗi: hiện logo tĩnh.
+ */
+import { Image } from 'astro:assets';
+import logoMark from '../assets/brand/logo-mark.png';
+---
+
+<div class="fig" aria-hidden="true">
+  <Image src={logoMark} alt="" width={320} densities={[1, 2]} loading="eager" class="fig-fallback" />
+  <canvas data-figure hidden></canvas>
+</div>
+
+<style>
+  .fig {
+    position: relative;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+  .fig {
+    /* tượng bị cắt ở ngực: làm mờ dần mép dưới cho mềm */
+    -webkit-mask: linear-gradient(#000 86%, transparent);
+    mask: linear-gradient(#000 86%, transparent);
+  }
+  .fig canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .fig canvas[hidden] {
+    display: none;
+  }
+  .fig :global(.fig-fallback) {
+    width: min(60%, 20rem);
+    height: auto;
+  }
+  .fig:has(canvas:not([hidden])) :global(.fig-fallback) {
+    visibility: hidden;
+  }
+</style>
+
+<script>
+  const VERT = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
+  const FRAG = `
+precision highp float;
+uniform vec2 uRes;
+uniform float uYaw;    // đầu quay trái / phải
+uniform float uPitch;  // đầu cúi / ngẩng
+
+mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+float smin(float a, float b, float k){ float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+float sdEll(vec3 p, vec3 r){ float k0 = length(p / r); float k1 = length(p / (r * r)); return k0 * (k0 - 1.0) / k1; }
+float sdCap(vec3 p, vec3 a, vec3 b, float r){ vec3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h) - r; }
+
+const vec3 PIVOT = vec3(0.0, 0.05, 0.12);     // khớp cổ: đầu xoay quanh điểm này
+vec3 toHead(vec3 p){ vec3 h = p - PIVOT; h.xz *= rot(-uYaw); h.yz *= rot(uPitch); return h; }
+
+// đầu (mặt hướng về phía -z, tức về phía người xem)
+float sdHead(vec3 h){
+  float d = sdEll(h - vec3(0.0, 0.98, 0.06), vec3(0.76, 0.93, 0.90));            // hộp sọ
+  d = smin(d, sdEll(h - vec3(0.0, 0.52, -0.16), vec3(0.58, 0.66, 0.62)), 0.26);  // mặt + hàm
+  d = smin(d, sdEll(h - vec3(0.0, 0.70, -0.80), vec3(0.10, 0.22, 0.13)), 0.14);  // sống mũi
+  d = smin(d, sdEll(h - vec3(0.0, 0.16, -0.50), vec3(0.20, 0.13, 0.16)), 0.16);  // cằm
+  return d;
+}
+// thân: cổ, vai, ngực (đứng yên)
+float sdBody(vec3 p){
+  float d = sdCap(p, vec3(0.0, 0.30, 0.14), vec3(0.0, -0.90, 0.20), 0.43);                    // cổ
+  d = smin(d, sdEll(p - vec3(0.0, -1.28, 0.24), vec3(1.40, 0.64, 0.68)), 0.50);               // cơ thang
+  d = smin(d, sdCap(p, vec3(-1.55, -1.74, 0.24), vec3(1.55, -1.74, 0.24), 0.64), 0.50);       // vai
+  d = smin(d, sdEll(p - vec3(0.0, -3.05, 0.12), vec3(1.92, 1.75, 0.98)), 0.50);               // ngực
+  return d;
+}
+vec2 map(vec3 p){
+  float a = sdHead(toHead(p) / 1.12) * 1.12;
+  float b = sdBody(p);
+  return vec2(smin(a, b, 0.10), a - b);   // y < 0: điểm thuộc về đầu
+}
+vec3 normal(vec3 p){
+  vec2 e = vec2(0.002, 0.0);
+  return normalize(vec3(map(p + e.xyy).x - map(p - e.xyy).x, map(p + e.yxy).x - map(p - e.yxy).x, map(p + e.yyx).x - map(p - e.yyx).x));
+}
+// "phòng chụp" giả để mặt bóng có thứ mà phản chiếu: nền xanh đêm, hộp đèn trắng phía trên, viền sáng xanh hai bên
+vec3 env(vec3 r){
+  vec3 c = mix(vec3(0.01, 0.02, 0.10), vec3(0.05, 0.12, 0.42), smoothstep(-0.6, 0.9, r.y));
+  c += vec3(0.75, 0.86, 1.0) * 2.3 * pow(max(0.0, dot(r, normalize(vec3(0.35, 0.85, -0.40)))), 18.0);
+  c += vec3(0.30, 0.50, 1.0) * 1.1 * pow(max(0.0, dot(r, normalize(vec3(-0.90, 0.20, -0.30)))), 6.0);
+  c += vec3(0.20, 0.45, 1.0) * 0.9 * pow(max(0.0, dot(r, normalize(vec3(0.95, 0.05, 0.10)))), 5.0);
+  c += vec3(0.55, 0.70, 1.0) * 0.55 * pow(max(0.0, dot(r, normalize(vec3(0.10, 0.95, -0.25)))), 7.0);   // đèn trần rộng, dịu
+  return c;
+}
+// ánh ngũ sắc của mặt: xanh ngọc → xanh dương → tím → hồng, theo màu logo
+vec3 iri(float t){
+  vec3 c = mix(vec3(0.10, 0.95, 0.85), vec3(0.15, 0.40, 1.00), smoothstep(0.00, 0.30, t));
+  c = mix(c, vec3(0.55, 0.20, 1.00), smoothstep(0.25, 0.55, t));
+  c = mix(c, vec3(1.00, 0.30, 0.75), smoothstep(0.50, 0.80, t));
+  c = mix(c, vec3(0.20, 1.00, 0.60), smoothstep(0.80, 1.00, t));
+  return c;
+}
+
+void main(){
+  float aspect = uRes.x / uRes.y;
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+  float k = 0.78 * max(1.0, 0.72 / aspect);
+  vec3 ro = vec3(0.0, -0.10, -6.2);
+  vec3 rd = normalize(vec3(uv * k, 1.0));
+  float t = 3.6;
+  bool hit = false;
+  vec2 m = vec2(0.0);
+  for (int i = 0; i < 80; i++){
+    m = map(ro + rd * t);
+    if (m.x < 0.0015){ hit = true; break; }
+    t += m.x * 0.9;
+    if (t > 9.8) break;
+  }
+  if (!hit){ gl_FragColor = vec4(0.0); return; }
+  vec3 p = ro + rd * t;
+  vec3 n = normal(p);
+  float fres = pow(1.0 - max(0.0, dot(n, -rd)), 2.6);
+  vec3 refl = reflect(rd, n);
+  vec3 base = vec3(0.012, 0.022, 0.095);
+  float diff = max(0.0, dot(n, normalize(vec3(0.35, 0.85, -0.40))));
+  vec3 col = base + vec3(0.015, 0.04, 0.17) * diff + env(refl) * (0.32 + 0.68 * fres);
+  col += vec3(0.25, 0.45, 1.0) * 0.55 * fres;                       // viền xanh quanh khối
+  col += 0.7 * pow(max(0.0, dot(refl, normalize(vec3(0.35, 0.85, -0.40)))), 90.0);
+
+  // mặt ngũ sắc: chỉ ở mặt trước của đầu
+  vec3 h = toHead(p) / 1.12;
+  vec3 nh = n; nh.xz *= rot(-uYaw); nh.yz *= rot(uPitch);          // pháp tuyến trong hệ của đầu
+  float face = smoothstep(0.02, -0.10, m.y)                          // thuộc về đầu
+             * smoothstep(0.28, 0.78, -nh.z)                         // quay về phía trước
+             * smoothstep(0.05, 0.40, h.y) * smoothstep(1.75, 1.20, h.y);
+  float tt = fract(0.55 + h.x * 0.55 + h.y * 0.38 + fres * 0.45 + 0.25 * nh.x);
+  vec3 fc = iri(tt) * (0.55 + 0.75 * pow(max(0.0, -nh.z), 2.0)) + 0.35 * fres;
+  col = mix(col, fc, face * 0.92);
+
+  col = pow(clamp(col, 0.0, 1.0), vec3(0.90));
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+  const cv = document.querySelector<HTMLCanvasElement>('[data-figure]');
+  if (cv) {
+    let soft = false;
+    try {
+      soft = localStorage.getItem('adsnl-bh-soft') === '1'; // khóa thử: cho vẽ bằng CPU trên máy không có card đồ họa
+    } catch (e) {
+      /* bộ nhớ bị chặn */
+    }
+    const gl = cv.getContext('webgl', { antialias: false, alpha: true, failIfMajorPerformanceCaveat: !soft });
+    const hp = gl ? gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT) : null;
+    const info = gl ? gl.getExtension('WEBGL_debug_renderer_info') : null;
+    const renderer = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    const cpu = /swiftshader|llvmpipe|software|basic render/i.test(renderer);
+    if (gl && hp && hp.precision > 0 && (!cpu || soft)) {
+      let uRes: WebGLUniformLocation | null = null;
+      let uYaw: WebGLUniformLocation | null = null;
+      let uPitch: WebGLUniformLocation | null = null;
+      const build = () => {
+        const sh = (type: number, src: string) => {
+          const o = gl.createShader(type);
+          if (!o) return null;
+          gl.shaderSource(o, src);
+          gl.compileShader(o);
+          return o;
+        };
+        const vs = sh(gl.VERTEX_SHADER, VERT);
+        const fs = sh(gl.FRAGMENT_SHADER, FRAG);
+        const prog = gl.createProgram();
+        if (!vs || !fs || !prog) return false;
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          if (!gl.isContextLost()) console.warn('[tuong-3d]', gl.getShaderInfoLog(fs) || gl.getProgramInfoLog(prog));
+          return false;
+        }
+        gl.useProgram(prog);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(prog, 'p');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        uRes = gl.getUniformLocation(prog, 'uRes');
+        uYaw = gl.getUniformLocation(prog, 'uYaw');
+        uPitch = gl.getUniformLocation(prog, 'uPitch');
+        return true;
+      };
+
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const autoplay = () => window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 1024;
+      const MAX_PIXELS = 900000;
+      // dựng dư nét rồi để trình duyệt thu nhỏ → mép vật thể mịn
+      const scale = Math.min(Math.max((window.devicePixelRatio || 1) * 1.5, 1.5), 2);
+      let yaw = 0.75; // mở trang: đầu đang nhìn sang bên rồi quay về phía chữ
+      let yawTo = -0.35;
+      let pitch = 0.0;
+      let pitchTo = 0.06;
+      let tAuto = 0;
+      let touched = 0; // thời điểm chạm gần nhất (điện thoại): tạm ngừng tự nhìn quanh
+      // quay đầu nhìn về phía một điểm trên màn hình
+      const lookAt = (x: number, y: number) => {
+        const b = cv.getBoundingClientRect();
+        const hx = b.left + b.width * 0.5;
+        const hy = b.top + b.height * 0.3;
+        yawTo = Math.max(-1, Math.min(1, (x - hx) / (window.innerWidth * 0.5))) * 0.95;
+        pitchTo = Math.max(-1, Math.min(1, (y - hy) / (window.innerHeight * 0.55))) * 0.42;
+      };
+      let raf = 0;
+      let visible = true;
+      let lost = false;
+      let last = 0;
+
+      const draw = () => {
+        if (gl.isContextLost()) return;
+        const b = cv.getBoundingClientRect();
+        const k = Math.min(scale, Math.sqrt(MAX_PIXELS / Math.max(1, b.width * b.height)));
+        const w = Math.max(2, Math.floor(b.width * k));
+        const h = Math.max(2, Math.floor(b.height * k));
+        if (cv.width !== w || cv.height !== h) {
+          cv.width = w;
+          cv.height = h;
+        }
+        gl.viewport(0, 0, w, h);
+        gl.uniform2f(uRes, w, h);
+        gl.uniform1f(uYaw, yaw);
+        gl.uniform1f(uPitch, pitch);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      };
+      const loop = (now: number) => {
+        raf = 0;
+        if (!visible || document.hidden || lost) return;
+        if (now - last < 29) {
+          raf = requestAnimationFrame(loop);
+          return;
+        }
+        const dt = last ? Math.min(now - last, 100) / 1000 : 0.033;
+        last = now;
+        if (autoplay() && now - touched > 2500) {
+          // điện thoại: tự nhìn quanh chậm rãi
+          tAuto += dt;
+          yawTo = 0.55 * Math.sin(tAuto * 0.55);
+          pitchTo = 0.06 + 0.14 * Math.sin(tAuto * 0.37);
+        }
+        yaw += (yawTo - yaw) * 0.14;
+        pitch += (pitchTo - pitch) * 0.14;
+        draw();
+        // máy tính: chỉ vẽ tiếp khi còn đang xoay tới đích
+        if (autoplay() || Math.abs(yawTo - yaw) > 0.0015 || Math.abs(pitchTo - pitch) > 0.0015) raf = requestAnimationFrame(loop);
+      };
+      const start = () => {
+        if (raf || reduce || lost) return;
+        last = 0;
+        raf = requestAnimationFrame(loop);
+      };
+
+      cv.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        lost = true;
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+        cv.hidden = true;
+      });
+      cv.addEventListener('webglcontextrestored', () => {
+        if (!build()) return;
+        lost = false;
+        cv.hidden = false;
+        draw();
+        start();
+      });
+
+      if (build()) {
+        cv.hidden = false;
+        cv.dataset.ready = '1';
+        if (reduce) {
+          yaw = yawTo;
+          draw();
+        } else {
+          start();
+          if ('IntersectionObserver' in window) {
+            new IntersectionObserver((es) => {
+              visible = es[es.length - 1].isIntersecting;
+              if (visible) start();
+            }).observe(cv);
+          }
+          document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) start();
+          });
+          // đầu luôn nhìn theo con trỏ (máy tính) hoặc ngón tay (điện thoại)
+          window.addEventListener(
+            'pointermove',
+            (e) => {
+              if (e.pointerType !== 'mouse') touched = performance.now();
+              lookAt(e.clientX, e.clientY);
+              start();
+            },
+            { passive: true },
+          );
+          window.addEventListener(
+            'pointerdown',
+            (e) => {
+              if (e.pointerType !== 'mouse') touched = performance.now();
+              lookAt(e.clientX, e.clientY);
+              start();
+            },
+            { passive: true },
+          );
+        }
+        const redraw = () => {
+          if (!raf && !lost) draw();
+        };
+        if ('ResizeObserver' in window) new ResizeObserver(redraw).observe(cv);
+        else window.addEventListener('resize', () => requestAnimationFrame(() => requestAnimationFrame(redraw)));
+      }
+    }
+  }
+</script>

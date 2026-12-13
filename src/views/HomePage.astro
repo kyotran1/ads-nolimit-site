@@ -5,7 +5,7 @@
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
 import HeroLoop from '../components/HeroLoop.astro';
-import HeroInfinity3D from '../components/HeroInfinity3D.astro';
+import HeroFigure3D from '../components/HeroFigure3D.astro';
 import ChatDemo from '../components/ChatDemo.astro';
 import System3D from '../components/System3D.astro';
 import type { ChatMessage } from '../components/ChatDemo.astro';
@@ -355,7 +355,7 @@ const faq = getFaq(lang);
       </div>
 
       <div class="lab-art">
-        <HeroInfinity3D />
+        <HeroFigure3D />
       </div>
     </div>
 
@@ -706,7 +706,7 @@ const faq = getFaq(lang);
   .hero--lab h1 {
     font-size: clamp(2.4rem, 1.5rem + 3.6vw, 4rem);
   }
-  .lab-art :global(.inf) {
+  .lab-art :global(.fig) {
     width: 100%;
     aspect-ratio: 1 / 1;
     max-height: 22rem;
@@ -718,9 +718,10 @@ const faq = getFaq(lang);
       gap: 2rem;
       min-height: min(40rem, calc(100vh - 9rem));
     }
-    .lab-art :global(.inf) {
+    .lab-art :global(.fig) {
       aspect-ratio: auto;
-      height: min(34rem, calc(100vh - 12rem));
+      height: min(40rem, calc(100vh - 7rem));
+      align-self: end;
       max-height: none;
       /* cho hình tràn nhẹ ra mép phải như video nền của mẫu */
       width: calc(100% + 4rem);
