@@ -76,8 +76,17 @@ const {
     if (reduce) {
       // giảm chuyển động: chỉ hiện ảnh tĩnh, không tải video
     } else if (desktop()) {
+      // tải trọn video vào bộ nhớ rồi mới gắn: tua tới / lui tức thì, không phụ thuộc máy chủ có hỗ trợ tua hay không
       v.preload = 'auto';
-      v.src = v.dataset.src || '';
+      const url = v.dataset.src || '';
+      fetch(url)
+        .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+        .then((blob) => {
+          v.src = URL.createObjectURL(blob);
+        })
+        .catch(() => {
+          v.src = url;
+        });
       let goal = front; // 0–1 của độ dài video
       let cur = front;
       let seeking = false;
