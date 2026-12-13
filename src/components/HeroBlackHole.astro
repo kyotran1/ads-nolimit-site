@@ -4,7 +4,7 @@
  * Mỗi tia nhìn được bẻ cong theo lực hấp dẫn của hố đen (xấp xỉ Schwarzschild), nên thấy đúng các nét của một hố đen:
  * bóng đen ở giữa, vòng photon mảnh, đĩa bồi tụ bị uốn vòng lên trên và xuống dưới, một bên sáng hơn do hiệu ứng Doppler,
  * và sao nền bị bẻ cong quanh hố đen. Màu đĩa: trắng nóng ở trong → xanh → tím ở ngoài (theo màu logo).
- * - Tiết kiệm máy: tối đa khoảng 30 khung hình/giây, có trần số điểm ảnh, tự hạ độ nét nếu máy chậm (và dừng hẳn nếu vẫn chậm),
+ * - Tiết kiệm máy: tối đa khoảng 30 khung hình/giây, có trần số điểm ảnh, tự hạ độ nét nếu máy chậm (vẫn chậm thì vẽ thưa dần, không dừng hẳn),
  *   dừng vẽ khi ra khỏi màn hình, chuyển thẻ, hoặc khi lâu không có tương tác (điện thoại 90 giây, máy tính 5 phút).
  * - Giảm chuyển động: vẽ MỘT khung đứng yên.
  * - Không có WebGL, máy không tăng tốc đồ họa, shader lỗi, mất ngữ cảnh, không JS: chỉ còn quầng sáng tĩnh bằng CSS.
@@ -232,6 +232,11 @@ void main(){
       const phone = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
       const MAX_PIXELS = 650000; // trần số điểm ảnh dựng mỗi khung
       const FRAME_MS = 29; // trần khoảng 30 khung hình/giây: đĩa quay chậm nên không cần hơn
+      // Ngưỡng coi một lần vẽ là "chậm" / "nhanh" (khoảng cách tới lần gọi rAF ngay sau lần vẽ).
+      // Điện thoại chặt hơn để đỡ tốn pin; máy tính rộng hơn để giữ hình sắc nét khi card đang chia cho ứng dụng khác.
+      const SLOW_MS = phone ? 40 : 70;
+      const FAST_MS = phone ? 24 : 36;
+      const FRAME_MAX_MS = 125; // máy rất chậm: thưa dần tới khoảng 8 khung hình/giây, KHÔNG dừng hẳn
       // không cuộn / chạm / rê chuột lâu thì đứng yên cho đỡ tốn pin: điện thoại 90 giây, máy tính 5 phút
       const IDLE_MS = phone ? 90000 : 300000;
       const WRAP_S = 21600; // quay vòng thời gian mỗi 6 giờ để số thực không mất độ chính xác
@@ -306,7 +311,7 @@ void main(){
 
       let raf = 0;
       let visible = true;
-      let dead = false; // máy quá chậm kể cả ở độ nét thấp nhất → giữ một khung đứng yên
+      let frameMs = FRAME_MS; // khoảng cách tối thiểu giữa hai lần vẽ; tăng lên khi máy rất chậm
       let lost = false; // mất ngữ cảnh WebGL
       let lastRaf = 0;
       let lastDraw = 0;
@@ -316,20 +321,21 @@ void main(){
       let fastN = 0;
       let frames = 0;
       let fastRuns = 0;
-      let ups = 0;
+      let wentUp = false; // lần đổi gần nhất là tăng chất lượng
+      let upLocked = false; // tăng xong lại chậm → thôi không tăng nữa
       let lastInput = performance.now();
 
       const loop = (now: number) => {
         raf = 0;
-        if (!visible || document.hidden || dead || lost) return;
+        if (!visible || document.hidden || lost) return;
         if (now - lastInput > IDLE_MS) return; // đứng yên; có tương tác thì chạy lại
         // Đo tốc độ bằng khoảng cách tới lần gọi ngay SAU một lần vẽ (máy vẽ không kịp thì lần gọi sau đến trễ).
         // Bỏ 1 giây đầu sau khi bắt đầu / mở lại thẻ. Xét theo SỐ khung chậm trong 20 khung chứ không lấy trung bình,
         // để một lần khựng lẻ (biên dịch shader lần đầu trên Windows có thể mất hơn 1 giây) không làm hạ độ nét oan.
         if (drewPrev && lastRaf && now - startedAt > 1000) {
           const d = now - lastRaf;
-          if (d > 40) slowN++;
-          if (d < 22) fastN++;
+          if (d > SLOW_MS) slowN++;
+          if (d < FAST_MS) fastN++;
           frames++;
           if (frames === 20) {
             const isSlow = slowN >= 10;
@@ -339,30 +345,35 @@ void main(){
             frames = 0;
             if (!cv.dataset.bhLock) {
               if (isSlow) {
+                // chậm: hạ độ nét trước; đã ở mức thấp nhất thì vẽ thưa dần (không bao giờ dừng hẳn khi người dùng đang xem)
                 fastRuns = 0;
-                if (scale > 0.5) {
-                  scale = Math.max(0.5, scale * 0.72);
-                } else {
-                  dead = true; // đã ở mức thấp nhất mà vẫn chậm: dừng hẳn, giữ khung hiện tại
-                  return;
-                }
-              } else if (isFast && scale < scaleMax && ups < 3) {
+                if (wentUp) upLocked = true;
+                wentUp = false;
+                if (scale > 0.5) scale = Math.max(0.5, scale * 0.72);
+                else frameMs = Math.min(FRAME_MAX_MS, frameMs * 1.7);
+              } else if (isFast && !upLocked && (frameMs > FRAME_MS || scale < scaleMax)) {
+                // nhanh ổn định 6 cửa sổ đo liên tiếp: trả lại nhịp vẽ trước, rồi tới độ nét
                 fastRuns++;
                 if (fastRuns >= 6) {
-                  scale = scale / 0.85;
-                  if (scale > scaleMax - 0.06) scale = scaleMax;
                   fastRuns = 0;
-                  ups++;
+                  wentUp = true;
+                  if (frameMs > FRAME_MS) {
+                    frameMs = Math.max(FRAME_MS, frameMs / 1.7);
+                  } else {
+                    scale = scale / 0.72;
+                    if (scale > scaleMax - 0.06) scale = scaleMax;
+                  }
                 }
               } else {
                 fastRuns = 0;
+                if (!isSlow && !isFast) wentUp = false;
               }
             }
           }
         }
         lastRaf = now;
         drewPrev = false;
-        if (now - lastDraw >= FRAME_MS) {
+        if (now - lastDraw >= frameMs) {
           const dt = lastDraw ? Math.min(now - lastDraw, 100) : 33;
           lastDraw = now;
           drewPrev = true;
@@ -373,7 +384,7 @@ void main(){
         raf = requestAnimationFrame(loop);
       };
       const start = () => {
-        if (raf || reduce || dead || lost) return;
+        if (raf || reduce || lost) return;
         lastRaf = 0;
         lastDraw = 0;
         drewPrev = false;
