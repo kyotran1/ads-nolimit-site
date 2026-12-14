@@ -268,6 +268,7 @@ export async function run(opts = {}) {
       progressMonotonic: progress.every((p, i) => i === 0 || p >= progress[i - 1]),
       memBefore,
       memAfter: performance.memory ? performance.memory.usedJSHeapSize : null,
+      stats: res.stats || null,
     };
   } catch (e) {
     return { ok: false, ms: performance.now() - t0, name: e && e.name, message: e && e.message, isError: e instanceof Error, progressLast: progress[progress.length - 1] };
@@ -337,6 +338,7 @@ $('go').addEventListener('click', async () => {
       ['Định dạng', res.mime],
       ['Dung lượng', `${(res.blob.size / 1048576).toFixed(2)} MB`],
       ['Đường dựng', path ? `${path.engine} · ${path.video} · ${path.audio}` : '?'],
+      ...statRows(res.stats),
     ];
     for (const [k, v] of rows) {
       const dt = document.createElement('dt'); dt.textContent = k;
@@ -355,3 +357,27 @@ $('go').addEventListener('click', async () => {
 });
 
 $('stop').addEventListener('click', () => ctrl && ctrl.abort());
+
+/** Các dòng số đo từng pha (RenderOutput.stats) cho bảng kết quả. */
+function statRows(st) {
+  if (!st) return [];
+  const ms = (v) => `${(v / 1000).toFixed(2)} giây`;
+  const pct = (v) => `${((v / Math.max(1, st.totalMs)) * 100).toFixed(0)}%`;
+  const row = (k, v) => [k, `${ms(v)} (${pct(v)})`];
+  return [
+    ['hardwareAcceleration', st.hardwareAcceleration],
+    ['Bộ mã hóa', `${st.videoCodec} · ${st.audioCodec} · ${(st.bitrate / 1e6).toFixed(1)} Mbps · ${st.width}×${st.height}@${st.fps}`],
+    ['Số khung', String(st.frames)],
+    row('Tải (giọng, hình, chữ)', st.loadMs),
+    row('Chuẩn bị hình (ảnh, clip)', st.mediaMs),
+    row('Vẽ canvas', st.drawMs),
+    row('Tạo VideoFrame + encode()', st.frameMs),
+    row('Chờ bộ mã hóa video', st.encodeWaitMs),
+    row('Mã hóa âm thanh', st.audioMs),
+    row('Flush + đóng gói (mux)', st.muxMs),
+    row('Nhường giao diện', st.yieldMs),
+    ['Tổng', `${ms(st.totalMs)} · ${st.realtimeFactor.toFixed(2)}× thời gian thực`],
+    ['Máy chậm (slow)', st.slow ? 'CÓ — nên dùng 720×1280' : 'không'],
+    ...(st.fallbackFrom ? [['Đã chuyển đường vì', st.fallbackFrom]] : []),
+  ];
+}

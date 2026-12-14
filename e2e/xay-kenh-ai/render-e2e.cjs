@@ -50,6 +50,9 @@ const TOL = 0.3;
         console.log(`      → tiếng trong tệp: ${aac ? 'AAC (mp4a)' : opus ? 'Opus (máy này không có bộ mã hóa AAC)' : 'KHÔNG CÓ'}`);
         if (process.env.REQUIRE_AAC === '1') check('[1] tiếng AAC (hộp mp4a) — REQUIRE_AAC', aac);
         check('[1] tiếng giải mã lại được, có âm lượng', ins.audio.decoded && ins.audio.rms > 0.01, JSON.stringify(ins.audio));
+        const st = r.stats;
+        check('[1] có số đo từng pha (stats)', st && st.engine === pathInfo.engine && st.frames === AUDIO_SEC * 30 && st.totalMs > 0 && typeof st.slow === 'boolean' && !!st.hardwareAcceleration,
+          st ? `hw=${st.hardwareAcceleration}, ${st.frames} khung, vẽ ${(st.drawMs / 1000).toFixed(2)}s, VideoFrame ${(st.frameMs / 1000).toFixed(2)}s, chờ mã hóa ${(st.encodeWaitMs / 1000).toFixed(2)}s, hình ${(st.mediaMs / 1000).toFixed(2)}s, ${st.realtimeFactor.toFixed(2)}×, slow=${st.slow}` : 'không có');
         check('[1] tiến độ 0 → 1, không lùi', r.progressFirst === 0 && r.progressLast === 1 && r.progressMonotonic, `${r.progressCount} lần báo`);
         const file = await saveBlob(page, path.join(OUT, `ca1.${isMp4 ? 'mp4' : 'webm'}`));
         const fp = ffprobe(file);

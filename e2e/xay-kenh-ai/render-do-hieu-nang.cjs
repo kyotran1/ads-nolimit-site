@@ -8,6 +8,17 @@ const RUNS = Number(process.env.RUNS || 3);
 const SECONDS = Number(process.env.SECONDS || 60);
 const SCENES = Number(process.env.SCENES || 8);
 const MB = (b) => (b / 1048576).toFixed(1);
+const SEC = (ms) => (ms / 1000).toFixed(2);
+
+/** Một dòng tóm tắt số đo từng pha (RenderOutput.stats). */
+function phases(st) {
+  if (!st) return '(không có stats)';
+  return (
+    `hw=${st.hardwareAcceleration} ${st.videoCodec}/${st.audioCodec} ${(st.bitrate / 1e6).toFixed(1)}Mbps ${st.frames} khung | ` +
+    `tải ${SEC(st.loadMs)} · hình ${SEC(st.mediaMs)} · vẽ ${SEC(st.drawMs)} · VideoFrame ${SEC(st.frameMs)} · chờ mã hóa ${SEC(st.encodeWaitMs)} · ` +
+    `âm ${SEC(st.audioMs)} · mux ${SEC(st.muxMs)} · nhường ${SEC(st.yieldMs)} | tổng ${SEC(st.totalMs)} giây, ${st.realtimeFactor.toFixed(2)}×, slow=${st.slow}`
+  );
+}
 
 /** Tổng RSS (MB) các tiến trình Chromium do Playwright mở. */
 function chromeRss() {
@@ -49,8 +60,15 @@ function chromeRss() {
         `Lượt ${k + 1}: ${r.ok ? `${(r.ms / 1000).toFixed(1)} giây cho ${r.durationSec.toFixed(1)} giây video (${(r.durationSec / (r.ms / 1000)).toFixed(2)}× thời gian thực), ${MB(r.size)} MB` : r.message}` +
           ` | heap đỉnh ${MB(r.peakHeap)} MB, sau gc ${MB(r.heapAfterGc)} MB | RSS Chromium ${rss ? rss.toFixed(0) : '?'} MB`,
       );
+      console.log('   ' + phases(r.stats));
     }
     check(`dựng ${RUNS} lượt video ${SECONDS} giây × ${SCENES} cảnh`, rows.every((r) => r.ok));
+    check('có số đo từng pha (stats)', rows.every((r) => r.stats && r.stats.frames > 0 && r.stats.totalMs > 0));
+    // Ca giống Tổng giám đốc đo trên PC: 12 giây, 4 cảnh, cảnh 2 là clip (clip mẫu 3 giây, lặp).
+    const rc = await page.evaluate(() => window.studioTest.run({ scenes: 4, seconds: 12, clip: true, clipSeconds: 3, keep: false }));
+    console.log(`Video 12 giây có 1 clip: ${rc.ok ? `${SEC(rc.ms)} giây (${(rc.durationSec / (rc.ms / 1000)).toFixed(2)}×)` : rc.message}`);
+    console.log('   ' + phases(rc.stats));
+    check('video 12 giây có clip dựng xong', rc.ok);
     if (rows.length >= 2 && rows.every((r) => r.heapAfterGc)) {
       const growth = rows[rows.length - 1].heapAfterGc - rows[0].heapAfterGc;
       check('bộ nhớ JS không tăng mãi (lượt cuối − lượt đầu sau gc < 10 MB)', growth < 10 * 1048576, `${MB(growth)} MB`);

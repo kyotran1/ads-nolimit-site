@@ -39,7 +39,49 @@ export interface RenderInput {
   onProgress?: (p: number) => void;               // 0..1
   signal?: AbortSignal;
 }
-export interface RenderOutput { blob: Blob; mime: 'video/mp4' | 'video/webm'; durationSec: number; }
+export interface RenderOutput { blob: Blob; mime: 'video/mp4' | 'video/webm'; durationSec: number; stats?: RenderStats; }
+
+/**
+ * Số đo từng pha của một lượt dựng (trường tùy chọn, ngoài hợp đồng gốc; giao diện có thể bỏ qua).
+ * Thời gian tính bằng mili giây trên luồng chính; mã hóa video chạy song song nên `encodeWaitMs` là lúc
+ * luồng chính phải ĐỨNG CHỜ bộ mã hóa (backpressure) — lớn nghĩa là bộ mã hóa là nút thắt.
+ */
+export interface RenderStats {
+  engine: 'webcodecs' | 'mediarecorder';
+  videoCodec: string;
+  audioCodec: string;
+  /** Giá trị hardwareAcceleration đã cấu hình cho VideoEncoder ('n/a' với MediaRecorder). */
+  hardwareAcceleration: string;
+  width: number;
+  height: number;
+  fps: number;
+  bitrate: number;
+  frames: number;
+  durationSec: number;
+  totalMs: number;
+  /** Giải mã giọng đọc, tải ảnh/clip, nạp chữ. */
+  loadMs: number;
+  /** Chuẩn bị hình mỗi khung: giải mã ảnh, tua/chờ khung clip. */
+  mediaMs: number;
+  /** Ra lệnh vẽ canvas (nền + chuyển cảnh + phụ đề + nhãn). Trình duyệt HOÃN việc tô điểm ảnh thật… */
+  drawMs: number;
+  /** …tới lúc chụp khung: tạo VideoFrame từ canvas (gồm tô điểm ảnh + đọc khung) + gọi encode(). */
+  frameMs: number;
+  /** Đứng chờ hàng đợi bộ mã hóa video vơi bớt (encodeQueueSize). */
+  encodeWaitMs: number;
+  /** Mã hóa âm thanh (tạo AudioData + encode + chờ hàng đợi). */
+  audioMs: number;
+  /** flush bộ mã hóa + đóng gói MP4 (mux) / dừng MediaRecorder. */
+  muxMs: number;
+  /** Nhường luồng chính cho giao diện. */
+  yieldMs: number;
+  /** Giây video dựng được trên mỗi giây chờ (>1 = nhanh hơn thời gian thực). */
+  realtimeFactor: number;
+  /** true nếu sau ~3 giây đầu đo được chậm hơn thời gian thực → nên đề xuất khung 720×1280. */
+  slow: boolean;
+  /** Đường WebCodecs hỏng và đã chuyển sang đường khác (lý do). */
+  fallbackFrom?: string;
+}
 
 /** Thông tin đường dựng sẽ chạy (cho trang thử / chẩn đoán; không thuộc hợp đồng bắt buộc). */
 export interface RenderPathInfo {
@@ -997,6 +1039,7 @@ async function renderWebCodecs(
   plan: Extract<Plan, { kind: 'webcodecs' }>,
   fps: number,
   progress: (p: number) => void,
+  stats: RenderStats,
   signal?: AbortSignal,
 ): Promise<Blob> {
   const target = new ArrayBufferTarget();
@@ -1045,35 +1088,60 @@ async function renderWebCodecs(
     const total = Math.max(1, Math.round(duration * fps));
     const keyEvery = Math.max(1, Math.round(fps * 2));
     const frameDur = Math.round(1e6 / fps);
+    const watch = slowWatch(stats);
+    const now = () => performance.now();
     let audioPos = 0;
     for (let f = 0; f < total; f++) {
       throwIfAborted(signal);
       if (encError) throw encError;
       const t = f / fps;
+      let a = now();
       // Âm thanh đi trước hình ~1 giây để tệp xen kẽ đều.
       const wantAudio = Math.min(audio.length, Math.ceil((t + 1) * SAMPLE_RATE));
       if (wantAudio > audioPos) {
         audioPos = pushAudio(aenc, audio, audioPos, wantAudio);
         await drain(aenc, 20, signal, failed);
+        const b = now();
+        stats.audioMs += b - a;
+        a = b;
       }
       await prepareOffline(st, t, signal);
+      let b = now();
+      stats.mediaMs += b - a;
       drawFrame(ctx, st, t);
+      a = now();
+      stats.drawMs += a - b;
       const frame = new VideoFrame(canvas, { timestamp: Math.round((f * 1e6) / fps), duration: frameDur });
       try {
         venc.encode(frame, { keyFrame: f % keyEvery === 0 });
       } finally {
         frame.close();
       }
+      b = now();
+      stats.frameMs += b - a;
       await drain(venc, 4, signal, failed);
+      a = now();
+      stats.encodeWaitMs += a - b;
+      stats.frames = f + 1;
       if (f % 15 === 0) releaseFar(st, t);
       progress(0.08 + 0.9 * ((f + 1) / total));
-      if (f % 3 === 0) await yieldTask();
+      watch((f + 1) / fps);
+      if (f % 3 === 0) {
+        await yieldTask();
+        stats.yieldMs += now() - a;
+      }
     }
+    watch(total / fps, true);
+    let a = now();
     if (audioPos < audio.length) pushAudio(aenc, audio, audioPos, audio.length);
+    stats.audioMs += now() - a;
+    a = now();
     await abortable(Promise.all([venc.flush(), aenc.flush()]), signal);
     if (encError) throw encError;
     muxer.finalize();
-    return new Blob([target.buffer], { type: 'video/mp4' });
+    const out = new Blob([target.buffer], { type: 'video/mp4' });
+    stats.muxMs += now() - a;
+    return out;
   } finally {
     for (const e of [venc, aenc]) {
       try {
@@ -1132,6 +1200,7 @@ async function renderRecorder(
   plan: Extract<Plan, { kind: 'recorder' }>,
   fps: number,
   progress: (p: number) => void,
+  stats: RenderStats,
   signal?: AbortSignal,
 ): Promise<Blob> {
   const canvas = createCanvas(st.w, st.h, true) as HTMLCanvasElement;
@@ -1209,9 +1278,16 @@ async function renderRecorder(
           const [cur] = layersAt(st.spans, t)[0];
           void ensureBitmap(st, cur);
           prefetchNext(st, cur, t);
+          const a = performance.now();
           syncRealtimeVideos(st, t);
+          const b = performance.now();
+          stats.mediaMs += b - a;
           drawFrame(ctx, st, t);
+          const c = performance.now();
+          stats.drawMs += c - b;
           track.requestFrame?.();
+          stats.frameMs += performance.now() - c;
+          stats.frames++;
           releaseFar(st, t);
           progress(0.08 + 0.9 * (t / duration));
           if (t >= duration) finish();
@@ -1223,6 +1299,9 @@ async function renderRecorder(
       });
     });
     // Thêm vài khung cuối + chờ đuôi âm thanh ra hết bộ ghi rồi mới dừng.
+    const muxStart = performance.now();
+    // Đường thời gian thực: "chậm" = không vẽ kịp ≥ 80% số khung cần.
+    stats.slow = stats.frames < 0.8 * audio.duration * fps;
     track.requestFrame?.();
     await new Promise((r) => setTimeout(r, 250));
     track.requestFrame?.();
@@ -1231,6 +1310,7 @@ async function renderRecorder(
     const type = (rec.mimeType || plan.mimeType).split(';')[0] || (plan.container === 'mp4' ? 'video/mp4' : 'video/webm');
     let blob = new Blob(chunks, { type });
     if (plan.container === 'webm') blob = await fixWebmDuration(blob, duration * 1000);
+    stats.muxMs += performance.now() - muxStart;
     if (!blob.size) throw new Error('Bộ ghi video của trình duyệt không trả về dữ liệu.');
     return blob;
   } finally {
@@ -1345,6 +1425,51 @@ export async function fixWebmDuration(blob: Blob, durationMs: number): Promise<B
   }
 }
 
+// ───────────────────────────── Số đo ─────────────────────────────
+
+function newStats(w: number, h: number, fps: number): RenderStats {
+  return {
+    engine: 'webcodecs',
+    videoCodec: '',
+    audioCodec: '',
+    hardwareAcceleration: 'n/a',
+    width: w,
+    height: h,
+    fps,
+    bitrate: videoBitrate(w, h, fps),
+    frames: 0,
+    durationSec: 0,
+    totalMs: 0,
+    loadMs: 0,
+    mediaMs: 0,
+    drawMs: 0,
+    frameMs: 0,
+    encodeWaitMs: 0,
+    audioMs: 0,
+    muxMs: 0,
+    yieldMs: 0,
+    realtimeFactor: 0,
+    slow: false,
+  };
+}
+
+/**
+ * Theo dõi tốc độ: sau ~3 giây chờ đầu tiên, nếu số giây video dựng được < số giây đã chờ → chậm.
+ * Lúc xong cũng xét cả lượt (cảnh clip ở giữa video có thể làm chậm về sau).
+ */
+function slowWatch(stats: RenderStats) {
+  const t0 = performance.now();
+  let early = false;
+  return (videoSec: number, done = false) => {
+    const el = (performance.now() - t0) / 1000;
+    if (!early && el >= 3) {
+      early = true;
+      if (videoSec / el < 1) stats.slow = true;
+    }
+    if (done && el > 0.05 && videoSec / el < 1) stats.slow = true;
+  };
+}
+
 // ───────────────────────────── Hàm chính ─────────────────────────────
 
 /** Dựng video từ cảnh + giọng đọc. Lỗi: Error có thông điệp tiếng Việt; hủy: AbortError. */
@@ -1383,6 +1508,8 @@ export async function renderVideo(input: RenderInput): Promise<RenderOutput> {
     throw new Error('Trình duyệt này không dựng được video. Hãy dùng Chrome hoặc Edge bản mới trên máy tính, hoặc Safari bản mới.');
 
   const texts = scenes.map((sc) => String(sc?.text ?? '').replace(/\s+/g, ' ').trim());
+  const startedAt = performance.now();
+  const stats = newStats(w, h, fps);
   const objectUrls: string[] = [];
   const media: Media[] = [];
   let logo: ImageBitmap | null = null;
@@ -1406,6 +1533,7 @@ export async function renderVideo(input: RenderInput): Promise<RenderOutput> {
     logo = logoBmp;
     throwIfAborted(signal);
     progress(0.06);
+    stats.loadMs = performance.now() - startedAt;
 
     const duration = audio.duration;
     const spans = sceneTimings(texts, duration);
@@ -1427,9 +1555,26 @@ export async function renderVideo(input: RenderInput): Promise<RenderOutput> {
 
     let blob: Blob;
     let mime: RenderOutput['mime'];
+    const usePlan = (p: Plan) => {
+      if (p.kind === 'webcodecs') {
+        stats.engine = 'webcodecs';
+        stats.videoCodec = p.videoCodec;
+        stats.audioCodec = p.audioCodec === 'aac' ? 'mp4a.40.2' : 'opus';
+        stats.hardwareAcceleration = 'no-preference';
+      } else {
+        stats.engine = 'mediarecorder';
+        stats.videoCodec = p.mimeType;
+        stats.audioCodec = /mp4a/.test(p.mimeType) ? 'mp4a' : p.container === 'webm' ? 'opus' : 'theo trình duyệt';
+        stats.hardwareAcceleration = 'n/a';
+      }
+    };
+    const resetTimes = () => {
+      for (const k of ['mediaMs', 'drawMs', 'frameMs', 'encodeWaitMs', 'audioMs', 'muxMs', 'yieldMs', 'frames'] as const) stats[k] = 0;
+    };
+    usePlan(plan);
     if (plan.kind === 'webcodecs') {
       try {
-        blob = await renderWebCodecs(st, audio, plan, fps, progress, signal);
+        blob = await renderWebCodecs(st, audio, plan, fps, progress, stats, signal);
         mime = 'video/mp4';
       } catch (e) {
         if (!(e instanceof EncoderFailure)) throw e;
@@ -1442,15 +1587,22 @@ export async function renderVideo(input: RenderInput): Promise<RenderOutput> {
         last = -1;
         progress(0.08);
         const container = alt.startsWith('video/mp4') ? 'mp4' : 'webm';
-        blob = await renderRecorder(st, audio, { kind: 'recorder', mimeType: alt, container }, fps, progress, signal);
+        const altPlan: Plan = { kind: 'recorder', mimeType: alt, container };
+        usePlan(altPlan);
+        resetTimes();
+        stats.fallbackFrom = e.message;
+        blob = await renderRecorder(st, audio, altPlan, fps, progress, stats, signal);
         mime = container === 'mp4' ? 'video/mp4' : 'video/webm';
       }
     } else {
-      blob = await renderRecorder(st, audio, plan, fps, progress, signal);
+      blob = await renderRecorder(st, audio, plan, fps, progress, stats, signal);
       mime = plan.container === 'mp4' ? 'video/mp4' : 'video/webm';
     }
     progress(1);
-    return { blob, mime, durationSec: duration };
+    stats.durationSec = duration;
+    stats.totalMs = performance.now() - startedAt;
+    stats.realtimeFactor = duration / Math.max(0.001, stats.totalMs / 1000);
+    return { blob, mime, durationSec: duration, stats };
   } catch (e) {
     if (isAbort(e) || signal?.aborted) throw abortError();
     if (e instanceof Error) throw e;
