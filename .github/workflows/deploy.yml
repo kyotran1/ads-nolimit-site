@@ -39,6 +39,8 @@ jobs:
           ASTRO_TELEMETRY_DISABLED: '1'
           PUBLIC_FB_LOGIN: on   # off | test | on — xem src/config/auth-providers.ts
           PUBLIC_MESSENGER_NOTIFY: on   # off | test | on — xem src/config/notify-flags.ts
+          # Trạm Xây kênh AI (Apps Script, triển khai 14/12/2026 — địa chỉ công khai, không phải khóa). Bỏ dòng này = mục Xây kênh AI hiện "Đang chuẩn bị".
+          PUBLIC_XKAI_ENDPOINT: https://script.google.com/macros/s/AKfycbw8fiV6sFDkwAqUSs8dIfkUxUPGaIQgx23GRME242i3AEZSrrFZwdvwFYfx2isVYjy_/exec
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4
