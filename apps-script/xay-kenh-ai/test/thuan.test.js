@@ -204,12 +204,12 @@ describe('cong tru ngan sach / han muc', () => {
     assert.deepEqual(w[1].update.fields, { month: { stringValue: '2026-12' }, spentVnd: { integerValue: '5' }, overVnd: { integerValue: '0' }, capVnd: { integerValue: '500000' } });
     assert.deepEqual(w[0].updateTransforms, [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }]);
   });
-  test('capVnd: thuoc tinh BUDGET_VND, sai thi 500.000', () => {
+  test('capVnd: thuoc tinh BUDGET_VND, trong thi 500.000, sai dinh dang thi 0 (Q5)', () => {
     assert.equal(G.capVnd(''), 500000);
     assert.equal(G.capVnd('200000'), 200000);
     assert.equal(G.capVnd('0'), 0);
-    assert.equal(G.capVnd('-5'), 500000);
-    assert.equal(G.capVnd('5e5'), 500000);
+    assert.equal(G.capVnd('-5'), 0);
+    assert.equal(G.capVnd('5e5'), 0);
   });
   test('monthOf theo gio Viet Nam', () => {
     assert.equal(G.monthOf(Date.parse('2026-12-31T16:59:59Z')), '2026-12');

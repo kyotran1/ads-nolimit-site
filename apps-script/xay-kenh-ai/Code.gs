@@ -572,15 +572,32 @@ function monthOf(ms) {
   return new Date(ms + TZ_OFFSET_MS).toISOString().slice(0, 7);
 }
 
+/**
+ * Đọc số tiền (đồng) từ Thuộc tính tập lệnh: bỏ dấu '.', ',' và khoảng trắng ("500.000" = 500000). Trống → def.
+ * Sai định dạng → 0 (đóng mọi việc tốn tiền, an toàn) và bad = true để ghi nhật ký.
+ */
+function parseVnd(raw, def) {
+  var s = String(raw === null || raw === undefined ? '' : raw).trim();
+  if (!s) return { value: def, bad: false };
+  var t = s.replace(/[.,\s]/g, '');
+  return /^\d{1,10}$/.test(t) ? { value: Number(t), bad: false } : { value: 0, bad: true };
+}
+
 /** Trần chi phí mỗi key khi key không có aiCostVnd: thuộc tính KEY_COST_VND, mặc định 40.000đ. */
 function keyCostVnd_(d) {
-  var s = String(d.prop('KEY_COST_VND') || '').trim();
-  return /^\d{1,10}$/.test(s) ? Number(s) : DEFAULT_KEY_COST_VND;
+  var r = parseVnd(d.prop('KEY_COST_VND'), DEFAULT_KEY_COST_VND);
+  if (r.bad) d.log('xkai: KEY_COST_VND sai dinh dang -> 0 (dong viec ton tien)');
+  return r.value;
 }
 
 function capVnd(prop) {
-  var s = String(prop || '').trim();
-  return /^\d{1,10}$/.test(s) ? Number(s) : DEFAULT_BUDGET_VND;
+  return parseVnd(prop, DEFAULT_BUDGET_VND).value;
+}
+
+function budgetCap_(d) {
+  var r = parseVnd(d.prop('BUDGET_VND'), DEFAULT_BUDGET_VND);
+  if (r.bad) d.log('xkai: BUDGET_VND sai dinh dang -> 0 (dong viec ton tien)');
+  return r.value;
 }
 
 function usagePath(ctx) {
@@ -702,7 +719,7 @@ function applyDelta_(ctx, delta, d, check) {
     var docs = d.fs.get(paths);
     var usage = readUsage(docs[paths[0]]);
     var budget = readBudget(docs[paths[1]]);
-    var cap = capVnd(d.prop('BUDGET_VND'));
+    var cap = budgetCap_(d);
     if (check) {
       var code = checkReserve(usage, budget, delta, ctx.limits, cap);
       if (code) return fail_(code);

@@ -319,3 +319,38 @@ describe('Q4 — loi mang / het gio / 5xx sau khi da gui: giu chi phi tran; chi 
     assert.equal(env3.fs.int(env3.usage(), 'fails'), 0);
   });
 });
+
+describe('Q5 — BUDGET_VND / KEY_COST_VND: bo dau . , khoang trang; sai dinh dang -> 0 + nhat ky', () => {
+  test('Q5.1 parseVnd', () => {
+    const G = ready().ctx;
+    const v = (s, def = 500000) => JSON.parse(JSON.stringify(G.parseVnd(s, def)));
+    assert.deepEqual(v('500.000'), { value: 500000, bad: false });
+    assert.deepEqual(v('1,000,000'), { value: 1000000, bad: false });
+    assert.deepEqual(v(' 300 000 '), { value: 300000, bad: false });
+    assert.deepEqual(v(''), { value: 500000, bad: false });
+    assert.deepEqual(v(null), { value: 500000, bad: false });
+    for (const bad of ['abc', '-5', '5e5', '500k', '12345678901', '1.5tr']) assert.deepEqual(v(bad), { value: 0, bad: true }, bad);
+  });
+  test('Q5.2 BUDGET_VND "500.000" dung nhu 500000', () => {
+    const env = ready();
+    env.props.set('BUDGET_VND', '500.000');
+    assert.equal(env.post({ action: 'script', idToken: A, topic: 'x', style: 'tips', lengthSec: 30 }).ok, true);
+    assert.equal(env.fs.int(env.budget(), 'capVnd'), 500000);
+  });
+  test('Q5.3 BUDGET_VND sai dinh dang: dong viec ton tien (budget) + ghi nhat ky', () => {
+    const env = ready();
+    env.props.set('BUDGET_VND', 'năm trăm nghìn');
+    assert.equal(env.post({ action: 'script', idToken: A, topic: 'x', style: 'tips', lengthSec: 30 }).code, 'budget');
+    assert.equal(env.callsTo('https://api.anthropic.com').length, 0);
+    assert.ok(env.logs.some((l) => l.includes('BUDGET_VND')), env.logs.join('\n'));
+  });
+  test('Q5.4 KEY_COST_VND sai dinh dang: dong viec ton tien (quota) + ghi nhat ky; "45.000" dung', () => {
+    const env = ready();
+    env.props.set('KEY_COST_VND', '40k');
+    assert.equal(env.post({ action: 'tts', idToken: A, text: 'xin chao', voice: 'vi-VN-Wavenet-A' }).code, 'quota');
+    assert.ok(env.logs.some((l) => l.includes('KEY_COST_VND')));
+    env.props.set('KEY_COST_VND', '45.000');
+    env.setUsage('alice', { costVnd: 44000 });
+    assert.equal(env.post({ action: 'tts', idToken: A, text: 'xin chao', voice: 'vi-VN-Wavenet-A' }).ok, true);
+  });
+});
