@@ -145,3 +145,12 @@ export const aiChat = {
     // Triển khai "Tro ly AI v1" (26/11/2026) của dự án Apps Script "ADS-Nolimit Tro ly AI"
     'https://script.google.com/macros/s/AKfycby6Di59fHpAZYdCZlI7d2JUS4j4FJEdPSKctzoMfxTg3azwWEX9Vtd3Exymd_dMIfwNAA/exec') as string,
 } as const;
+
+/**
+ * Xây kênh AI (14/12/2026): địa chỉ web app Apps Script "ADS-Nolimit Tram Xay Kenh AI".
+ * Để '' thì mục Xây kênh AI trong Tài khoản chỉ hiện "Đang chuẩn bị". Mã trạm: apps-script/xay-kenh-ai/Code.gs
+ * Kế hoạch: docs/superpowers/plans/2026-12-14-xay-kenh-ai-web.md
+ */
+export const aiStudio = {
+  endpoint: ((import.meta as { env?: Record<string, string | undefined> }).env?.PUBLIC_XKAI_ENDPOINT ?? '') as string,
+} as const;
