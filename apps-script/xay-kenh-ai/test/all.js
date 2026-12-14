@@ -1,3 +1,4 @@
 // Diem vao khi chay ca thu muc: node --test apps-script/xay-kenh-ai/test/
 import './thuan.test.js';
 import './tram.test.js';
+import './sua-kiem.test.js';
