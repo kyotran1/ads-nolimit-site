@@ -1,7 +1,9 @@
 // E2E giao diện "Xây kênh AI" (#xay-kenh-ai). Chạy trong emulators:exec (xem e2e/pwa/README.md), web build với
 //   PUBLIC_XKAI_ENDPOINT=https://trạm-giả.example/exec
 // Mọi yêu cầu tới trạm bị chặn và trả lời GIẢ bằng page.route (không gọi mạng thật). Ảnh kho trả ảnh nhỏ giả.
-// Bộ dựng video là bản giả (src/lib/studio/render-stub.ts). THEME=toi|sang. Ảnh chụp: SHOTS_DIR (ghi rõ là dữ liệu giả).
+// Bộ dựng video là bản THẬT (src/lib/studio/render.ts qua render-entry.ts). Âm thanh / ảnh / clip giả được TỰ TẠO lúc chạy:
+//   giọng đọc = WAV 6 giây (Node), ảnh kho = PNG dọc 540×960 có nhiễu (Node, zlib), clip = WebM VP8 2 giây (ffmpeg nếu có).
+// THEME=toi|sang. Ảnh chụp + video dựng ra: SHOTS_DIR (ghi rõ là dữ liệu giả).
 const path = require('path');
 const fs = require('fs');
 const H = path.join(__dirname, '../pwa/');
@@ -9,7 +11,66 @@ const { SHOTS, setupContext, chromium, emu, signIn, watchConsole, step, assert, 
 const { seedGlobal } = require(H + 'seed.cjs');
 
 const THEME = process.env.THEME === 'sang' ? 'sang' : 'toi';
+const zlib = require('zlib');
+const { execFileSync } = require('child_process');
 const tinyPng = fs.readFileSync(path.join(__dirname, '../../public/favicon-32.png'));
+
+/* ---------- Tự tạo âm thanh / ảnh / clip giả ---------- */
+const AUDIO_SEC = 6;
+const makeWav = (sec, rate = 44100) => {
+  const n = Math.round(sec * rate);
+  const buf = Buffer.alloc(44 + n * 2);
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVE', 8);
+  buf.write('fmt ', 12); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(rate, 24); buf.writeUInt32LE(rate * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34);
+  buf.write('data', 36); buf.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) {
+    const t = i / rate;
+    const v = Math.sin(2 * Math.PI * (220 + 60 * Math.sin(2 * Math.PI * 0.5 * t)) * t) * 0.3 * (0.6 + 0.4 * Math.sin(2 * Math.PI * 3 * t));
+    buf.writeInt16LE(Math.round(v * 32767), 44 + i * 2);
+  }
+  return buf;
+};
+const makePng = (w, h, seed) => {
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type), data]);
+    const crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(td) >>> 0);
+    return Buffer.concat([len, td, crc]);
+  };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  let x = seed * 2654435761 >>> 0;
+  for (let y = 0; y < h; y++) {
+    const o = y * (w * 3 + 1);
+    for (let i = 0; i < w; i++) {
+      x = (x * 1664525 + 1013904223) >>> 0;
+      const noise = (x >>> 24) & 63;
+      raw[o + 1 + i * 3] = Math.min(255, ((y / h) * 200 + seed * 40) % 256 + noise);
+      raw[o + 2 + i * 3] = Math.min(255, (i / w) * 180 + noise);
+      raw[o + 3 + i * 3] = Math.min(255, 120 + ((i + y) % 64) + noise);
+    }
+  }
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+};
+const WAV = makeWav(AUDIO_SEC);
+const BIG = [0, 1, 2, 3].map((k) => makePng(540, 960, k + 1));
+const THUMB = makePng(90, 160, 7);
+let CLIP = null;
+try {
+  const out = path.join(SHOTS, 'clip-gia.webm');
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=360x640:rate=30', '-t', '2', '-c:v', 'libvpx', '-b:v', '600k', '-an', out]);
+  CLIP = fs.readFileSync(out);
+} catch (e) {
+  console.log('  (không tạo được clip bằng ffmpeg, chỉ dùng ảnh)', e.message.split('\n')[0]);
+}
+const ffprobe = (file) => {
+  try {
+    return JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', file], { encoding: 'utf8' }));
+  } catch {
+    return null;
+  }
+};
 const now = new Date();
 
 /* ---------- Trạm giả ---------- */
@@ -26,7 +87,14 @@ const SCRIPT = {
   caption: 'Giữ rau tươi cả tuần với vài mẹo đơn giản.',
   hashtags: ['meobep', 'rautuoi', '#nautan'],
 };
-const station = { calls: [], errors: {}, delay: {}, ready: { script: true, tts: true, stock: true, aiImage: true }, used: 3 };
+const SCRIPT12 = {
+  ...SCRIPT,
+  title: 'Mười hai cảnh (dữ liệu giả)',
+  scenes: Array.from({ length: 12 }, (_, i) => ({ text: `Cảnh số ${i + 1}: một câu đọc ngắn để thử.`, keywords: [`topic${i + 1}`], imagePrompt: `scene ${i + 1}` })),
+};
+// enforce = trạm giả áp giới hạn THẬT 20 yêu cầu/phút/người (cửa sổ trượt 60 giây) và trả 'busy' khi vượt
+const station = { calls: [], errors: {}, delay: {}, ready: { script: true, tts: true, stock: true, aiImage: true }, used: 3, script: SCRIPT, enforce: false, times: [], busyHits: 0 };
+const maxPerMinute = (ts) => ts.reduce((m, t, i) => Math.max(m, ts.filter((u) => u >= t && u - t < 60000).length), 0);
 const ok = (route, obj, ms = 0) =>
   new Promise((r) => setTimeout(r, ms)).then(() =>
     route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: JSON.stringify(obj) }),
@@ -35,7 +103,7 @@ const stockItems = (q, kind, page) =>
   Array.from({ length: 6 }, (_, i) => ({
     id: `${page}${i}`,
     kind: kind === 'video' ? 'video' : 'photo',
-    src: `https://anh-gia.example/${encodeURIComponent(q)}/${kind}-${page}-${i}.${kind === 'video' ? 'mp4' : 'png'}`,
+    src: `https://anh-gia.example/${encodeURIComponent(q)}/${kind}-${page}-${i}.${kind === 'video' ? 'webm' : 'png'}`,
     thumb: `https://anh-gia.example/${encodeURIComponent(q)}/thumb-${page}-${i}.png`,
     width: 1080,
     height: 1920,
@@ -52,7 +120,16 @@ const attachStation = async (page) => {
       try {
         body = JSON.parse(req.postData() || '{}');
       } catch {}
-      station.calls.push({ ct: req.headers()['content-type'] || '', method: req.method(), ...body });
+      const at = Date.now();
+      station.calls.push({ ct: req.headers()['content-type'] || '', method: req.method(), at, ...body });
+      if (station.enforce) {
+        station.times = station.times.filter((t) => at - t < 60000);
+        if (station.times.length >= 20) {
+          station.busyHits += 1;
+          return ok(route, { ok: false, code: 'busy' });
+        }
+        station.times.push(at);
+      }
       const err = station.errors[body.action];
       if (err) return ok(route, { ok: false, code: err }, station.delay[body.action] || 0);
       const ms = station.delay[body.action] || 0;
@@ -61,19 +138,30 @@ const attachStation = async (page) => {
           return ok(route, { ok: true, quota: { month: '2026-12', used: station.used, limit: 30 }, ready: station.ready }, ms);
         case 'script':
           station.used += 1;
-          return ok(route, { ok: true, script: SCRIPT }, ms);
+          return ok(route, { ok: true, script: station.script }, ms);
         case 'stock':
-          return ok(route, { ok: true, items: stockItems(body.query, body.kind, body.page) }, ms);
+          return ok(route, { ok: true, items: body.kind === 'video' && !CLIP ? [] : stockItems(body.query, body.kind, body.page) }, ms);
         case 'tts':
-          return ok(route, { ok: true, audio: Buffer.from('ID3 am thanh gia').toString('base64'), mime: 'audio/mpeg' }, ms);
+          // hợp đồng ghi audio/mpeg; bộ dựng dùng decodeAudioData nên WAV tự tạo vẫn giải mã được
+          return ok(route, { ok: true, audio: WAV.toString('base64'), mime: 'audio/mpeg' }, ms);
         case 'aiImage':
-          return ok(route, { ok: true, image: tinyPng.toString('base64'), mime: 'image/png' }, ms);
+          return ok(route, { ok: true, image: makePng(540, 960, 9).toString('base64'), mime: 'image/png' }, ms);
         default:
           return ok(route, { ok: false, code: 'bad' });
       }
     },
   );
-  await page.route((u) => u.hostname === 'anh-gia.example', (route) => route.fulfill({ status: 200, headers: { 'content-type': 'image/png' }, body: tinyPng }));
+  await page.route(
+    (u) => u.hostname === 'anh-gia.example',
+    (route) => {
+      const p = new URL(route.request().url()).pathname;
+      const cors = { 'access-control-allow-origin': '*' };
+      if (p.endsWith('.webm') && CLIP) return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'video/webm' }, body: CLIP });
+      if (p.includes('/thumb-')) return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'image/png' }, body: THUMB });
+      const k = Number((p.match(/-(\d)\.png$/) || [0, 0])[1]) % BIG.length;
+      return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'image/png' }, body: BIG[k] });
+    },
+  );
 };
 const calls = (action) => station.calls.filter((c) => c.action === action);
 
@@ -95,7 +183,7 @@ const alertText = (page) => page.locator('#xk-alert').innerText();
     const u = fake.addUser({ email, password: 'pass-12345', displayName: 'Khách Thử', emailVerified: true });
     await emu.set(`users/${u.uid}`, { displayName: 'Khách Thử', email, createdAt: now, updatedAt: now });
     if (withKey) {
-      const kid = 'AINO-XKAI-TEST-0001';
+      const kid = `AINO-XKAI-TEST-${String(fake.users.size).padStart(4, '0')}`; // mỗi khách một key riêng
       await emu.set(`keys/${kid}`, { uid: u.uid, email, key: kid, product: 'xay-kenh', plan: 'Xây kênh', maxMachines: 1, machines: [], status: 'active', createdAt: now, updatedAt: now, issuedBy: 'owner-test' });
     }
     const page = await ctx.newPage();
@@ -219,12 +307,18 @@ const alertText = (page) => page.locator('#xk-alert').innerText();
     has(await P.locator('.xk-mcard').first().locator('.xk-credit').innerText(), 'Tác giả 3', 'ghi nguồn đổi theo');
     const card2 = P.locator('.xk-mcard').nth(1);
     await card2.locator('input[type=search]').fill('kitchen sink');
+    if (CLIP) await card2.locator('select').selectOption('video');
     await card2.locator('form button[type=submit]').click();
     await P.waitForFunction(() => document.querySelectorAll('.xk-mcard')[1]?.getAttribute('aria-busy') === 'false');
     eq(calls('stock').at(-1).query, 'kitchen sink', 'tìm từ khóa mới');
     await P.locator('.xk-mcard').nth(1).getByRole('button', { name: 'Hình khác' }).click();
     await P.waitForFunction(() => document.querySelectorAll('.xk-mcard')[1]?.getAttribute('aria-busy') === 'false');
     eq(calls('stock').at(-1).page, 2, 'trang 2');
+    if (CLIP) {
+      eq(calls('stock').at(-1).kind, 'video', 'tìm clip');
+      await P.locator('.xk-mcard').nth(1).locator('.xk-thumb').first().click();
+      has(await P.locator('.xk-mcard').nth(1).locator('.xk-credit').innerText(), 'Clip: Tác giả 1', 'cảnh 2 dùng clip');
+    }
   });
   await step('B3: "Tạo ảnh AI" hỏi trước (tốn 1 lượt ảnh) rồi dùng ảnh AI', async () => {
     await P.locator('.xk-mcard').nth(2).locator('[data-ai]').click();
@@ -257,34 +351,80 @@ const alertText = (page) => page.locator('#xk-alert').innerText();
   });
   await shot(P, '1440-b3');
 
-  await step('B4: tùy chọn tên kênh + phụ đề; dựng (bản giả) có tiến độ, Hủy được', async () => {
+  await step('B4: tùy chọn tên kênh + phụ đề; KHÔNG còn dòng "bộ dựng giả"; dựng (thật) có tiến độ, Hủy được', async () => {
     await P.click('#xk-next-3');
     await waitStep(P, 4);
     await P.fill('#xk-brand', 'Bếp Nhà Lan');
     eq(await P.locator('#xk-sub').isChecked(), true, 'phụ đề mặc định bật');
     has(await P.locator('.xk-notes').innerText(), 'Nội dung tạo bằng AI', 'nhãn AI');
-    await P.evaluate(() => (window.__xkaiStubMs = 4000));
+    eq(await P.locator('.xk-stub').count(), 0, 'dòng cảnh báo bộ dựng giả');
+    assert(!(await P.locator('#xk-stage').innerText()).includes('Bản thử nội bộ'), 'còn chữ bản thử nội bộ');
     await P.click('#xk-render');
     await P.waitForSelector('#xk-progress');
     eq(await P.locator('.xk-step[data-step="3"]').isDisabled(), true, 'đang dựng: khóa thanh bước');
-    await P.waitForFunction(() => Number(document.querySelector('#xk-progress')?.value) > 0);
+    await P.waitForFunction(() => /%/.test(document.querySelector('#xk-progress-label')?.textContent || ''), null, { timeout: 30000 });
     await P.click('#xk-cancel');
-    await P.waitForFunction(() => /Đã hủy dựng video/.test(document.querySelector('#xk-alert')?.textContent || ''));
+    await P.waitForFunction(() => /Đã hủy dựng video/.test(document.querySelector('#xk-alert')?.textContent || ''), null, { timeout: 30000 });
+    eq(await P.locator('video.xk-video').count(), 0, 'hủy thì không có video');
     eq(await P.locator('#xk-progress').count(), 0, 'thanh tiến độ đã tắt');
     eq(calls('tts').length, 2, 'giọng đã có trong bộ nhớ, không gọi tts lại');
   });
-  await step('B4: dựng xong → xem trước video + "Tải video" tải được tệp', async () => {
-    await P.evaluate(() => (window.__xkaiStubMs = 900));
+  await step('B4: dựng THẬT xong → tệp mp4/webm > 100 KB, phát lại 1080×1920, dài ≈ âm thanh; "Tải video" tải được', async () => {
+    const t0 = Date.now();
     await P.click('#xk-render');
     await P.waitForSelector('#xk-progress');
+    await P.waitForFunction(() => Number(document.querySelector('#xk-progress')?.value) >= 20, null, { timeout: 60000 }).catch(() => {});
     await P.screenshot({ path: path.join(SHOTS, `${THEME}-1440-b4-dang-dung.png`), fullPage: true });
-    await P.waitForSelector('video.xk-video', { timeout: 10000 });
+    await P.waitForSelector('video.xk-video', { timeout: 180000 });
+    const took = (Date.now() - t0) / 1000;
     has(await alertText(P), 'Video đã xong', 'báo xong');
+    const info = await P.evaluate(async () => {
+      const v = document.querySelector('video.xk-video');
+      const b = await (await fetch(v.src)).blob();
+      const meta = () => new Promise((res, rej) => {
+        if (v.readyState >= 1) return res();
+        v.addEventListener('loadedmetadata', () => res(), { once: true });
+        v.addEventListener('error', () => rej(new Error('video error ' + (v.error && v.error.code))), { once: true });
+        setTimeout(() => rej(new Error('hết giờ chờ metadata')), 15000);
+      });
+      await meta();
+      let d = v.duration;
+      if (!Number.isFinite(d)) {
+        v.currentTime = 1e9;
+        await new Promise((r) => v.addEventListener('timeupdate', r, { once: true }));
+        d = v.duration;
+      }
+      // phát thử một đoạn: thời gian phải chạy
+      v.muted = true;
+      v.currentTime = 0;
+      await v.play().catch(() => {});
+      await new Promise((r) => setTimeout(r, 700));
+      const played = v.currentTime;
+      v.pause();
+      return { type: b.type, size: b.size, d, w: v.videoWidth, h: v.videoHeight, played };
+    });
+    console.log(`      video: ${info.type}, ${(info.size / 1024).toFixed(0)} KB, ${info.d.toFixed(2)} s, ${info.w}×${info.h}, phát tới ${info.played.toFixed(2)} s, dựng mất ${took.toFixed(1)} s`);
+    assert(info.type === 'video/mp4' || info.type === 'video/webm', 'mime: ' + info.type);
+    assert(info.size > 100 * 1024, 'kích thước: ' + info.size);
+    eq(`${info.w}x${info.h}`, '1080x1920', 'khung hình');
+    assert(Math.abs(info.d - AUDIO_SEC) <= 0.5, `thời lượng ${info.d} ≠ ${AUDIO_SEC} ±0,5`);
+    assert(info.played > 0.2, 'phát lại không chạy: ' + info.played);
+    const ext = info.type === 'video/mp4' ? 'mp4' : 'webm';
     const [dl] = await Promise.all([P.waitForEvent('download'), P.click('#xk-download')]);
-    assert(/^xay-kenh-ai-5-meo-giu-rau-tuoi-lau-du-lieu-gia\.(mp4|webm)$/.test(dl.suggestedFilename()), 'tên tệp: ' + dl.suggestedFilename());
-    const saved = path.join(SHOTS, `${THEME}-video-tai-ve-gia.bin`);
+    eq(dl.suggestedFilename(), `xay-kenh-ai-5-meo-giu-rau-tuoi-lau-du-lieu-gia.${ext}`, 'tên tệp');
+    const saved = path.join(SHOTS, `${THEME}-video-du-lieu-gia.${ext}`);
     await dl.saveAs(saved);
-    has(fs.readFileSync(saved, 'utf8'), 'video gia', 'nội dung tệp giả');
+    assert(fs.statSync(saved).size === info.size, 'tệp tải về khác kích thước');
+    const fp = ffprobe(saved);
+    if (fp) {
+      const vs = fp.streams.find((x) => x.codec_type === 'video');
+      const as = fp.streams.find((x) => x.codec_type === 'audio');
+      console.log(`      ffprobe: ${vs && vs.codec_name} ${vs && vs.width}×${vs && vs.height} + ${as && as.codec_name}, ${fp.format.duration} s → ${saved}`);
+      assert(vs && as, 'ffprobe: thiếu hình hoặc tiếng');
+      assert(Math.abs(Number(fp.format.duration) - AUDIO_SEC) <= 0.5, 'ffprobe thời lượng ' + fp.format.duration);
+    }
+    const warn = logs.filter((l) => /Không tải được hình của cảnh/.test(l));
+    eq(warn.length, 0, 'cảnh hỏng hình (kể cả clip): ' + warn.join(' | '));
   });
   await shot(P, '1440-b4');
   await step('B4: đổi tên kênh sau khi dựng → nhắc "Dựng lại", con trỏ vẫn ở ô đang gõ', async () => {
@@ -327,13 +467,25 @@ const alertText = (page) => page.locator('#xk-alert').innerText();
   });
   await P.locator('.xk-step[data-step="1"]').screenshot({ path: path.join(SHOTS, `${THEME}-1440-vien-chon-ban-phim.png`) }).catch(() => {});
 
-  await step('tải lại trang: bản nháp còn (bước, kịch bản, hình kho đã chọn)', async () => {
+  await step('tải lại trang: bản nháp còn (bước, kịch bản, hình kho đã chọn, ảnh AI không phải tạo lại)', async () => {
+    const aiBefore = calls('aiImage').length;
     await P.locator('.xk-step[data-step="3"]').click();
     await waitStep(P, 3);
     await P.reload();
-    await waitStep(P, 3);
+    try {
+      await waitStep(P, 3);
+    } catch (e) {
+      await P.screenshot({ path: path.join(SHOTS, `${THEME}-loi-tai-lai.png`), fullPage: true });
+      console.log('      [chẩn đoán] console:', logs.slice(-8).join(' | '), '| hash:', await P.evaluate(() => location.hash + ' ' + (document.querySelector('[data-view="studio"]')?.innerText || '').slice(0, 200)));
+      throw e;
+    }
     await P.waitForFunction(() => document.querySelectorAll('.xk-mcard .xk-preview img').length >= 3, null, { timeout: 10000 });
     has(await P.locator('.xk-mcard').first().locator('.xk-credit').innerText(), 'Tác giả 3', 'hình đã chọn còn');
+    await P.waitForFunction(() => document.querySelectorAll('.xk-mcard')[2]?.querySelector('.xk-preview img')?.getAttribute('src')?.startsWith('blob:'), null, { timeout: 8000 });
+    has(await P.locator('.xk-mcard').nth(2).locator('.xk-credit').innerText(), 'Ảnh tạo bằng AI', 'ảnh AI còn sau tải lại');
+    eq(calls('aiImage').length, aiBefore, 'không gọi lại aiImage');
+    const dims = await P.evaluate(() => { const i = document.querySelectorAll('.xk-mcard')[2].querySelector('.xk-preview img'); return i.complete ? [i.naturalWidth, i.naturalHeight] : null; });
+    eq(JSON.stringify(dims), '[540,960]', 'ảnh AI đọc lại từ IndexedDB đúng ảnh');
     await P.locator('.xk-step[data-step="2"]').click();
     eq(await P.locator('#xk-sc-0').inputValue(), 'Mẹo một (đã sửa): bọc rau bằng khăn giấy.', 'chữ đã sửa còn');
   });
@@ -404,11 +556,73 @@ const alertText = (page) => page.locator('#xk-alert').innerText();
     }
   }
 
+  /* ===== Ca 6: kịch bản 12 cảnh, trạm áp giới hạn 20 yêu cầu/phút ===== */
+  const C = await mk('muoi-hai-canh@example.com', 1440, true);
+  const Q = C.page;
+  await attachStation(Q);
+  await signIn(Q, C.u.email, 'pass-12345', '/tai-khoan/');
+  await Q.waitForSelector('#acc-app:not([hidden])');
+  station.script = SCRIPT12;
+  station.enforce = true;
+  station.times = [];
+  station.busyHits = 0;
+  const t12 = Date.now();
+  const since = () => station.calls.filter((c) => c.at >= t12);
+  await Q.evaluate(() => (location.hash = 'xay-kenh-ai'));
+  await step('12 cảnh: bước 3 tự tìm đủ 12 cảnh tuần tự, không lần nào bị trạm báo busy, ≤ 20 yêu cầu/phút', async () => {
+    await waitStep(Q, 1);
+    await Q.fill('#xk-topic', 'Thử 12 cảnh');
+    await Q.click('#xk-write');
+    await waitStep(Q, 2);
+    eq(await Q.locator('.xk-scene').count(), 12, 'số cảnh');
+    eq(await Q.locator('#xk-add').isDisabled(), true, 'đủ 12 cảnh: khóa nút thêm');
+    await Q.click('#xk-next-2');
+    await waitStep(Q, 3);
+    await Q.waitForFunction(() => document.querySelectorAll('.xk-mcard .xk-preview img').length === 12, null, { timeout: 60000 });
+    const st = since().filter((c) => c.action === 'stock');
+    eq(st.length, 12, 'số lời gọi stock');
+    // tuần tự: lời gọi sau chỉ bắt đầu khi lời trước đã có kết quả (không chồng nhau) — kiểm qua thứ tự từ khóa
+    eq(st.map((c) => c.query).join(','), Array.from({ length: 12 }, (_, i) => `topic${i + 1}`).join(','), 'thứ tự');
+    eq(station.busyHits, 0, 'số lần busy');
+    const m = maxPerMinute(since().map((c) => c.at));
+    assert(m <= 20, 'nhiều nhất trong 60 giây: ' + m);
+    console.log(`      lượt 1: ${since().length} lời gọi, nhiều nhất ${m}/60 giây`);
+  });
+  await shot(Q, '1440-12-canh-b3');
+  await step('12 cảnh: đổi từ khóa cả 12 cảnh ngay trong phút đó → tìm hình tự giãn nhịp, vẫn không busy, ≤ 20 yêu cầu/phút', async () => {
+    await Q.locator('.xk-step[data-step="2"]').click();
+    await waitStep(Q, 2);
+    for (let i = 0; i < 12; i++) await Q.fill(`#xk-kw-${i}`, `doi${i + 1}`);
+    const t2 = Date.now();
+    await Q.click('#xk-next-2');
+    await waitStep(Q, 3);
+    await Q.waitForFunction(() => {
+      const cards = [...document.querySelectorAll('.xk-mcard')];
+      return cards.length === 12 && cards.every((c) => c.querySelector('input[type=search]')?.value.startsWith('doi') && c.querySelectorAll('.xk-thumb').length > 0 && c.getAttribute('aria-busy') === 'false');
+    }, null, { timeout: 150000, polling: 1000 });
+    const took = (Date.now() - t2) / 1000;
+    const st = since().filter((c) => c.action === 'stock');
+    eq(st.length, 24, 'tổng lời gọi stock');
+    eq(station.busyHits, 0, 'số lần busy');
+    const m = maxPerMinute(since().map((c) => c.at));
+    assert(m <= 20, 'nhiều nhất trong 60 giây: ' + m);
+    assert(took > 20, 'tìm hình không giãn nhịp (xong sau ' + took + ' giây)');
+    console.log(`      lượt 2: xong sau ${took.toFixed(0)} giây, tổng ${since().length} lời gọi, nhiều nhất ${m}/60 giây`);
+  });
+  station.enforce = false;
+  station.script = SCRIPT;
+
   /* ===== Ca 5: tiếng Anh ===== */
   await step('tiếng Anh (/en/account/#ai-studio): nhãn menu + chữ bước bằng tiếng Anh', async () => {
     await P.goto(BASE + '/en/account/#ai-studio');
     await P.waitForSelector('#acc-app:not([hidden])');
-    await P.waitForSelector('#xk-stage');
+    try {
+      await P.waitForSelector('#xk-stage');
+    } catch (e) {
+      await P.screenshot({ path: path.join(SHOTS, `${THEME}-loi-en.png`), fullPage: true });
+      console.log('      [chẩn đoán] url:', P.url(), '| view:', (await P.locator('[data-view="studio"]').innerText().catch(() => '?')).slice(0, 300), '| console:', logs.slice(-6).join(' | '));
+      throw e;
+    }
     eq((await P.locator('.side-link[data-route="studio"] .side-link-text').innerText()).trim(), 'AI Channel Studio', 'menu');
     eq(await P.locator('#dash-title').innerText(), 'AI Channel Studio', 'tiêu đề');
     has(await P.locator('.xk-steps').innerText(), 'Images & voice', 'thanh bước');
@@ -417,7 +631,7 @@ const alertText = (page) => page.locator('#xk-alert').innerText();
   await shot(P, '1440-en');
 
   await step('không lỗi JS / cảnh báo console', async () => {
-    const bad = logs.filter((l) => /pageerror|\[error\]/i.test(l) && !/internetdisconnected|ERR_INTERNET_DISCONNECTED|Failed to load resource/i.test(l));
+    const bad = logs.filter((l) => /pageerror|\[error\]/i.test(l) && !/ERR_INTERNET_DISCONNECTED/.test(l));
     eq(bad.length, 0, 'lỗi: ' + bad.join(' | '));
   });
   console.log('Lời gọi trạm:', JSON.stringify(station.calls.reduce((m, c) => ((m[c.action] = (m[c.action] || 0) + 1), m), {})));
