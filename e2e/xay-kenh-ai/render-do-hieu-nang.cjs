@@ -1,0 +1,70 @@
+// Đo hiệu năng bộ dựng video: video 60 giây, 8 cảnh ảnh (1080×1920, 30 hình/giây), dựng LIÊN TIẾP 3 lượt trong
+// cùng một trang để xem bộ nhớ có tăng mãi không (gc() giữa các lượt; đo performance.memory + RSS tiến trình Chromium).
+// Chạy: node e2e/xay-kenh-ai/render-do-hieu-nang.cjs     (SKIP_BUILD=1 để dùng dist có sẵn; RUNS=3; SECONDS=60; SCENES=8)
+const { execSync } = require('child_process');
+const { prepare, launch, openPage, makeChecker } = require('./render-harness.cjs');
+
+const RUNS = Number(process.env.RUNS || 3);
+const SECONDS = Number(process.env.SECONDS || 60);
+const SCENES = Number(process.env.SCENES || 8);
+const MB = (b) => (b / 1048576).toFixed(1);
+
+/** Tổng RSS (MB) các tiến trình Chromium do Playwright mở. */
+function chromeRss() {
+  try {
+    const out = execSync("ps -eo rss,args | grep -E 'pw-browsers|ms-playwright' | grep -v grep", { encoding: 'utf8' });
+    return out.split('\n').filter(Boolean).reduce((s, l) => s + Number(l.trim().split(/\s+/)[0] || 0), 0) / 1024;
+  } catch {
+    return null;
+  }
+}
+
+(async () => {
+  const { check, summary } = makeChecker();
+  const srv = await prepare();
+  const browser = await launch();
+  try {
+    const { page } = await openPage(browser, 'none');
+    const info = await page.evaluate(() => window.studioTest.detectRenderPath());
+    console.log('Đường dựng:', JSON.stringify(info));
+    console.log(`CPU máy đo: ${require('os').cpus().length} nhân ${require('os').cpus()[0].model}, RAM ${MB(require('os').totalmem())} MB`);
+    // Tạo dữ liệu mẫu MỘT lần (ảnh + âm thanh) để mọi lượt dựng giống hệt nhau.
+    await page.evaluate(async ({ SECONDS, SCENES }) => {
+      window.__audio = await window.studioTest.makeAudio(SECONDS);
+    }, { SECONDS, SCENES });
+    const rows = [];
+    for (let k = 0; k < RUNS; k++) {
+      const r = await page.evaluate(async ({ SCENES }) => {
+        const samples = [];
+        const id = setInterval(() => performance.memory && samples.push(performance.memory.usedJSHeapSize), 500);
+        const res = await window.studioTest.run({ scenes: SCENES, audioBlob: window.__audio, keep: false });
+        clearInterval(id);
+        if (window.gc) { window.gc(); await new Promise((r) => setTimeout(r, 300)); window.gc(); }
+        return { ...res, peakHeap: Math.max(0, ...samples), heapAfterGc: performance.memory ? performance.memory.usedJSHeapSize : null };
+      }, { SCENES });
+      await new Promise((res) => setTimeout(res, 500));
+      const rss = chromeRss();
+      rows.push({ ...r, rss });
+      console.log(
+        `Lượt ${k + 1}: ${r.ok ? `${(r.ms / 1000).toFixed(1)} giây cho ${r.durationSec.toFixed(1)} giây video (${(r.durationSec / (r.ms / 1000)).toFixed(2)}× thời gian thực), ${MB(r.size)} MB` : r.message}` +
+          ` | heap đỉnh ${MB(r.peakHeap)} MB, sau gc ${MB(r.heapAfterGc)} MB | RSS Chromium ${rss ? rss.toFixed(0) : '?'} MB`,
+      );
+    }
+    check(`dựng ${RUNS} lượt video ${SECONDS} giây × ${SCENES} cảnh`, rows.every((r) => r.ok));
+    if (rows.length >= 2 && rows.every((r) => r.heapAfterGc)) {
+      const growth = rows[rows.length - 1].heapAfterGc - rows[0].heapAfterGc;
+      check('bộ nhớ JS không tăng mãi (lượt cuối − lượt đầu sau gc < 10 MB)', growth < 10 * 1048576, `${MB(growth)} MB`);
+    }
+    if (rows.length >= 2 && rows.every((r) => r.rss)) {
+      const growth = rows[rows.length - 1].rss - rows[1].rss;
+      check('RSS Chromium không tăng mãi (lượt cuối − lượt 2 < 150 MB)', growth < 150, `${growth.toFixed(0)} MB`);
+    }
+  } finally {
+    await browser.close();
+    srv.stop();
+  }
+  process.exit(summary() ? 0 : 1);
+})().catch((e) => {
+  console.error(e);
+  process.exit(2);
+});
