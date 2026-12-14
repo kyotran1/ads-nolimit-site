@@ -74,6 +74,22 @@ function chromeRss() {
     console.log(`Video ${SECONDS} giây khung 720×1280: ${r7.ok ? `${SEC(r7.ms)} giây (${(r7.durationSec / (r7.ms / 1000)).toFixed(2)}×), ${MB(r7.size)} MB` : r7.message}`);
     console.log('   ' + phases(r7.stats));
     check('khung 720×1280 dựng xong', r7.ok && r7.stats && r7.stats.width === 720 && r7.stats.height === 1280);
+    // Bộ nhớ khi TOÀN clip: 12 cảnh clip H.264 1080×1920 (tự dựng sẵn 4 clip 5 giây), giọng 90 giây.
+    // Người kiểm đo bản cũ (tải hết clip trước): heap đỉnh 458 MB.
+    const rm = await page.evaluate(async () => {
+      if (window.gc) window.gc();
+      const clips = [];
+      for (let i = 0; i < 4; i++) clips.push(await window.studioTest.makeHdClip(i, 5));
+      const audio = await window.studioTest.makeAudio(90);
+      if (window.gc) window.gc();
+      const base = performance.memory ? performance.memory.usedJSHeapSize : 0;
+      const r = await window.studioTest.run({ scenes: 12, audioBlob: audio, clips, keep: false });
+      return { ...r, base, clipMB: clips.reduce((s, c) => s + c.size, 0) / 1048576 };
+    });
+    console.log(`12 cảnh TOÀN clip, 90 giây: ${rm.ok ? `${SEC(rm.ms)} giây, tệp ${MB(rm.size)} MB` : rm.message} | 4 clip nguồn ${rm.clipMB.toFixed(1)} MB | heap trước ${MB(rm.base)} MB, đỉnh khi dựng ${MB(rm.peakHeap)} MB`);
+    if (rm.ok) console.log('   ' + phases(rm.stats));
+    check('12 cảnh toàn clip: dựng xong, không cảnh nào hỏng', rm.ok && rm.stats.failedScenes.length === 0, rm.ok ? JSON.stringify(rm.stats.failedScenes) : rm.message);
+    check('12 cảnh toàn clip: heap đỉnh khi dựng < 200 MB', rm.ok && rm.peakHeap < 200 * 1048576, `${MB(rm.peakHeap)} MB`);
     if (rows.length >= 2 && rows.every((r) => r.heapAfterGc)) {
       const growth = rows[rows.length - 1].heapAfterGc - rows[0].heapAfterGc;
       check('bộ nhớ JS không tăng mãi (lượt cuối − lượt đầu sau gc < 10 MB)', growth < 10 * 1048576, `${MB(growth)} MB`);

@@ -17,7 +17,7 @@
  * Đường WebCodecs dựng theo THỜI GIAN LOGIC (khung thứ f ở thời điểm f/fps) nên tab bị ẩn không lệch hình.
  * Đường MediaRecorder bám theo đồng hồ âm thanh nên hình luôn khớp tiếng (tab ẩn có thể giảm số khung).
  */
-import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
+import { Muxer, StreamTarget } from 'mp4-muxer';
 import { buildCues, cueAt, fitLines, sceneTimings, type Cue, type TimeSpan } from './subtitles';
 import fontLatin800 from '@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-800-normal.woff2?url';
 import fontLatinExt800 from '@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-ext-800-normal.woff2?url';
@@ -38,6 +38,11 @@ export interface RenderInput {
   subtitle?: boolean;          // mặc định true
   onProgress?: (p: number) => void;               // 0..1
   signal?: AbortSignal;
+  /**
+   * AudioContext do giao diện tạo + resume() NGAY TRONG CÚ BẤM (để trình duyệt không chặn âm thanh).
+   * Bộ dựng dùng nó ở đường MediaRecorder nếu có và KHÔNG đóng nó (giao diện tự quản lý).
+   */
+  audioContext?: AudioContext;
 }
 export interface RenderOutput { blob: Blob; mime: 'video/mp4' | 'video/webm'; durationSec: number; stats?: RenderStats; }
 
@@ -81,6 +86,8 @@ export interface RenderStats {
   slow: boolean;
   /** Đường WebCodecs hỏng và đã chuyển sang đường khác (lý do). */
   fallbackFrom?: string;
+  /** Chỉ số cảnh (0-based) có hình/clip nhưng bị thay bằng nền thay thế: tải hỏng, ảnh hỏng, clip hỏng giữa chừng. */
+  failedScenes: number[];
 }
 
 /** Thông tin đường dựng sẽ chạy (cho trang thử / chẩn đoán; không thuộc hợp đồng bắt buộc). */
@@ -93,6 +100,8 @@ export interface RenderPathInfo {
   realtime: boolean;
   /** hardwareAcceleration sẽ cấu hình cho VideoEncoder ('n/a' với MediaRecorder). */
   hardwareAcceleration: string;
+  /** Mã tiếng trong tệp ra: 'aac' (mp4a) hoặc 'opus'. */
+  audioCodec: 'aac' | 'opus';
 }
 
 // ───────────────────────────── Hằng số ─────────────────────────────
@@ -449,6 +458,16 @@ function getPlan(w: number, h: number, fps: number): Promise<Plan | null> {
   return p;
 }
 
+/**
+ * Tiếng trong tệp MediaRecorder: mp4a → AAC; WebM hoặc ghi rõ opus → Opus. "video/mp4" trơn chỉ được chọn khi trình duyệt
+ * KHÔNG nhận "video/mp4;codecs=avc1,opus" (thứ tự trong MR_OTHER) → thực tế là Safari, ghi AAC.
+ */
+function recorderAudioCodec(plan: Extract<Plan, { kind: 'recorder' }>): 'aac' | 'opus' {
+  if (/mp4a/i.test(plan.mimeType)) return 'aac';
+  if (plan.container === 'webm' || /opus/i.test(plan.mimeType)) return 'opus';
+  return 'aac';
+}
+
 function planInfo(plan: Plan): RenderPathInfo {
   if (plan.kind === 'webcodecs')
     return {
@@ -458,6 +477,7 @@ function planInfo(plan: Plan): RenderPathInfo {
       audio: plan.audioCodec === 'aac' ? 'AAC (mp4a.40.2)' : 'Opus',
       realtime: false,
       hardwareAcceleration: plan.hw,
+      audioCodec: plan.audioCodec,
     };
   return {
     engine: 'mediarecorder',
@@ -466,6 +486,7 @@ function planInfo(plan: Plan): RenderPathInfo {
     audio: /mp4a/.test(plan.mimeType) ? 'AAC' : plan.container === 'webm' ? 'Opus' : 'theo trình duyệt',
     realtime: true,
     hardwareAcceleration: 'n/a',
+    audioCodec: recorderAudioCodec(plan),
   };
 }
 
@@ -549,8 +570,14 @@ interface ImageMedia {
 }
 interface VideoMedia {
   kind: 'video';
+  /** Nguồn gốc (Blob của giao diện hoặc URL Pexels). Clip chỉ được TẢI khi cảnh sắp tới (≤ 2 cảnh kế tiếp). */
+  src: Blob | string;
+  /** Phần tử <video> (tạo sẵn, chưa có src cho tới lúc nạp; thả src khi cảnh đã qua). */
   el: HTMLVideoElement;
   url: string;
+  /** true khi đã nạp xong, vẽ được. */
+  ready: boolean;
+  loading: Promise<void> | null;
   duration: number;
   failed: boolean;
   /** mediaTime của khung clip vừa hiện (requestVideoFrameCallback); -1 = chưa biết. */
@@ -618,9 +645,7 @@ async function loadMedia(
   if (!m || !m.src) return { kind: 'none' };
   try {
     if (m.kind === 'video') {
-      const blob = await fetchBlob(m.src, signal);
-      const url = URL.createObjectURL(blob);
-      objectUrls.push(url);
+      // KHÔNG tải ở đây: clip lớn (10–20 MB/clip 1080p) chỉ được tải khi cảnh sắp tới (manageClips).
       const el = document.createElement('video');
       el.crossOrigin = 'anonymous';
       el.muted = true;
@@ -630,15 +655,14 @@ async function loadMedia(
       el.setAttribute('muted', '');
       el.preload = 'auto';
       el.loop = true;
-      el.src = url;
-      if (el.readyState < 2) await waitEvent(el, ['loadeddata'], ['error'], MEDIA_TIMEOUT_MS, signal, 'Không mở được clip.');
-      if (!el.videoWidth || !el.videoHeight) throw new Error('Clip không có hình.');
-      assertNotTainted(el);
       return {
         kind: 'video',
+        src: m.src,
         el,
-        url,
-        duration: Number.isFinite(el.duration) ? el.duration : 0,
+        url: '',
+        ready: false,
+        loading: null,
+        duration: 0,
         failed: false,
         presented: -1,
         rvfc: false,
@@ -834,7 +858,7 @@ function drawScene(ctx: Ctx2D, st: Stage, i: number, t: number, alpha: number) {
   if (m.kind === 'image' && m.bitmap) {
     const { z, dx, dy } = kenBurns(st, i, t);
     drawCover(ctx, m.bitmap, m.bitmap.width, m.bitmap.height, st.w, st.h, z, dx, dy);
-  } else if (m.kind === 'video' && !m.failed && m.el.readyState >= 2) {
+  } else if (m.kind === 'video' && m.ready && !m.failed && m.el.readyState >= 2) {
     drawCover(ctx, m.el, m.el.videoWidth, m.el.videoHeight, st.w, st.h, 1, 0, 0);
   } else {
     ctx.drawImage(fallbackCanvas(st, i), 0, 0);
@@ -845,16 +869,19 @@ function drawScene(ctx: Ctx2D, st: Stage, i: number, t: number, alpha: number) {
 function buildOverlay(st: Stage, aiLabel: string, brandName: string, logo: ImageBitmap | null): AnyCanvas | null {
   if (!aiLabel && !brandName && !logo) return null;
   const s = st.s;
-  const c = createCanvas(st.w, Math.round(260 * s));
+  // Vùng an toàn: thanh trên của TikTok / Reels / Shorts che ~10% chiều cao đầu khung → nhãn đặt ở ~13%.
+  const cy = Math.round(st.h * 0.13);
+  const c = createCanvas(st.w, Math.round(cy + 140 * s));
   const x = ctx2d(c);
   // Dải tối mờ phía trên giúp nhãn dễ đọc trên ảnh sáng.
   const g = x.createLinearGradient(0, 0, 0, c.height);
-  g.addColorStop(0, 'rgba(0,0,0,0.38)');
+  g.addColorStop(0, 'rgba(0,0,0,0.30)');
+  g.addColorStop(cy / c.height, 'rgba(0,0,0,0.26)');
   g.addColorStop(1, 'rgba(0,0,0,0)');
   x.fillStyle = g;
   x.fillRect(0, 0, c.width, c.height);
   const margin = 36 * s;
-  const top = 56 * s;
+  const top = cy - (26 * s * 1.75) / 2;
   x.textBaseline = 'middle';
   if (aiLabel) {
     const fs = Math.round(26 * s);
@@ -877,7 +904,6 @@ function buildOverlay(st: Stage, aiLabel: string, brandName: string, logo: Image
   if (brandName || logo) {
     const lh = 64 * s;
     let bx = margin;
-    const cy = top + (26 * s * 1.75) / 2;
     if (logo) {
       const lw = (logo.width / logo.height) * lh;
       x.drawImage(logo, bx, cy - lh / 2, lw, lh);
@@ -978,6 +1004,67 @@ function ensureBitmap(st: Stage, i: number): Promise<void> {
   return m.pending;
 }
 
+/** Tải + mở clip của một cảnh (nếu chưa). Lỗi (không phải hủy) → cảnh đó dùng nền thay thế (failed). */
+function ensureClip(m: VideoMedia, signal?: AbortSignal): Promise<void> {
+  if (m.ready || m.failed) return Promise.resolve();
+  if (!m.loading) {
+    m.loading = (async () => {
+      const blob = await fetchBlob(m.src, signal);
+      m.url = URL.createObjectURL(blob);
+      const el = m.el;
+      el.src = m.url;
+      if (el.readyState < 2) await waitEvent(el, ['loadeddata'], ['error'], MEDIA_TIMEOUT_MS, signal, 'Không mở được clip.');
+      if (!el.videoWidth || !el.videoHeight) throw new Error('Clip không có hình.');
+      assertNotTainted(el);
+      m.duration = Number.isFinite(el.duration) ? el.duration : 0;
+      m.ready = true;
+    })()
+      .catch((e) => {
+        releaseClip(m);
+        if (isAbort(e)) throw e;
+        console.warn('[studio] Không tải được clip của cảnh, dùng nền thương hiệu + chữ.', e);
+        m.failed = true;
+      })
+      .finally(() => {
+        m.loading = null;
+      });
+  }
+  return m.loading;
+}
+
+/** Thả clip: dừng, bỏ src (trình duyệt giải phóng bộ giải mã + đệm), thu hồi URL blob. Nạp lại được nếu cần. */
+function releaseClip(m: VideoMedia) {
+  m.rvfc = false;
+  m.waiters = [];
+  m.stopAt = null;
+  m.presented = -1;
+  m.ready = false;
+  try {
+    m.el.pause();
+    if (m.el.getAttribute('src')) {
+      m.el.removeAttribute('src');
+      m.el.load();
+    }
+  } catch {
+    /* bỏ qua */
+  }
+  if (m.url) URL.revokeObjectURL(m.url);
+  m.url = '';
+}
+
+/** Tải trước clip của cảnh hiện tại + tối đa 2 cảnh kế tiếp; thả clip của cảnh đã qua. */
+function manageClips(st: Stage, t: number, signal?: AbortSignal) {
+  const cur = sceneAt(st.spans, t);
+  st.media.forEach((m, i) => {
+    if (m.kind !== 'video') return;
+    if (t > st.spans[i].end + XFADE) {
+      if (m.ready || m.url) releaseClip(m);
+    } else if (i >= cur && i <= cur + 2 && !m.ready && !m.failed && !m.loading) {
+      ensureClip(m, signal).catch(() => {});
+    }
+  });
+}
+
 /** Thả ảnh/dừng clip của các cảnh đã qua hẳn hoặc còn xa. */
 function releaseFar(st: Stage, t: number) {
   st.media.forEach((m, i) => {
@@ -987,8 +1074,9 @@ function releaseFar(st: Stage, t: number) {
     if (m.kind === 'image' && m.bitmap) {
       m.bitmap.close();
       m.bitmap = null;
-    } else if (m.kind === 'video' && !m.el.paused) {
-      m.el.pause();
+    } else if (m.kind === 'video') {
+      if (t > sp.end + XFADE) releaseClip(m);
+      else if (!m.el.paused) m.el.pause();
     }
   });
 }
@@ -996,7 +1084,7 @@ function releaseFar(st: Stage, t: number) {
 // ───────────────────────────── Đường 1/3: WebCodecs + mp4-muxer ─────────────────────────────
 
 async function seekVideo(m: VideoMedia, time: number, signal?: AbortSignal) {
-  if (m.failed) return;
+  if (m.failed || !m.ready) return;
   if (Math.abs(m.el.currentTime - time) < 1e-3 && !m.el.seeking) return;
   if (!m.el.paused) m.el.pause();
   const wait = waitEvent(m.el, ['seeked'], ['error'], 8000, signal, 'Clip không tua được.');
@@ -1070,7 +1158,7 @@ function resetClips(st: Stage) {
  * Khung luôn chọn theo THỜI GIAN LOGIC `lt`.
  */
 async function clipFrame(m: VideoMedia, lt: number, fps: number, signal?: AbortSignal) {
-  if (m.failed) return;
+  if (m.failed || !m.ready) return;
   const el = m.el as RvfcVideo;
   const canPlay =
     m.playFails < 2 &&
@@ -1126,8 +1214,12 @@ async function prepareOffline(st: Stage, t: number, fps: number, signal?: AbortS
   for (const [i] of layers) {
     const m = st.media[i];
     if (m.kind === 'image') await ensureBitmap(st, i);
-    else if (m.kind === 'video') await clipFrame(m, videoLocalTime(st, i, t, m), fps, signal);
+    else if (m.kind === 'video') {
+      await ensureClip(m, signal);
+      await clipFrame(m, videoLocalTime(st, i, t, m), fps, signal);
+    }
   }
+  manageClips(st, t, signal);
   // Clip không còn trên khung thì dừng phát.
   st.media.forEach((m, i) => {
     if (m.kind === 'video' && !m.el.paused && !layers.some(([k]) => k === i)) pauseClip(m);
@@ -1196,6 +1288,55 @@ async function drain(enc: VideoEncoder | AudioEncoder, max: number, signal?: Abo
   }
 }
 
+/**
+ * Nhận dữ liệu mp4-muxer ghi theo vị trí (có ghi đè phần đầu lúc finalize) và giữ dưới dạng các mảnh Blob.
+ * Ghi đè được xử lý bằng cắt Blob (không sao chép dữ liệu cũ).
+ */
+class BlobSink {
+  private parts: { pos: number; blob: Blob }[] = [];
+  private end = 0;
+
+  write(data: Uint8Array, pos: number) {
+    const len = data.byteLength;
+    const blob = new Blob([data.slice()]);
+    if (pos === this.end) {
+      this.parts.push({ pos, blob });
+      this.end += len;
+      return;
+    }
+    if (pos > this.end) {
+      this.parts.push({ pos: this.end, blob: new Blob([new Uint8Array(pos - this.end)]) });
+      this.parts.push({ pos, blob });
+      this.end = pos + len;
+      return;
+    }
+    // Ghi đè [pos, pos+len): giữ phần ngoài khoảng của các mảnh cũ.
+    const a = pos;
+    const b = pos + len;
+    const next: { pos: number; blob: Blob }[] = [];
+    for (const p of this.parts) {
+      const pe = p.pos + p.blob.size;
+      if (pe <= a || p.pos >= b) {
+        next.push(p);
+        continue;
+      }
+      if (p.pos < a) next.push({ pos: p.pos, blob: p.blob.slice(0, a - p.pos) });
+      if (pe > b) next.push({ pos: b, blob: p.blob.slice(b - p.pos) });
+    }
+    next.push({ pos: a, blob });
+    next.sort((x, y) => x.pos - y.pos);
+    this.parts = next;
+    this.end = Math.max(this.end, b);
+  }
+
+  toBlob(type: string): Blob {
+    return new Blob(
+      this.parts.map((p) => p.blob),
+      { type },
+    );
+  }
+}
+
 async function renderWebCodecs(
   st: Stage,
   audio: AudioBuffer,
@@ -1205,12 +1346,21 @@ async function renderWebCodecs(
   stats: RenderStats,
   signal?: AbortSignal,
 ): Promise<Blob> {
-  const target = new ArrayBufferTarget();
+  // Ghi thẳng ra các mảnh Blob (bộ nhớ của trình duyệt, ngoài heap JS) thay vì giữ cả tệp trong ArrayBuffer rồi
+  // sao chép lúc đóng gói ('in-memory' cũ: đỉnh ~4–5× cỡ tệp lúc finalize, người kiểm đo 458 MB).
+  // moov vẫn nằm ĐẦU tệp (fast start) nhờ chừa sẵn chỗ theo số gói dự kiến.
+  const sink = new BlobSink();
+  const target = new StreamTarget({ onData: (data, pos) => sink.write(data, pos), chunked: true, chunkSize: 1 << 22 });
+  const totalFrames = Math.max(1, Math.round(audio.duration * fps));
   const muxer = new Muxer({
     target,
     video: { codec: 'avc', width: st.w, height: st.h, frameRate: fps },
     audio: { codec: plan.audioCodec, numberOfChannels: 2, sampleRate: SAMPLE_RATE },
-    fastStart: 'in-memory',
+    fastStart: {
+      expectedVideoChunks: totalFrames + 4,
+      // AAC 1024 mẫu/gói, Opus 20 ms = 960 mẫu/gói → lấy 960 cho chắc + dư 10%.
+      expectedAudioChunks: Math.ceil((audio.length / 960) * 1.1) + 64,
+    },
     firstTimestampBehavior: 'offset',
   });
   let encError: Error | null = null;
@@ -1303,7 +1453,7 @@ async function renderWebCodecs(
     await abortable(Promise.all([venc.flush(), aenc.flush()]), signal);
     if (encError) throw encError;
     muxer.finalize();
-    const out = new Blob([target.buffer], { type: 'video/mp4' });
+    const out = sink.toBlob('video/mp4');
     stats.muxMs += now() - a;
     return out;
   } finally {
@@ -1341,7 +1491,7 @@ function startTicker(ms: number, onTick: () => void): () => void {
 function syncRealtimeVideos(st: Stage, t: number) {
   const active = new Set(layersAt(st.spans, t).map(([i]) => i));
   st.media.forEach((m, i) => {
-    if (m.kind !== 'video' || m.failed) return;
+    if (m.kind !== 'video' || m.failed || !m.ready) return;
     if (!active.has(i)) {
       if (!m.el.paused) m.el.pause();
       return;
@@ -1366,6 +1516,7 @@ async function renderRecorder(
   progress: (p: number) => void,
   stats: RenderStats,
   signal?: AbortSignal,
+  givenAc?: AudioContext,
 ): Promise<Blob> {
   const canvas = createCanvas(st.w, st.h, true) as HTMLCanvasElement;
   // Gắn vào trang (ẩn) cho chắc ăn: vài trình duyệt không ghi hình canvas tách rời.
@@ -1375,7 +1526,10 @@ async function renderRecorder(
   const ctx = ctx2d(canvas, false) as CanvasRenderingContext2D;
   const AC: typeof AudioContext =
     window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  const ac = new AC();
+  // Ưu tiên AudioContext giao diện đã mở trong cú bấm (không bị chặn tự phát); không có thì tự tạo.
+  const ownAc = !givenAc || givenAc.state === 'closed';
+  const ac = ownAc ? new AC() : givenAc!;
+  let dest: MediaStreamAudioDestinationNode | null = null;
   let stopTicker: (() => void) | null = null;
   let rec: MediaRecorder | null = null;
   let src: AudioBufferSourceNode | null = null;
@@ -1386,8 +1540,12 @@ async function renderRecorder(
       if ((ac.state as AudioContextState) !== 'running')
         throw new Error('Trình duyệt đang chặn âm thanh nên chưa dựng được. Hãy bấm nút dựng video một lần nữa.');
     }
-    // Chuẩn bị 2 cảnh đầu trước khi bấm giờ.
-    await Promise.all([ensureBitmap(st, 0), ensureBitmap(st, 1)]);
+    // Chuẩn bị 2 cảnh đầu (ảnh) + clip của 3 cảnh đầu trước khi bấm giờ.
+    await Promise.all([
+      ensureBitmap(st, 0),
+      ensureBitmap(st, 1),
+      ...st.media.slice(0, 3).map((m) => (m.kind === 'video' ? ensureClip(m, signal) : Promise.resolve())),
+    ]);
     throwIfAborted(signal);
 
     let vstream = canvas.captureStream(0);
@@ -1397,7 +1555,7 @@ async function renderRecorder(
       vstream = canvas.captureStream(fps);
       track = vstream.getVideoTracks()[0] as MediaStreamTrack & { requestFrame?: () => void };
     }
-    const dest = ac.createMediaStreamDestination();
+    dest = ac.createMediaStreamDestination();
     src = ac.createBufferSource();
     src.buffer = audio;
     src.connect(dest);
@@ -1443,6 +1601,7 @@ async function renderRecorder(
           void ensureBitmap(st, cur);
           prefetchNext(st, cur, t);
           const a = performance.now();
+          manageClips(st, t, signal);
           syncRealtimeVideos(st, t);
           const b = performance.now();
           stats.mediaMs += b - a;
@@ -1490,7 +1649,16 @@ async function renderRecorder(
       /* đã dừng */
     }
     stream?.getTracks().forEach((tr) => tr.stop());
-    ac.close().catch(() => {});
+    if (ownAc) ac.close().catch(() => {});
+    else {
+      // AudioContext của giao diện: chỉ gỡ nút đã nối, không đóng.
+      try {
+        src?.disconnect();
+        dest?.disconnect();
+      } catch {
+        /* bỏ qua */
+      }
+    }
     canvas.remove();
     canvas.width = 0;
     canvas.height = 0;
@@ -1614,6 +1782,7 @@ function newStats(w: number, h: number, fps: number): RenderStats {
     yieldMs: 0,
     realtimeFactor: 0,
     slow: false,
+    failedScenes: [],
   };
 }
 
@@ -1770,14 +1939,22 @@ export async function renderVideo(input: RenderInput): Promise<RenderOutput> {
         usePlan(altPlan);
         resetTimes();
         stats.fallbackFrom = e.message;
-        blob = await renderRecorder(st, audio, altPlan, fps, progress, stats, signal);
+        blob = await renderRecorder(st, audio, altPlan, fps, progress, stats, signal, input.audioContext);
         mime = container === 'mp4' ? 'video/mp4' : 'video/webm';
       }
     } else {
-      blob = await renderRecorder(st, audio, plan, fps, progress, stats, signal);
+      blob = await renderRecorder(st, audio, plan, fps, progress, stats, signal, input.audioContext);
       mime = plan.container === 'mp4' ? 'video/mp4' : 'video/webm';
     }
     progress(1);
+    stats.failedScenes = scenes
+      .map((sc, i) => {
+        const m = media[i];
+        const hadSrc = !!sc?.media?.src;
+        const bad = m.kind === 'none' || ((m.kind === 'image' || m.kind === 'video') && m.failed);
+        return hadSrc && bad ? i : -1;
+      })
+      .filter((i) => i >= 0);
     stats.durationSec = duration;
     stats.totalMs = performance.now() - startedAt;
     stats.realtimeFactor = duration / Math.max(0.001, stats.totalMs / 1000);
@@ -1792,15 +1969,7 @@ export async function renderVideo(input: RenderInput): Promise<RenderOutput> {
         m.bitmap?.close();
         m.bitmap = null;
       } else if (m.kind === 'video') {
-        m.rvfc = false;
-        m.waiters = [];
-        try {
-          m.el.pause();
-          m.el.removeAttribute('src');
-          m.el.load();
-        } catch {
-          /* bỏ qua */
-        }
+        releaseClip(m);
       }
     }
     logo?.close();

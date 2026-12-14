@@ -222,7 +222,10 @@ export async function run(opts = {}) {
   const scenes = [];
   for (let i = 0; i < n; i++) {
     const text = TEXTS[i % TEXTS.length];
-    if (opts.clip && i === 1) scenes.push({ media: { kind: 'video', src: await makeClip(opts.clipSeconds ?? 2) }, text });
+    if (opts.clips) scenes.push({ media: { kind: 'video', src: opts.clips[i % opts.clips.length] }, text });
+    else if (opts.plainBg) scenes.push({ media: { kind: 'image', src: await makePlain(1080, 1920) }, text });
+    else if (opts.clip && i === 1) scenes.push({ media: { kind: 'video', src: await makeClip(opts.clipSeconds ?? 2) }, text });
+    else if (opts.badClip && i === 1) scenes.push({ media: { kind: 'video', src: await makeLogo() }, text });
     else if (opts.broken && i === n - 1) scenes.push({ media: { kind: 'image', src: 'https://invalid.example.invalid/khong-co.jpg' }, text });
     else {
       const dims = [[1200, 1600], [1600, 900], [1000, 1000], [900, 1600]][i % 4];
@@ -235,11 +238,21 @@ export async function run(opts = {}) {
   let abortTimer;
   if (opts.abortAfterMs) abortTimer = setTimeout(() => ctrl.abort(), opts.abortAfterMs);
   const memBefore = performance.memory ? performance.memory.usedJSHeapSize : null;
+  let ac = null;
+  if (opts.audioContext) {
+    // Như giao diện thật: tạo + resume AudioContext ngay trong cú bấm rồi đưa cho bộ dựng.
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    await ac.resume().catch(() => {});
+    const orig = ac.createMediaStreamDestination.bind(ac);
+    ac.createMediaStreamDestination = () => { ac.__used = true; return orig(); };
+  }
+  let peakHeap = 0;
   const t0 = performance.now();
   try {
     const res = await renderVideo({
       scenes,
       audio,
+      audioContext: ac || undefined,
       width: opts.width,
       height: opts.height,
       fps: opts.fps,
@@ -249,6 +262,8 @@ export async function run(opts = {}) {
       signal: ctrl.signal,
       onProgress: (p) => {
         progress.push(p);
+        const m = performance.memory ? performance.memory.usedJSHeapSize : 0;
+        if (m > peakHeap) peakHeap = m;
         if (opts.onProgress) opts.onProgress(p);
         if (opts.abortAtProgress != null && p >= opts.abortAtProgress) ctrl.abort();
       },
@@ -269,12 +284,73 @@ export async function run(opts = {}) {
       memBefore,
       memAfter: performance.memory ? performance.memory.usedJSHeapSize : null,
       stats: res.stats || null,
+      peakHeap,
+      acState: ac ? ac.state : null,
+      acUsed: ac ? !!ac.__used : null,
     };
   } catch (e) {
     return { ok: false, ms: performance.now() - t0, name: e && e.name, message: e && e.message, isError: e instanceof Error, progressLast: progress[progress.length - 1] };
   } finally {
     clearTimeout(abortTimer);
+    if (ac && ac.state !== 'closed') ac.close().catch(() => {});
   }
+}
+
+/** Ảnh nền xám phẳng (để dò vị trí nhãn sáng trên khung). */
+async function makePlain(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const x = c.getContext('2d');
+  x.fillStyle = '#6b6f7a';
+  x.fillRect(0, 0, w, h);
+  return new Promise((r) => c.toBlob(r, 'image/png'));
+}
+
+/** Clip H.264 1080×1920 tự dựng bằng chính bộ dựng (ảnh mẫu, không chữ) — dùng cho ca đo bộ nhớ nhiều clip. */
+export async function makeHdClip(i, seconds = 5) {
+  const out = await renderVideo({
+    scenes: [{ media: { kind: 'image', src: await makeImage(i, 1200, 1600) }, text: '' }],
+    audio: await makeAudio(seconds),
+    subtitle: false,
+    aiLabel: '',
+  });
+  return out.blob;
+}
+
+/**
+ * Dò dải hàng có chữ trắng (nhãn AI bên phải, tên kênh bên trái) ở khung t giây của video ra.
+ * Trả { right: [đầu, cuối], left: [đầu, cuối] } theo tỉ lệ chiều cao (0..1), null nếu không thấy.
+ */
+export async function labelBands(blob, t = 1) {
+  const url = URL.createObjectURL(blob);
+  const v = document.createElement('video');
+  v.muted = true;
+  v.src = url;
+  await new Promise((r) => { v.onloadeddata = r; v.onerror = r; });
+  v.currentTime = t;
+  await new Promise((r) => { v.onseeked = r; setTimeout(r, 3000); });
+  const c = document.createElement('canvas');
+  c.width = Math.round(v.videoWidth / 2);
+  c.height = Math.round(v.videoHeight / 2);
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(v, 0, 0, c.width, c.height);
+  const d = x.getImageData(0, 0, c.width, c.height).data;
+  const band = (x0, x1) => {
+    let first = -1, last = -1;
+    for (let y = 0; y < c.height * 0.5; y++) {
+      let n = 0;
+      for (let xx = Math.round(x0 * c.width); xx < Math.round(x1 * c.width); xx++) {
+        const i = (y * c.width + xx) * 4;
+        if (d[i] > 225 && d[i + 1] > 225 && d[i + 2] > 225) n++;
+      }
+      if (n >= 3) { if (first < 0) first = y; last = y; }
+    }
+    return first < 0 ? null : [first / c.height, last / c.height];
+  };
+  v.removeAttribute('src'); v.load();
+  URL.revokeObjectURL(url);
+  return { right: band(0.55, 1), left: band(0, 0.45) };
 }
 
 /** Tâm quả bóng xanh (#00D878) của clip mẫu trong video ra ở các thời điểm `times` (null nếu không thấy). */
@@ -347,7 +423,7 @@ export async function compareClipModes(seconds = 4) {
   };
 }
 
-window.studioTest = { run, inspect, compareClipModes, makeAudio, makeImage, makeClip, makeLogo, canRenderMp4, detectRenderPath, renderVideo };
+window.studioTest = { run, inspect, compareClipModes, labelBands, makeHdClip, makeAudio, makeImage, makeClip, makeLogo, canRenderMp4, detectRenderPath, renderVideo };
 
 // ───── Giao diện tay ─────
 const $ = (id) => document.getElementById(id);

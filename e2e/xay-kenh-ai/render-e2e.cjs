@@ -53,8 +53,16 @@ const TOL = 0.3;
         const st = r.stats;
         check('[1] có số đo từng pha (stats)', st && st.engine === pathInfo.engine && st.frames === AUDIO_SEC * 30 && st.totalMs > 0 && typeof st.slow === 'boolean' && !!st.hardwareAcceleration,
           st ? `hw=${st.hardwareAcceleration}, ${st.frames} khung, vẽ ${(st.drawMs / 1000).toFixed(2)}s, VideoFrame ${(st.frameMs / 1000).toFixed(2)}s, chờ mã hóa ${(st.encodeWaitMs / 1000).toFixed(2)}s, hình ${(st.mediaMs / 1000).toFixed(2)}s, ${st.realtimeFactor.toFixed(2)}×, slow=${st.slow}` : 'không có');
+        check('[1] detectRenderPath().audioCodec khớp tiếng trong tệp', pathInfo.audioCodec === (aac ? 'aac' : 'opus'), `audioCodec=${pathInfo.audioCodec}`);
+        check('[1] stats.failedScenes = [] (không cảnh nào hỏng)', st && Array.isArray(st.failedScenes) && st.failedScenes.length === 0, JSON.stringify(st && st.failedScenes));
         check('[1] tiến độ 0 → 1, không lùi', r.progressFirst === 0 && r.progressLast === 1 && r.progressMonotonic, `${r.progressCount} lần báo`);
         const file = await saveBlob(page, path.join(OUT, `ca1.${isMp4 ? 'mp4' : 'webm'}`));
+        if (isMp4) {
+          const bytes = require('fs').readFileSync(file);
+          const iMoov = bytes.indexOf('moov');
+          const iMdat = bytes.indexOf('mdat');
+          check('[1] MP4 fast start: hộp moov nằm trước mdat', iMoov > 0 && iMdat > 0 && iMoov < iMdat, `moov@${iMoov}, mdat@${iMdat}`);
+        }
         const fp = ffprobe(file);
         if (fp) {
           const v = fp.streams.find((s) => s.codec_type === 'video');
@@ -93,6 +101,9 @@ const TOL = 0.3;
       const { page, ctx } = await openPage(browser, 'none');
       const r = await page.evaluate((o) => window.studioTest.run(o), { scenes: 3, seconds: 4, broken: true });
       check('[3] cảnh hỏng hình không làm hỏng video', r.ok && r.size > 0, r.ok ? `${(r.size / 1048576).toFixed(2)} MB` : r.message);
+      check('[3] stats.failedScenes = [2] (cảnh cuối tải hỏng)', r.ok && r.stats && JSON.stringify(r.stats.failedScenes) === '[2]', JSON.stringify(r.stats && r.stats.failedScenes));
+      const rb = await page.evaluate((o) => window.studioTest.run(o), { scenes: 3, seconds: 4, badClip: true });
+      check('[3] clip hỏng (tệp không phải video) → video vẫn ra, failedScenes = [1]', rb.ok && rb.stats && JSON.stringify(rb.stats.failedScenes) === '[1]', rb.ok ? JSON.stringify(rb.stats.failedScenes) : rb.message);
       const bad = await page.evaluate(async () => {
         const out = [];
         try { await window.studioTest.renderVideo({ scenes: [], audio: new Blob([1]) }); } catch (e) { out.push(e.message); }
@@ -151,6 +162,19 @@ const TOL = 0.3;
       await ctx.close();
     }
 
+    // ───── Ca 8: nhãn AI + tên kênh nằm trong vùng an toàn (~12–14% chiều cao), không bị thanh trên TikTok/Reels che ─────
+    {
+      const { page, ctx } = await openPage(browser, 'none');
+      const r = await page.evaluate((o) => window.studioTest.run(o), { scenes: 1, seconds: 2, plainBg: true, subtitle: false, brand: 'ADS-Nolimit' });
+      const b = r.ok ? await page.evaluate(() => window.studioTest.labelBands(window.__lastResult.blob, 1)) : null;
+      const mid = (x) => (x ? (x[0] + x[1]) / 2 : null);
+      const f = (x) => (x ? `${(x[0] * 100).toFixed(1)}–${(x[1] * 100).toFixed(1)}%` : 'không thấy');
+      report.case8 = b;
+      check('[8] nhãn AI (bên phải) ở vùng an toàn: giữa nhãn trong 11–15% chiều cao, mép trên ≥ 10%', b && b.right && mid(b.right) >= 0.11 && mid(b.right) <= 0.15 && b.right[0] >= 0.1, b ? f(b.right) : r.message);
+      check('[8] tên kênh (bên trái) ở vùng an toàn: giữa trong 11–15% chiều cao, mép trên ≥ 10%', b && b.left && mid(b.left) >= 0.11 && mid(b.left) <= 0.15 && b.left[0] >= 0.1, b ? f(b.left) : '');
+      await ctx.close();
+    }
+
     // ───── Ca 5 + 6: đường dự phòng MediaRecorder (trình duyệt thiếu WebCodecs) — MP4 rồi WebM ─────
     for (const [tag, sim, want] of [['5', 'no-webcodecs', 'video/mp4'], ['6', 'webm-only', 'video/webm']]) {
       const { page, errors, ctx } = await openPage(browser, sim);
@@ -159,8 +183,12 @@ const TOL = 0.3;
       console.log(`\n[${tag}] (${sim}) đường dựng:`, JSON.stringify(info), 'canRenderMp4 =', mp4);
       check(`[${tag}] đi đường MediaRecorder`, info && info.engine === 'mediarecorder', info && info.video);
       check(`[${tag}] canRenderMp4() báo đúng`, mp4 === (want === 'video/mp4'), String(mp4));
-      const r = await page.evaluate((o) => window.studioTest.run(o), { scenes: 3, seconds: AUDIO_SEC, clip: true, logo: true });
+      // Như giao diện thật: AudioContext tạo + resume trong cú bấm, đưa vào RenderInput.audioContext.
+      const r = await page.evaluate((o) => window.studioTest.run(o), { scenes: 3, seconds: AUDIO_SEC, clip: true, logo: true, audioContext: true });
       report['case' + tag] = { path: info, run: r };
+      check(`[${tag}] audioContext của giao diện được dùng (đường MediaRecorder trộn tiếng qua nó)`, r.acUsed === true, `acUsed=${r.acUsed}`);
+      check(`[${tag}] audioContext của giao diện KHÔNG bị bộ dựng đóng`, r.acState === 'running', `state sau khi dựng: ${r.acState}`);
+      check(`[${tag}] detectRenderPath().audioCodec = ${want === 'video/webm' ? 'opus' : 'aac|opus'}`, info && (want === 'video/webm' ? info.audioCodec === 'opus' : ['aac', 'opus'].includes(info.audioCodec)), info && info.audioCodec);
       check(`[${tag}] dựng xong`, r.ok, r.ok ? `${(r.ms / 1000).toFixed(2)} giây (thời gian thực)` : `${r.name}: ${r.message}`);
       if (r.ok) {
         const ins = await page.evaluate(async () => { const x = await window.studioTest.inspect(window.__lastResult.blob); delete x.thumb; return x; });
