@@ -1393,23 +1393,57 @@ function mapPexels(kind, data) {
   return portrait.concat(other);
 }
 
-/** Chọn tệp mp4 ≤ 1080p (cạnh ngắn ≤ 1080), ưu tiên dọc, rồi lớn nhất. */
+/**
+ * Chọn tệp video cho điện thoại (nhẹ bộ nhớ khi dựng trong trình duyệt):
+ *  1. mp4 dọc, cạnh ngắn 540–1080, ≤ 30 hình/giây (không ghi fps coi như ≤ 30) → gần 720p nhất (hòa: nhỏ hơn);
+ *  2. mp4 dọc, cạnh ngắn 540–1080, fps bất kỳ → gần 720p nhất, rồi fps thấp hơn;
+ *  3. thiếu → tệp mp4 nhỏ nhất có cạnh ngắn ≥ 540 (dọc trước khi bằng nhau); không có → null.
+ */
 function pickVideoFile(files) {
-  var ok = (Array.isArray(files) ? files : [])
+  var all = (Array.isArray(files) ? files : [])
     .map(function (f) {
-      return f && { link: httpsUrl_(f.link), type: String(f.file_type || ''), width: num_(f.width), height: num_(f.height) };
+      if (!f) return null;
+      var fps = typeof f.fps === 'number' && isFinite(f.fps) && f.fps > 0 ? f.fps : 0;
+      return { link: httpsUrl_(f.link), type: String(f.file_type || ''), width: num_(f.width), height: num_(f.height), fps: fps };
     })
     .filter(function (f) {
-      return f && f.link && f.type === 'video/mp4' && f.width && f.height && Math.min(f.width, f.height) <= 1080;
+      return f && f.link && f.type === 'video/mp4' && f.width && f.height;
     });
-  if (!ok.length) return null;
-  ok.sort(function (a, b) {
-    var pa = a.height >= a.width ? 1 : 0;
-    var pb = b.height >= b.width ? 1 : 0;
-    if (pa !== pb) return pb - pa;
-    return b.width * b.height - a.width * a.height;
+  var short = function (f) {
+    return Math.min(f.width, f.height);
+  };
+  var portrait = function (f) {
+    return f.height >= f.width;
+  };
+  var inRange = all.filter(function (f) {
+    return portrait(f) && short(f) >= 540 && short(f) <= 1080;
   });
-  return { link: ok[0].link, width: ok[0].width, height: ok[0].height };
+  var near720 = function (a, b) {
+    var da = Math.abs(short(a) - 720);
+    var db = Math.abs(short(b) - 720);
+    if (da !== db) return da - db;
+    if ((a.fps || 30) !== (b.fps || 30)) return (a.fps || 30) - (b.fps || 30);
+    return short(a) - short(b);
+  };
+  var smooth = inRange.filter(function (f) {
+    return !f.fps || f.fps <= 30.5; // 29,97 / 30
+  });
+  var pick = null;
+  if (smooth.length) pick = smooth.sort(near720)[0];
+  else if (inRange.length) pick = inRange.sort(near720)[0];
+  else {
+    var big = all.filter(function (f) {
+      return short(f) >= 540;
+    });
+    if (big.length) {
+      pick = big.sort(function (a, b) {
+        var d = a.width * a.height - b.width * b.height;
+        if (d) return d;
+        return (portrait(b) ? 1 : 0) - (portrait(a) ? 1 : 0);
+      })[0];
+    }
+  }
+  return pick ? { link: pick.link, width: pick.width, height: pick.height } : null;
 }
 
 /* ---------- aiImage (Gemini API) ---------- */

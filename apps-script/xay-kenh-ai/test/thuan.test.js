@@ -251,16 +251,37 @@ describe('Pexels', () => {
     assert.equal(items[0].id, '2');
     assert.deepEqual(items[0], { id: '2', kind: 'photo', src: 'https://images.pexels.com/photos/2/b.jpeg?auto=compress&cs=tinysrgb&h=1920', thumb: 'https://images.pexels.com/photos/2/b.jpeg?h=350', width: 3000, height: 4500, author: 'Bình', authorUrl: 'https://www.pexels.com/@binh', pageUrl: 'https://www.pexels.com/photo/2/' });
   });
-  test('video: chon mp4 doc <= 1080p lon nhat', () => {
-    const f = G.pickVideoFile([
-      { link: 'https://videos.pexels.com/4k.mp4', file_type: 'video/mp4', width: 2160, height: 3840 },
-      { link: 'https://videos.pexels.com/1080.mp4', file_type: 'video/mp4', width: 1080, height: 1920 },
-      { link: 'https://videos.pexels.com/720.mp4', file_type: 'video/mp4', width: 720, height: 1280 },
-      { link: 'https://videos.pexels.com/ngang.mp4', file_type: 'video/mp4', width: 1920, height: 1080 },
-      { link: 'https://videos.pexels.com/x.webm', file_type: 'video/webm', width: 1080, height: 1920 },
-    ]);
-    assert.deepEqual(plain(f), { link: 'https://videos.pexels.com/1080.mp4', width: 1080, height: 1920 });
-    assert.equal(G.pickVideoFile([{ link: 'https://v/4k.mp4', file_type: 'video/mp4', width: 2160, height: 3840 }]), null);
+  const vf = (name, w, h, fps, type = 'video/mp4') => ({ link: `https://videos.pexels.com/${name}.mp4`, file_type: type, width: w, height: h, fps });
+  const pick = (files) => plain(G.pickVideoFile(files));
+  test('video: chon mp4 doc gan 720p nhat (canh ngan 540-1080), <= 30 hinh/giay neu co (nhe cho dien thoai)', () => {
+    const files = [
+      vf('4k', 2160, 3840, 30),
+      vf('1080', 1080, 1920, 30),
+      vf('720-60', 720, 1280, 60),
+      vf('720-30', 720, 1280, 29.97),
+      vf('540', 540, 960, 25),
+      vf('ngang720', 1280, 720, 30),
+      vf('webm', 720, 1280, 30, 'video/webm'),
+    ];
+    assert.deepEqual(pick(files), { link: 'https://videos.pexels.com/720-30.mp4', width: 720, height: 1280 });
+  });
+  test('video: chi co 720p 60 hinh/giay va 1080p 30 -> lay 1080p 30 (uu tien <= 30 hinh/giay trong khoang 540-1080)', () => {
+    assert.equal(pick([vf('720-60', 720, 1280, 60), vf('1080', 1080, 1920, 30)]).link, 'https://videos.pexels.com/1080.mp4');
+    assert.equal(pick([vf('1080', 1080, 1920, 30), vf('540', 540, 960, 30)]).link, 'https://videos.pexels.com/540.mp4', '540 gan 720 hon 1080 (180 < 360)');
+  });
+  test('video: trong khoang chi co > 30 hinh/giay -> van lay tep gan 720p nhat', () => {
+    assert.equal(pick([vf('1080-60', 1080, 1920, 60), vf('720-50', 720, 1280, 50)]).link, 'https://videos.pexels.com/720-50.mp4');
+  });
+  test('video: khong co tep 540-1080 -> lay tep nho nhat >= 540; khong co tep >= 540 -> null', () => {
+    assert.equal(pick([vf('4k', 2160, 3840, 30), vf('2k', 1440, 2560, 30), vf('360', 360, 640, 30)]).link, 'https://videos.pexels.com/2k.mp4');
+    assert.equal(G.pickVideoFile([vf('360', 360, 640, 30), vf('240', 240, 426, 30)]), null);
+    assert.equal(G.pickVideoFile([]), null);
+  });
+  test('video: thieu fps coi nhu <= 30; tep ngang trong khoang chi dung khi khong co tep doc', () => {
+    assert.equal(pick([vf('ngang720', 1280, 720, 30), vf('doc1080', 1080, 1920)]).link, 'https://videos.pexels.com/doc1080.mp4');
+    assert.equal(pick([vf('ngang720', 1280, 720, 30), vf('ngang1080', 1920, 1080, 30)]).link, 'https://videos.pexels.com/ngang720.mp4');
+  });
+  test('video: mapPexels dung tep da chon', () => {
     const items = plain(G.mapPexels('video', { videos: [{ id: 9, duration: 12, url: 'https://www.pexels.com/video/9/', image: 'https://images.pexels.com/videos/9/p.jpg', user: { name: 'Chi', url: 'https://www.pexels.com/@chi' }, video_files: [{ link: 'https://videos.pexels.com/9.mp4', file_type: 'video/mp4', width: 720, height: 1280 }] }] }));
     assert.deepEqual(items, [{ id: '9', kind: 'video', src: 'https://videos.pexels.com/9.mp4', thumb: 'https://images.pexels.com/videos/9/p.jpg', width: 720, height: 1280, duration: 12, author: 'Chi', authorUrl: 'https://www.pexels.com/@chi', pageUrl: 'https://www.pexels.com/video/9/' }]);
   });
