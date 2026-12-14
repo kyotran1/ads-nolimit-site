@@ -830,6 +830,15 @@ const goStep = (n: number) => {
   renderStage(true);
 };
 
+/** Dừng và nhả âm thanh / video sắp bị gỡ khỏi trang (tránh phần tử đã gỡ vẫn tải URL blob: đã giải phóng). */
+const stopMedia = (el: Element) =>
+  el.querySelectorAll('audio, video').forEach((m) => {
+    const media = m as HTMLMediaElement;
+    media.pause();
+    media.removeAttribute('src');
+    media.load();
+  });
+
 /** Vẽ lại bước hiện tại nhưng giữ con trỏ (và vị trí con trỏ chữ) ở ô đang gõ. */
 const rerenderKeepFocus = () => {
   const a = document.activeElement as HTMLInputElement | null;
@@ -858,6 +867,7 @@ const renderStage = (focus: boolean) => {
   draft.step = step;
   shownSig = statusSig();
   const body = [stepTopic, stepScript, stepMedia, stepRender, stepPost][step - 1]();
+  stopMedia(stage);
   stage.replaceChildren(body);
   stage.dataset.step = String(step);
   renderStepBar();
@@ -1386,10 +1396,11 @@ const listen = async () => {
   renderVoiceBox();
   try {
     const blob = await getVoice();
-    if (ttsAudioUrl) URL.revokeObjectURL(ttsAudioUrl);
+    const old = ttsAudioUrl;
     ttsAudioUrl = URL.createObjectURL(blob);
     ttsBusy = false;
     renderVoiceBox(true);
+    if (old) URL.revokeObjectURL(old);
   } catch (e) {
     ttsBusy = false;
     renderVoiceBox();
@@ -1404,6 +1415,7 @@ const renderVoiceBox = (play = false) => {
   const cached = ttsCache.has(ttsKey());
   const btn = h('button', { type: 'button', class: 'btn', id: 'xk-listen', disabled: offTts || ttsBusy, onclick: () => void listen() }, icon('volume'), TEXT.listen);
   if (ttsBusy) busyButton(btn, true, TEXT.listening);
+  stopMedia(box);
   const audio = cached && ttsAudioUrl ? h('audio', { controls: true, preload: 'auto', src: ttsAudioUrl, class: 'xk-audio' }) : null;
   box.replaceChildren(
     ...([

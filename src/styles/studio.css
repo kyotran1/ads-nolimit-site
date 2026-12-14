@@ -423,7 +423,8 @@
 .xk-del:not(:disabled):hover {
   border-color: rgb(255 120 120 / 0.6);
 }
-@media (max-width: 379.98px) {
+/* Điện thoại: nút lên/xuống/xóa chỉ còn biểu tượng (tên đầy đủ ở aria-label + title) để nằm cùng hàng tiêu đề cảnh */
+@media (max-width: 479.98px) {
   .xk-tool-text {
     display: none;
   }
