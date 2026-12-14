@@ -127,6 +127,30 @@ const TOL = 0.3;
       await ctx.close();
     }
 
+    // ───── Ca 7: cảnh clip — chế độ PHÁT + requestVideoFrameCallback cho khung khớp chế độ TUA TỪNG KHUNG ─────
+    // Cùng một clip mẫu (bóng xanh chạy), dựng 2 lần, so tâm bóng ở 37 thời điểm. Bóng chạy tối đa ~32 px/khung.
+    {
+      const { page, ctx } = await openPage(browser, 'none');
+      const info = await page.evaluate(() => window.studioTest.detectRenderPath());
+      if (info && info.engine === 'webcodecs') {
+        const c = await page.evaluate(async () => {
+          const r = await window.studioTest.compareClipModes(4);
+          delete r.playStats;
+          delete r.seekStats;
+          return r;
+        });
+        report.case7 = c;
+        const px = (v) => (v == null ? '?' : v.toFixed(0));
+        check('[7] clip: nhận ra bóng ở mọi mẫu', c.matched === c.samples, `${c.matched}/${c.samples}`);
+        check('[7] clip: chế độ phát khớp chế độ tua (trung vị ≤ 33 px ≈ 1 khung, lớn nhất ≤ 130 px ≈ 4 khung)', c.medianPx <= 33 && c.maxPx <= 130,
+          `trung vị ${px(c.medianPx)} px, p90 ${px(c.p90Px)} px, lớn nhất ${px(c.maxPx)} px`);
+        console.log(`      → video 4 giây toàn clip: chế độ phát ${(c.playMs / 1000).toFixed(2)} giây, chế độ tua ${(c.seekMs / 1000).toFixed(2)} giây`);
+      } else {
+        console.log('[7] bỏ qua: trình duyệt không đi đường WebCodecs');
+      }
+      await ctx.close();
+    }
+
     // ───── Ca 5 + 6: đường dự phòng MediaRecorder (trình duyệt thiếu WebCodecs) — MP4 rồi WebM ─────
     for (const [tag, sim, want] of [['5', 'no-webcodecs', 'video/mp4'], ['6', 'webm-only', 'video/webm']]) {
       const { page, errors, ctx } = await openPage(browser, sim);

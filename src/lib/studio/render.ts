@@ -91,6 +91,8 @@ export interface RenderPathInfo {
   audio: string;
   /** true = dựng theo thời gian thực (MediaRecorder): 60 giây video mất ~60 giây. */
   realtime: boolean;
+  /** hardwareAcceleration sẽ cấu hình cho VideoEncoder ('n/a' với MediaRecorder). */
+  hardwareAcceleration: string;
 }
 
 // ───────────────────────────── Hằng số ─────────────────────────────
@@ -99,6 +101,7 @@ const DEFAULT_LABEL = 'Nội dung tạo bằng AI';
 const FAMILY = 'XKAI Be Vietnam Pro';
 const FONT_STACK = `"${FAMILY}", "Be Vietnam Pro", "Segoe UI", Arial, sans-serif`;
 const XFADE = 0.3; // giây, chuyển cảnh mờ chéo
+const CLIP_RATE = 2; // tốc độ phát clip khi "bước bằng cách phát"
 const KB_ZOOM = 0.08; // Ken Burns: phóng 1.00 → 1.08
 const SAMPLE_RATE = 48000;
 const AUDIO_BITRATE = 128_000;
@@ -298,7 +301,7 @@ function loadFonts(sample: string): Promise<void> {
 // ───────────────────────────── Chọn đường dựng ─────────────────────────────
 
 type Plan =
-  | { kind: 'webcodecs'; videoCodec: string; audioCodec: 'aac' | 'opus'; audioCodecString: string }
+  | { kind: 'webcodecs'; videoCodec: string; hw: HwPref; audioCodec: 'aac' | 'opus'; audioCodecString: string }
   | { kind: 'recorder'; mimeType: string; container: 'mp4' | 'webm' };
 
 const planCache = new Map<string, Promise<Plan | null>>();
@@ -348,27 +351,41 @@ function avcLevelHex(w: number, h: number, fps: number): string {
   return '34';
 }
 
+/** ~6,8 Mbps cho 1080×1920@30 (khoảng 6–8 Mbps hợp với video dọc mạng xã hội), ~3 Mbps cho 720×1280. */
 function videoBitrate(w: number, h: number, fps: number): number {
-  return Math.round(Math.min(12_000_000, Math.max(1_500_000, w * h * fps * 0.08)));
+  return Math.round(Math.min(12_000_000, Math.max(1_500_000, w * h * fps * 0.11)));
 }
 
-function videoConfig(codec: string, w: number, h: number, fps: number): VideoEncoderConfig {
-  return { codec, width: w, height: h, bitrate: videoBitrate(w, h, fps), framerate: fps, avc: { format: 'avc' } };
+type HwPref = 'prefer-hardware' | 'no-preference';
+
+function videoConfig(codec: string, w: number, h: number, fps: number, hw: HwPref = 'no-preference'): VideoEncoderConfig {
+  return {
+    codec,
+    width: w,
+    height: h,
+    bitrate: videoBitrate(w, h, fps),
+    framerate: fps,
+    avc: { format: 'avc' },
+    hardwareAcceleration: hw,
+  };
 }
 
 function audioConfig(codec: string): AudioEncoderConfig {
   return { codec, sampleRate: SAMPLE_RATE, numberOfChannels: 2, bitrate: AUDIO_BITRATE };
 }
 
-async function supportedVideoCodec(w: number, h: number, fps: number): Promise<string | null> {
+/** Thử bộ mã hóa PHẦN CỨNG trước (nhanh hơn nhiều trên máy có card đồ họa), rồi mới để trình duyệt tự chọn. */
+async function supportedVideoCodec(w: number, h: number, fps: number): Promise<{ codec: string; hw: HwPref } | null> {
   const lv = avcLevelHex(w, h, fps);
-  for (const prefix of ['avc1.6400', 'avc1.4d00', 'avc1.42e0']) {
-    const codec = prefix + lv;
-    try {
-      const r = await VideoEncoder.isConfigSupported(videoConfig(codec, w, h, fps));
-      if (r.supported) return codec;
-    } catch {
-      /* thử cấu hình kế */
+  for (const hw of ['prefer-hardware', 'no-preference'] as const) {
+    for (const prefix of ['avc1.6400', 'avc1.4d00', 'avc1.42e0']) {
+      const codec = prefix + lv;
+      try {
+        const r = await VideoEncoder.isConfigSupported(videoConfig(codec, w, h, fps, hw));
+        if (r.supported) return { codec, hw };
+      } catch {
+        /* thử cấu hình kế */
+      }
     }
   }
   return null;
@@ -399,12 +416,12 @@ const MR_OTHER = [
 async function choosePlan(w: number, h: number, fps: number): Promise<Plan | null> {
   const wc = hasWebCodecs();
   const mr = hasRecorder();
-  const videoCodec = wc ? await supportedVideoCodec(w, h, fps) : null;
-  if (videoCodec && (await audioSupported('mp4a.40.2')))
-    return { kind: 'webcodecs', videoCodec, audioCodec: 'aac', audioCodecString: 'mp4a.40.2' };
+  const vc = wc ? await supportedVideoCodec(w, h, fps) : null;
+  if (vc && (await audioSupported('mp4a.40.2')))
+    return { kind: 'webcodecs', videoCodec: vc.codec, hw: vc.hw, audioCodec: 'aac', audioCodecString: 'mp4a.40.2' };
   if (mr) for (const t of MR_MP4_AAC) if (recorderSupports(t)) return { kind: 'recorder', mimeType: t, container: 'mp4' };
-  if (videoCodec && (await audioSupported('opus')))
-    return { kind: 'webcodecs', videoCodec, audioCodec: 'opus', audioCodecString: 'opus' };
+  if (vc && (await audioSupported('opus')))
+    return { kind: 'webcodecs', videoCodec: vc.codec, hw: vc.hw, audioCodec: 'opus', audioCodecString: 'opus' };
   if (mr)
     for (const t of MR_OTHER)
       if (recorderSupports(t)) return { kind: 'recorder', mimeType: t, container: t.startsWith('video/mp4') ? 'mp4' : 'webm' };
@@ -432,6 +449,7 @@ function planInfo(plan: Plan): RenderPathInfo {
       video: plan.videoCodec,
       audio: plan.audioCodec === 'aac' ? 'AAC (mp4a.40.2)' : 'Opus',
       realtime: false,
+      hardwareAcceleration: plan.hw,
     };
   return {
     engine: 'mediarecorder',
@@ -439,6 +457,7 @@ function planInfo(plan: Plan): RenderPathInfo {
     video: plan.mimeType,
     audio: /mp4a/.test(plan.mimeType) ? 'AAC' : plan.container === 'webm' ? 'Opus' : 'theo trình duyệt',
     realtime: true,
+    hardwareAcceleration: 'n/a',
   };
 }
 
@@ -526,6 +545,14 @@ interface VideoMedia {
   url: string;
   duration: number;
   failed: boolean;
+  /** mediaTime của khung clip vừa hiện (requestVideoFrameCallback); -1 = chưa biết. */
+  presented: number;
+  rvfc: boolean;
+  waiters: (() => void)[];
+  /** Số lần chế độ phát không ra khung kịp; ≥ 2 → chỉ tua từng khung. */
+  playFails: number;
+  /** Đang phát tới khung này (mediaTime) thì dừng; null = không. */
+  stopAt: number | null;
 }
 interface NoMedia {
   kind: 'none';
@@ -599,7 +626,18 @@ async function loadMedia(
       if (el.readyState < 2) await waitEvent(el, ['loadeddata'], ['error'], MEDIA_TIMEOUT_MS, signal, 'Không mở được clip.');
       if (!el.videoWidth || !el.videoHeight) throw new Error('Clip không có hình.');
       assertNotTainted(el);
-      return { kind: 'video', el, url, duration: Number.isFinite(el.duration) ? el.duration : 0, failed: false };
+      return {
+        kind: 'video',
+        el,
+        url,
+        duration: Number.isFinite(el.duration) ? el.duration : 0,
+        failed: false,
+        presented: -1,
+        rvfc: false,
+        waiters: [],
+        playFails: 0,
+        stopAt: null,
+      };
     }
     const blob = await fetchBlob(m.src, signal);
     // Giải mã thử ngay để phát hiện ảnh hỏng sớm; ảnh được giải mã lại lúc cần (tiết kiệm bộ nhớ).
@@ -892,8 +930,7 @@ function subtitleCanvas(st: Stage, cue: Cue): { canvas: AnyCanvas; y: number } {
 
 function drawFrame(ctx: Ctx2D, st: Stage, t: number) {
   ctx.globalAlpha = 1;
-  ctx.fillStyle = BRAND.bg;
-  ctx.fillRect(0, 0, st.w, st.h);
+  // Không tô nền: lớp dưới cùng (ảnh/clip phủ kín hoặc nền thương hiệu) luôn che kín khung ở độ mờ 1.
   for (const [i, a] of layersAt(st.spans, t)) drawScene(ctx, st, i, t, a);
   if (st.cues.length) {
     const cue = cueAt(st.cues, t);
@@ -965,13 +1002,128 @@ async function seekVideo(m: VideoMedia, time: number, signal?: AbortSignal) {
   }
 }
 
-async function prepareOffline(st: Stage, t: number, signal?: AbortSignal) {
+type RvfcVideo = HTMLVideoElement & {
+  requestVideoFrameCallback?: (cb: (now: number, meta: { mediaTime: number }) => void) => number;
+};
+
+/** Theo dõi khung clip vừa hiện (mediaTime) bằng requestVideoFrameCallback, đăng ký lại mỗi khung. */
+function watchFrames(m: VideoMedia) {
+  if (m.rvfc) return;
+  const el = m.el as RvfcVideo;
+  m.rvfc = true;
+  const cb = (_now: number, meta: { mediaTime: number }) => {
+    m.presented = meta.mediaTime;
+    // Tới khung cần thì dừng NGAY trong lúc khung đó đang hiện: khung vẽ ra đúng khung vừa báo.
+    if (m.stopAt !== null && meta.mediaTime >= m.stopAt) {
+      el.pause();
+      m.stopAt = null;
+    }
+    const ws = m.waiters;
+    m.waiters = [];
+    for (const w of ws) w();
+    if (m.rvfc) el.requestVideoFrameCallback!(cb);
+  };
+  el.requestVideoFrameCallback!(cb);
+}
+
+function nextPresented(m: VideoMedia, timeoutMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    const timer = setTimeout(() => {
+      m.waiters = m.waiters.filter((x) => x !== done);
+      resolve(false);
+    }, timeoutMs);
+    m.waiters.push(done);
+  });
+}
+
+function pauseClip(m: VideoMedia) {
+  m.stopAt = null;
+  if (!m.el.paused) m.el.pause();
+}
+
+/** Trả clip về trạng thái đầu (khi phải dựng lại từ đầu bằng bộ mã hóa khác). */
+function resetClips(st: Stage) {
+  for (const m of st.media)
+    if (m.kind === 'video') {
+      pauseClip(m);
+      m.presented = -1;
+    }
+}
+
+/**
+ * Đưa clip tới khung ở thời điểm cục bộ `lt` cho đường WebCodecs.
+ * - Tab đang hiện + có requestVideoFrameCallback: "bước bằng cách phát" — phát clip (giải mã nối tiếp, rẻ hơn tua
+ *   rất nhiều), tới khung cần thì dừng ngay trong callback, vẽ khung đó; clip luôn đứng yên lúc vẽ nên không lệch.
+ * - Tab ẩn / không có rVFC / phát không ra khung: tua từng khung (seek) — chậm hơn nhưng không phụ thuộc tab.
+ * Khung luôn chọn theo THỜI GIAN LOGIC `lt`.
+ */
+async function clipFrame(m: VideoMedia, lt: number, fps: number, signal?: AbortSignal) {
+  if (m.failed) return;
+  const el = m.el as RvfcVideo;
+  const canPlay =
+    m.playFails < 2 &&
+    typeof el.requestVideoFrameCallback === 'function' &&
+    typeof document !== 'undefined' &&
+    document.visibilityState === 'visible';
+  if (!canPlay) {
+    pauseClip(m);
+    await seekVideo(m, lt, signal);
+    m.presented = -1;
+    return;
+  }
+  watchFrames(m);
+  const half = 0.5 / fps;
+  const resync = async () => {
+    pauseClip(m);
+    await seekVideo(m, lt, signal);
+    m.presented = m.el.currentTime;
+  };
+  // Chưa biết khung, tua lùi / vòng lặp, hoặc cách quá xa → tua thẳng tới nơi.
+  if (m.presented < 0 || lt < m.presented - 0.25 || lt - m.presented > 0.6) {
+    await resync();
+    return;
+  }
+  if (m.presented >= lt - half) {
+    pauseClip(m); // khung đang hiện (đứng yên) đủ gần
+    return;
+  }
+  m.stopAt = lt - half;
+  if (el.playbackRate !== CLIP_RATE) el.playbackRate = CLIP_RATE;
+  if (el.paused) el.play().catch(() => {});
+  const t0 = performance.now();
+  while (m.presented < lt - half) {
+    throwIfAborted(signal);
+    const ok = await nextPresented(m, 1500);
+    if (!ok || performance.now() - t0 > 3000) {
+      // Trình duyệt không chạy clip (tab bị ẩn giữa chừng, chính sách tự phát…) → tua từng khung.
+      m.playFails++;
+      await resync();
+      return;
+    }
+    if (lt < m.presented - 0.25) {
+      // clip tự lặp lại từ đầu trước khi tới khung cần
+      await resync();
+      return;
+    }
+  }
+  pauseClip(m);
+}
+
+async function prepareOffline(st: Stage, t: number, fps: number, signal?: AbortSignal) {
   const layers = layersAt(st.spans, t);
   for (const [i] of layers) {
     const m = st.media[i];
     if (m.kind === 'image') await ensureBitmap(st, i);
-    else if (m.kind === 'video') await seekVideo(m, videoLocalTime(st, i, t, m), signal);
+    else if (m.kind === 'video') await clipFrame(m, videoLocalTime(st, i, t, m), fps, signal);
   }
+  // Clip không còn trên khung thì dừng phát.
+  st.media.forEach((m, i) => {
+    if (m.kind === 'video' && !m.el.paused && !layers.some(([k]) => k === i)) pauseClip(m);
+  });
   prefetchNext(st, layers[layers.length - 1][0], t);
 }
 
@@ -1077,7 +1229,7 @@ async function renderWebCodecs(
   const failed = () => encError;
   try {
     try {
-      venc.configure(videoConfig(plan.videoCodec, st.w, st.h, fps));
+      venc.configure(videoConfig(plan.videoCodec, st.w, st.h, fps, plan.hw));
       aenc.configure(audioConfig(plan.audioCodecString));
     } catch (e) {
       throw new EncoderFailure(`Không khởi động được bộ mã hóa: ${(e as Error)?.message || e}`);
@@ -1105,7 +1257,7 @@ async function renderWebCodecs(
         stats.audioMs += b - a;
         a = b;
       }
-      await prepareOffline(st, t, signal);
+      await prepareOffline(st, t, fps, signal);
       let b = now();
       stats.mediaMs += b - a;
       drawFrame(ctx, st, t);
@@ -1560,7 +1712,7 @@ export async function renderVideo(input: RenderInput): Promise<RenderOutput> {
         stats.engine = 'webcodecs';
         stats.videoCodec = p.videoCodec;
         stats.audioCodec = p.audioCodec === 'aac' ? 'mp4a.40.2' : 'opus';
-        stats.hardwareAcceleration = 'no-preference';
+        stats.hardwareAcceleration = p.hw;
       } else {
         stats.engine = 'mediarecorder';
         stats.videoCodec = p.mimeType;
@@ -1574,7 +1726,21 @@ export async function renderVideo(input: RenderInput): Promise<RenderOutput> {
     usePlan(plan);
     if (plan.kind === 'webcodecs') {
       try {
-        blob = await renderWebCodecs(st, audio, plan, fps, progress, stats, signal);
+        try {
+          blob = await renderWebCodecs(st, audio, plan, fps, progress, stats, signal);
+        } catch (e) {
+          if (!(e instanceof EncoderFailure) || plan.hw !== 'prefer-hardware') throw e;
+          // Bộ mã hóa phần cứng hỏng (driver cũ…) → nhớ lại cho các lượt sau và dựng lại bằng lựa chọn mặc định.
+          console.warn('[studio] Bộ mã hóa phần cứng lỗi, dựng lại với hardwareAcceleration mặc định.', e);
+          plan.hw = 'no-preference';
+          usePlan(plan);
+          resetTimes();
+          stats.fallbackFrom = e.message;
+          last = -1;
+          progress(0.08);
+          resetClips(st);
+          blob = await renderWebCodecs(st, audio, plan, fps, progress, stats, signal);
+        }
         mime = 'video/mp4';
       } catch (e) {
         if (!(e instanceof EncoderFailure)) throw e;
@@ -1586,6 +1752,7 @@ export async function renderVideo(input: RenderInput): Promise<RenderOutput> {
         console.warn('[studio] WebCodecs lỗi, chuyển sang MediaRecorder.', e);
         last = -1;
         progress(0.08);
+        resetClips(st);
         const container = alt.startsWith('video/mp4') ? 'mp4' : 'webm';
         const altPlan: Plan = { kind: 'recorder', mimeType: alt, container };
         usePlan(altPlan);
@@ -1613,6 +1780,8 @@ export async function renderVideo(input: RenderInput): Promise<RenderOutput> {
         m.bitmap?.close();
         m.bitmap = null;
       } else if (m.kind === 'video') {
+        m.rvfc = false;
+        m.waiters = [];
         try {
           m.el.pause();
           m.el.removeAttribute('src');

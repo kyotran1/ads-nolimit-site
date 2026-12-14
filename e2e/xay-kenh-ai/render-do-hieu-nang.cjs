@@ -69,6 +69,11 @@ function chromeRss() {
     console.log(`Video 12 giây có 1 clip: ${rc.ok ? `${SEC(rc.ms)} giây (${(rc.durationSec / (rc.ms / 1000)).toFixed(2)}×)` : rc.message}`);
     console.log('   ' + phases(rc.stats));
     check('video 12 giây có clip dựng xong', rc.ok);
+    // Khung nhẹ 720×1280 (phương án cho máy yếu khi stats.slow = true).
+    const r7 = await page.evaluate(({ SCENES }) => window.studioTest.run({ scenes: SCENES, audioBlob: window.__audio, width: 720, height: 1280, keep: false }), { SCENES });
+    console.log(`Video ${SECONDS} giây khung 720×1280: ${r7.ok ? `${SEC(r7.ms)} giây (${(r7.durationSec / (r7.ms / 1000)).toFixed(2)}×), ${MB(r7.size)} MB` : r7.message}`);
+    console.log('   ' + phases(r7.stats));
+    check('khung 720×1280 dựng xong', r7.ok && r7.stats && r7.stats.width === 720 && r7.stats.height === 1280);
     if (rows.length >= 2 && rows.every((r) => r.heapAfterGc)) {
       const growth = rows[rows.length - 1].heapAfterGc - rows[0].heapAfterGc;
       check('bộ nhớ JS không tăng mãi (lượt cuối − lượt đầu sau gc < 10 MB)', growth < 10 * 1048576, `${MB(growth)} MB`);

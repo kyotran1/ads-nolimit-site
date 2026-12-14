@@ -277,7 +277,77 @@ export async function run(opts = {}) {
   }
 }
 
-window.studioTest = { run, inspect, makeAudio, makeImage, makeClip, makeLogo, canRenderMp4, detectRenderPath, renderVideo };
+/** Tâm quả bóng xanh (#00D878) của clip mẫu trong video ra ở các thời điểm `times` (null nếu không thấy). */
+async function ballTrack(blob, times) {
+  const url = URL.createObjectURL(blob);
+  const v = document.createElement('video');
+  v.muted = true;
+  v.src = url;
+  await new Promise((r) => { v.onloadeddata = r; v.onerror = r; });
+  const c = document.createElement('canvas');
+  c.width = Math.round(v.videoWidth / 4);
+  c.height = Math.round(v.videoHeight / 4);
+  const x = c.getContext('2d', { willReadFrequently: true });
+  const out = [];
+  for (const t of times) {
+    v.currentTime = t;
+    await new Promise((r) => { v.onseeked = r; setTimeout(r, 3000); });
+    x.drawImage(v, 0, 0, c.width, c.height);
+    const d = x.getImageData(0, 0, c.width, c.height).data;
+    let sx = 0, sy = 0, n = 0;
+    const y0 = Math.round(c.height * 0.15); // bỏ dải nhãn/logo phía trên
+    for (let y = y0; y < c.height; y++) for (let xx = 0; xx < c.width; xx++) {
+      const i = (y * c.width + xx) * 4;
+      if (d[i] < 90 && d[i + 1] > 170 && d[i + 2] > 70 && d[i + 2] < 170) { sx += xx; sy += y; n++; }
+    }
+    out.push(n > 20 ? [(sx / n) * 4, (sy / n) * 4] : null);
+  }
+  v.removeAttribute('src'); v.load();
+  URL.revokeObjectURL(url);
+  return out;
+}
+
+/**
+ * So khung clip giữa chế độ PHÁT + requestVideoFrameCallback và chế độ TUA TỪNG KHUNG (chuẩn), cùng một clip.
+ * Video 1 cảnh = clip (lặp), không phụ đề, không nhãn. Trả độ lệch tâm bóng (px trên khung 1080×1920).
+ */
+export async function compareClipModes(seconds = 4) {
+  const clip = await makeClip(2);
+  const audio = await makeAudio(seconds);
+  const input = () => ({ scenes: [{ media: { kind: 'video', src: clip }, text: '' }], audio, subtitle: false, aiLabel: '' });
+  const t0 = performance.now();
+  const play = await renderVideo(input());
+  const playMs = performance.now() - t0;
+  const proto = HTMLVideoElement.prototype;
+  const saved = proto.requestVideoFrameCallback;
+  delete proto.requestVideoFrameCallback;
+  let seek, seekMs;
+  try {
+    const t1 = performance.now();
+    seek = await renderVideo(input());
+    seekMs = performance.now() - t1;
+  } finally {
+    if (saved) proto.requestVideoFrameCallback = saved;
+  }
+  const times = [];
+  for (let t = 0.2; t < seconds - 0.1; t += 0.1) times.push(Math.round(t * 1000) / 1000);
+  const a = await ballTrack(play.blob, times);
+  const b = await ballTrack(seek.blob, times);
+  const diffs = [];
+  times.forEach((t, i) => { if (a[i] && b[i]) diffs.push(Math.hypot(a[i][0] - b[i][0], a[i][1] - b[i][1])); });
+  diffs.sort((p, q) => p - q);
+  return {
+    samples: times.length,
+    matched: diffs.length,
+    medianPx: diffs[Math.floor(diffs.length / 2)] ?? null,
+    p90Px: diffs[Math.floor(diffs.length * 0.9)] ?? null,
+    maxPx: diffs[diffs.length - 1] ?? null,
+    playMs, seekMs,
+    playStats: play.stats, seekStats: seek.stats,
+  };
+}
+
+window.studioTest = { run, inspect, compareClipModes, makeAudio, makeImage, makeClip, makeLogo, canRenderMp4, detectRenderPath, renderVideo };
 
 // ───── Giao diện tay ─────
 const $ = (id) => document.getElementById(id);
