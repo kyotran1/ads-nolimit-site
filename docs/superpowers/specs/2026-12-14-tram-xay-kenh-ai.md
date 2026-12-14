@@ -33,7 +33,7 @@ Vì bước 2 cộng TRẦN vào `spentVnd` trước khi nhả khóa, yêu cầu
 Trần từng loại (VND, làm tròn lên):
 - `script`: 2 lần gọi × (số byte UTF-8 của lời nhắc + 300 token × $0.10/MTok + 8.000 token ra × $0.50/MTok). Số token luôn ≤ số byte nên trần không thể thấp hơn thật. Trần ≈ 225–275đ / lần (thật ~20–30đ). Claude gửi `thinking: {type: 'disabled'}` (Haiku 5.5 mặc định bật suy nghĩ); `stop_reason: 'max_tokens'` → không gọi lại, `upstream`.
 - `tts`: số ký tự gửi × giá loại giọng (biết trước chính xác).
-- `aiImage`: (byte lời nhắc + 300) × giá vào + **32.768 token ra** (trần của mô hình) × giá ra (≈ 25.600đ với Nano Banana 2.1); thật = theo `usageMetadata` (token ảnh $30/MTok, chữ + suy nghĩ $7,50/MTok khi tách được theo modality, không thì giá ảnh), không dưới giá một ảnh. Chỉ xin `responseModalities: ['IMAGE']`. Đã nhận HTTP 200 thì không hoàn lượt ảnh (trừ bị chặn từ lời nhắc với ≤ 50 token ra).
+- `aiImage`: (byte lời nhắc + 300) × giá vào + **4.000 token ra** × giá ra (≈ 3.100đ với Nano Banana 2.1; quyết định của Tổng giám đốc 14/12). Google trả quá 4.000 token ra (mô hình cho tới 32.768) → vẫn giao ảnh, phần vượt chỗ đã giữ ghi `overVnd`, tính vào `usage.costVnd`, +1 `fails`, +1 `imageOvers`; key vượt 2 lần/tháng → ảnh AI `quota` tới hết tháng; thật = theo `usageMetadata` (token ảnh $30/MTok, chữ + suy nghĩ $7,50/MTok khi tách được theo modality, không thì giá ảnh), không dưới giá một ảnh. Chỉ xin `responseModalities: ['IMAGE']`. Đã nhận HTTP 200 thì không hoàn lượt ảnh (trừ bị chặn từ lời nhắc với ≤ 50 token ra).
 
 ## Giá dùng (USD, tra 14/12/2026; tỉ giá hằng `VND_PER_USD` = 26.000)
 
@@ -61,7 +61,7 @@ Ngân sách 500.000đ/tháng ≈ 1.400 video dùng hình kho, hoặc ≈ 68 vide
 ## Giới hạn
 
 - Mỗi người 20 yêu cầu/phút (đếm trước), toàn trạm 120/phút (đếm sau); token chưa xác minh 30/phút + 3.000 lần gọi Google/ngày; Pexels ≤ 40 lần gọi/giờ mỗi người, ≤ 180/giờ toàn trạm (kết quả nhớ 6 giờ). Apps Script: ≤ 30 lần chạy đồng thời chung cả tài khoản Google.
-- Mỗi key / tháng (giờ Việt Nam): `aiQuota` video (mặc định 30), `aiImageQuota` ảnh AI (mặc định 20), trần ký tự giọng đọc = aiQuota × 6.000, **trần chi phí** `aiCostVnd` (mặc định 40.000đ, đổi bằng `KEY_COST_VND`), **trần lần thất bại có tốn tiền** = aiQuota × 3. Chi phí tối đa một key mặc định/tháng: **40.000đ** (chi phí thật không vượt trần đã giữ chỗ) → ngân sách 500.000đ chịu được ≥ 12 khách dùng hết mức. Giữ chỗ ảnh AI ≈ 25.600đ, nên key đã tiêu > ~14.400đ sẽ nhận `quota` khi xin ảnh AI kế tiếp.
+- Mỗi key / tháng (giờ Việt Nam): `aiQuota` video (mặc định 30), `aiImageQuota` ảnh AI (mặc định 20), trần ký tự giọng đọc = aiQuota × 6.000, **trần chi phí** `aiCostVnd` (mặc định 40.000đ, đổi bằng `KEY_COST_VND`), **trần lần thất bại có tốn tiền** = aiQuota × 3. Chi phí một key mặc định/tháng: **40.000đ** đã giữ chỗ, cộng tối đa 2 lần ảnh vượt 4.000 token (tệ nhất ≈ 2 × 22.500đ, ghi `overVnd`) → ngân sách 500.000đ chịu được khoảng 6–12 khách dùng hết mức; `spentVnd` không bao giờ vượt `capVnd`.
 - `BUDGET_VND` / `KEY_COST_VND`: bỏ `.`, `,`, khoảng trắng; sai định dạng → 0 (đóng việc tốn tiền) + nhật ký.
 - Đầu vào: chủ đề ≤ 300, tư liệu ≤ 6.000, văn bản đọc ≤ 5.000, từ khóa kho ≤ 100, mô tả ảnh ≤ 1.000 ký tự; thân yêu cầu ≤ 64 KB.
 - Văn bản đọc > 4.500 byte UTF-8 (giới hạn Google 5.000 byte/lần) được chia theo câu (rồi dấu phẩy / khoảng trắng / ký tự) và nối byte MP3.

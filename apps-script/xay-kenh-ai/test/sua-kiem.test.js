@@ -36,8 +36,9 @@ describe('N1 — anh AI: chi xin anh, khong hoan luot khi da 200, giu cho theo t
     const real = Math.ceil(((50 * 1.5 + 32000 * 30) / 1e6) * 26000);
     assert.equal(env.spent() + over(env), 470000 + real);
     assert.equal(env.fs.int(env.usage(), 'costVnd'), real);
-    // kich ban cua nguoi kiem (K3): con 5.000d thi khong duoc giu cho nua
-    env.setSpent(495000);
+    assert.equal(env.fs.int(env.usage(), 'imageOvers'), 1);
+    // con it hon tran giu cho mot anh (~3.100d) thi khong duoc giu cho nua
+    env.setSpent(497500);
     assert.equal(env.post({ action: 'aiImage', idToken: B, prompt: 'x' }).code, 'budget');
   });
   test('N1.2b dieu chinh vuot phan con lai cua tran: spentVnd kep o cap, phan vuot vao overVnd; hoan tru overVnd truoc', () => {
@@ -45,6 +46,9 @@ describe('N1 — anh AI: chi xin anh, khong hoan luot khi da 200, giu cho theo t
     const U = { videos: 0, images: 0, ttsChars: 0, costVnd: 0, fails: 0 };
     const n = JSON.parse(JSON.stringify(G.applyCounters(U, { spentVnd: 499000, overVnd: 0 }, { costVnd: 3000 }, 500000)));
     assert.deepEqual(n.budget, { spentVnd: 500000, overVnd: 2000 });
+    const o = JSON.parse(JSON.stringify(G.applyCounters(U, { spentVnd: 100, overVnd: 0 }, { costVnd: 0, overVnd: 700 }, 500000)));
+    assert.deepEqual(o.budget, { spentVnd: 100, overVnd: 700 }, 'overVnd ghi thang, khong vao spentVnd');
+    assert.equal(o.usage.costVnd, 700);
     assert.equal(n.usage.costVnd, 3000);
     const m = JSON.parse(JSON.stringify(G.applyCounters(U, { spentVnd: 500000, overVnd: 2000 }, { costVnd: -2500 }, 500000)));
     assert.deepEqual(m.budget, { spentVnd: 499500, overVnd: 0 });
@@ -58,13 +62,13 @@ describe('N1 — anh AI: chi xin anh, khong hoan luot khi da 200, giu cho theo t
     env.props.set('BUDGET_VND', '600000');
     assert.equal(env.post({ action: 'tts', idToken: B, text: 'xin chao', voice: 'vi-VN-Wavenet-A' }).ok, true);
   });
-  test('N1.4 giu cho theo tran that 32.768 token ra (~25.600d): con 20.000d thi bi budget', () => {
+  test('N1.4 giu cho anh theo tran 4.000 token ra (~3.100d, quyet dinh cua Tong giam doc): con 3.000d thi bi budget', () => {
     const env = ready();
-    env.setSpent(480000);
+    env.setSpent(497000);
     assert.equal(env.post({ action: 'aiImage', idToken: A, prompt: 'a cat' }).code, 'budget');
     assert.equal(env.callsTo('https://generativelanguage').length, 0);
     const G = env.ctx;
-    assert.ok(G.imageCeilingVnd('gemini-nano-banana-2.1', 'x') >= Math.ceil(((32768 * 30) / 1e6) * 26000));
+    assert.ok(G.imageCeilingVnd('gemini-nano-banana-2.1', 'x') >= Math.ceil(((4000 * 30) / 1e6) * 26000));
   });
   test('N1.5 bi chan tu loi nhac (blockReason, it token): hoan luot anh, van tinh fails', () => {
     const env = ready();
@@ -378,5 +382,56 @@ describe('Nho — nhat ky khong lo tu khoa khach, Pexels tung nguoi, doGet kin',
   test('Nho.4 doGet cong khai chi tra ok', () => {
     const env = makeEnv();
     assert.deepEqual(JSON.parse(env.ctx.doGet().s), { ok: true });
+  });
+});
+
+describe('Anh AI: tran giu cho 4.000 token ra, phan vuot ghi overVnd, vuot 2 lan thi khoa anh AI cua key ca thang', () => {
+  const big = (out) => ({ status: 200, body: geminiOk({ thought: false, prompt: 40, out }) });
+  test('I1 tran giu cho anh = token vao (gioi han theo byte) + 4.000 token ra; key da tieu 20.000d van xin anh duoc', () => {
+    const env = ready();
+    const G = env.ctx;
+    const p = 'Pour-over coffee';
+    assert.equal(G.imageCeilingVnd('gemini-nano-banana-2.1', p), Math.ceil((((Buffer.byteLength(p) + 300) * 1.5 + 4000 * 30) / 1e6) * 26000));
+    env.setUsage('alice', { costVnd: 20000 });
+    assert.equal(env.post({ action: 'aiImage', idToken: A, prompt: p }).ok, true);
+  });
+  test('I2 Google tra > 4.000 token ra: van giao anh, phan vuot tran giu cho vao overVnd, usage.costVnd du so that, fails +1', () => {
+    const env = ready();
+    env.gemini = () => big(6000);
+    const r = env.post({ action: 'aiImage', idToken: A, prompt: 'x' });
+    assert.equal(r.ok, true);
+    const G = env.ctx;
+    const ceil = G.imageCeilingVnd('gemini-nano-banana-2.1', 'x');
+    const real = Math.ceil(((40 * 1.5 + 6000 * 30) / 1e6) * 26000);
+    assert.equal(env.spent(), ceil);
+    assert.equal(over(env), real - ceil);
+    assert.equal(env.fs.int(env.usage(), 'costVnd'), real);
+    assert.equal(env.fs.int(env.usage(), 'images'), 1);
+    assert.equal(env.fs.int(env.usage(), 'fails'), 1);
+    assert.equal(env.fs.int(env.usage(), 'imageOvers'), 1);
+  });
+  test('I3 vuot 2 lan: khoa anh AI cua key toi het thang (quota); viec khac van chay; nguoi khac khong anh huong', () => {
+    const env = ready();
+    env.gemini = () => big(5000);
+    assert.equal(env.post({ action: 'aiImage', idToken: A, prompt: 'x' }).ok, true);
+    assert.equal(env.post({ action: 'aiImage', idToken: A, prompt: 'x' }).ok, true);
+    env.gemini = () => ({ status: 200, body: geminiOk() });
+    assert.equal(env.post({ action: 'aiImage', idToken: A, prompt: 'x' }).code, 'quota');
+    assert.equal(env.callsTo('https://generativelanguage').length, 2);
+    assert.equal(env.post({ action: 'tts', idToken: A, text: 'xin chao', voice: 'vi-VN-Wavenet-A' }).ok, true);
+    assert.equal(env.post({ action: 'aiImage', idToken: B, prompt: 'x' }).ok, true);
+    env.now = Date.parse('2027-01-01T01:00:00Z'); // thang moi (gio Viet Nam)
+    env.users.set(jwt({ uid: 'alice', exp: Math.floor(env.now / 1000) + 3600 }), { localId: 'alice' });
+    assert.equal(env.post({ action: 'aiImage', idToken: jwt({ uid: 'alice', exp: Math.floor(env.now / 1000) + 3600 }), prompt: 'x' }).ok, true);
+  });
+  test('I4 sat tran chung: phan vuot khong day spentVnd qua cap; sau do moi viec ton tien bi budget', () => {
+    const env = ready();
+    const ceil = env.ctx.imageCeilingVnd('gemini-nano-banana-2.1', 'x');
+    env.setSpent(500000 - ceil);
+    env.gemini = () => big(20000);
+    assert.equal(env.post({ action: 'aiImage', idToken: A, prompt: 'x' }).ok, true);
+    assert.equal(env.spent(), 500000);
+    assert.ok(over(env) > 0);
+    assert.equal(env.post({ action: 'tts', idToken: B, text: 'xin chao', voice: 'vi-VN-Wavenet-A' }).code, 'budget');
   });
 });

@@ -78,9 +78,11 @@ var PRICES = {
     'gemini-3-pro-image': { input: 2, output: 120, perImage: 0.134 },
   },
   imageUnknown: { input: 2, output: 120, perImage: 0.134 },
-  // Trần token ra của MỘT lần gọi ảnh = trần token ra của mô hình (Nano Banana 2.1: 32.768). Giữ chỗ theo trần này
-  // (~25.600đ với Nano Banana 2.1) vì mô hình có thể trả rất nhiều chữ / suy nghĩ thay cho ảnh; điều chỉnh về thật sau.
-  imageMaxOutputTokens: 32768,
+  // Trần giữ chỗ MỘT ảnh = token vào (giới hạn theo byte lời nhắc) + 4.000 token ra (ảnh 1K ≈ 1.120 token) ≈ 3.100đ với
+  // Nano Banana 2.1 (chỉ xin IMAGE nên thường không có chữ). Google trả nhiều hơn → phần vượt ghi overVnd, tính vào
+  // usage.costVnd, +1 fails, +1 imageOvers; key vượt 2 lần trong tháng thì khóa ảnh AI tới hết tháng (Tổng giám đốc, 14/12).
+  imageReserveOutputTokens: 4000,
+  imageOversPerMonth: 2,
 };
 
 // Giọng vi-VN của Google Cloud TTS (https://cloud.google.com/text-to-speech/docs/list-voices-and-types, tra 14/12/2026):
@@ -614,6 +616,7 @@ function readUsage(doc) {
     ttsChars: counter_(f.ttsChars),
     costVnd: counter_(f.costVnd),
     fails: counter_(f.fails),
+    imageOvers: counter_(f.imageOvers),
   };
 }
 
@@ -636,6 +639,7 @@ function counter_(v) {
 function checkReserve(usage, budget, delta, limits, cap) {
   if ((delta.videos || 0) > 0 && usage.videos + delta.videos > limits.videos) return 'quota';
   if ((delta.images || 0) > 0 && usage.images + delta.images > limits.images) return 'quota';
+  if ((delta.images || 0) > 0 && (usage.imageOvers || 0) >= PRICES.imageOversPerMonth) return 'quota';
   if ((delta.ttsChars || 0) > 0 && usage.ttsChars + delta.ttsChars > limits.ttsChars) return 'quota';
   if ((delta.costVnd || 0) > 0) {
     if (typeof limits.fails === 'number' && (usage.fails || 0) >= limits.fails) return 'quota';
@@ -657,15 +661,18 @@ function applyCounters(usage, budget, delta, cap) {
   var total = add((budget.spentVnd || 0) + (budget.overVnd || 0), delta.costVnd);
   var limit = typeof cap === 'number' && cap >= 0 ? cap : Infinity;
   var spent = Math.min(total, Math.max(limit, Math.min(budget.spentVnd || 0, total)));
+  // delta.overVnd: chi phí vượt phần đã giữ chỗ — ghi THẲNG vào overVnd (không vào spentVnd) để Tổng giám đốc thấy
+  var extra = Math.max(0, Math.round(delta.overVnd || 0));
   return {
     usage: {
       videos: add(usage.videos, delta.videos),
       images: add(usage.images, delta.images),
       ttsChars: add(usage.ttsChars, delta.ttsChars),
-      costVnd: add(usage.costVnd, delta.costVnd),
+      costVnd: add(usage.costVnd, (delta.costVnd || 0) + extra),
       fails: add(usage.fails, delta.fails),
+      imageOvers: add(usage.imageOvers, delta.imageOvers),
     },
-    budget: { spentVnd: spent, overVnd: total - spent },
+    budget: { spentVnd: spent, overVnd: total - spent + extra },
   };
 }
 
@@ -694,6 +701,7 @@ function counterWrites(ctx, docs, next, cap) {
           ttsChars: I(next.usage.ttsChars),
           costVnd: I(next.usage.costVnd),
           fails: I(next.usage.fails),
+          imageOvers: I(next.usage.imageOvers),
         },
       },
       updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
@@ -742,7 +750,7 @@ function reserve_(ctx, delta, d) {
 
 /** Điều chỉnh sau khi gọi API: delta thường âm (hoàn phần thừa / hoàn lượt). Lỗi thì giữ nguyên phần đã trừ (an toàn). */
 function settle_(ctx, delta, d) {
-  if (!delta.videos && !delta.images && !delta.ttsChars && !delta.costVnd && !delta.fails) return;
+  if (!delta.videos && !delta.images && !delta.ttsChars && !delta.costVnd && !delta.fails && !delta.overVnd && !delta.imageOvers) return;
   try {
     var r = d.lock(function () {
       return applyDelta_(ctx, delta, d, false);
@@ -805,7 +813,7 @@ function imagePrice(model) {
 function imageCeilingVnd(model, prompt) {
   var p = imagePrice(model);
   var outRate = Math.max(p.output, p.outputText || 0);
-  return usdToVnd(((utf8Bytes(prompt) + 300) * p.input + PRICES.imageMaxOutputTokens * outRate) / 1e6);
+  return usdToVnd(((utf8Bytes(prompt) + 300) * p.input + PRICES.imageReserveOutputTokens * outRate) / 1e6);
 }
 
 function tokenNum_(x) {
@@ -1351,7 +1359,21 @@ function doAiImage_(req, ctx, d) {
   var actual = r && r.code === 200 ? imageCostVnd(model, data && data.usageMetadata, !!img) : r && clearReject(r.code) ? 0 : ceiling;
   // Đã nhận HTTP 200 thì KHÔNG hoàn lượt ảnh; chỉ hoàn khi bị chặn ngay từ lời nhắc với rất ít token ra.
   var refund = !r || r.code !== 200 || (!img && promptBlocked(data) && imageOutTokens(data && data.usageMetadata) <= LIMITS.blockRefundTokens);
-  settle_(ctx, { images: refund ? -1 : 0, fails: !img && actual > 0 ? 1 : 0, costVnd: actual - ceiling }, d);
+  // Ra quá 4.000 token: phần vượt chỗ đã giữ ghi overVnd, tính fails + imageOvers (vượt 2 lần/tháng → khóa ảnh AI)
+  var overTok = r && r.code === 200 && imageOutTokens(data && data.usageMetadata) > PRICES.imageReserveOutputTokens;
+  var extra = Math.max(0, actual - ceiling);
+  settle_(
+    ctx,
+    {
+      images: refund ? -1 : 0,
+      fails: (!img && actual > 0) || overTok ? 1 : 0,
+      imageOvers: overTok ? 1 : 0,
+      costVnd: Math.min(actual, ceiling) - ceiling,
+      overVnd: extra,
+    },
+    d
+  );
+  if (overTok) d.log('xkai: anh AI vuot ' + PRICES.imageReserveOutputTokens + ' token ra');
   if (!img && r && r.code === 200 && imageBlocked(data)) {
     return { ok: false, code: 'bad', message: 'Mô tả ảnh chưa phù hợp chính sách nội dung, bạn đổi mô tả khác nhé.' };
   }
