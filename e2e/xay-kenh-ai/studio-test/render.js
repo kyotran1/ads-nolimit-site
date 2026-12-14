@@ -918,7 +918,7 @@ function nn(e, t) {
 	}
 	return i;
 }
-var rn = /* @__PURE__ */ new Set(/* @__PURE__ */ "mr.mrs.ms.dr.prof.sr.jr.st.mt.vs.approx.dept.est.fig.inc.ltd.co.corp.jan.feb.mar.apr.jun.jul.aug.sep.sept.oct.nov.dec".split(".")), an = /^(?:\p{L}\.){2,}$/u, on = (e) => an.test(e) || rn.has(e.replace(/^["'“‘(\[«]+/u, "").slice(0, -1).toLowerCase());
+var rn = /* @__PURE__ */ new Set(/* @__PURE__ */ "mr.mrs.ms.dr.prof.sr.jr.st.mt.vs.approx.dept.est.fig.inc.ltd.corp.jan.feb.mar.apr.jun.jul.aug.sep.sept.oct.nov.dec".split(".")), an = /^(?:\p{L}\.){2,}$/u, on = (e) => an.test(e) && e.toLowerCase() !== "v.v." || rn.has(e.replace(/^["'“‘(\[«]+/u, "").slice(0, -1).toLowerCase());
 function sn(e) {
 	let t = en(e).split(" ").filter(Boolean), n = [], r = [];
 	for (let e of t) {
