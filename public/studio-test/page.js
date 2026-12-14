@@ -357,7 +357,7 @@ let lastUrl = null;
 
 detectRenderPath().then((p) => {
   log(p
-    ? `Đường dựng: ${p.engine === 'webcodecs' ? 'WebCodecs (nhanh)' : 'MediaRecorder (thời gian thực)'} · ${p.container.toUpperCase()} · hình ${p.video} · tiếng ${p.audio}\ncanRenderMp4() = ${canRenderMp4()}`
+    ? `Đường dựng: ${p.engine === 'webcodecs' ? 'WebCodecs (nhanh)' : 'MediaRecorder (thời gian thực)'} · ${p.container.toUpperCase()} · hình ${p.video} · tiếng ${p.audio} · hardwareAcceleration ${p.hardwareAcceleration}\ncanRenderMp4() = ${canRenderMp4()}`
     : 'Trình duyệt này không dựng được video.');
 });
 
@@ -407,7 +407,7 @@ $('go').addEventListener('click', async () => {
       ['Tỉ lệ', `${(res.durationSec / (ms / 1000)).toFixed(2)}× thời gian thực`],
       ['Định dạng', res.mime],
       ['Dung lượng', `${(res.blob.size / 1048576).toFixed(2)} MB`],
-      ['Đường dựng', path ? `${path.engine} · ${path.video} · ${path.audio}` : '?'],
+      ['Đường dựng', path ? `${path.engine} · ${path.video} · ${path.audio} · hw ${path.hardwareAcceleration}` : '?'],
       ...statRows(res.stats),
     ];
     for (const [k, v] of rows) {
