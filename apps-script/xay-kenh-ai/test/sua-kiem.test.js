@@ -153,3 +153,71 @@ describe('N2 — tran chi phi theo key, aiImageQuota 20, dem that bai, boc chu d
     assert.ok(G.scriptSystemPrompt().includes('<chu_de>'));
   });
 });
+
+describe('Q1 — dem tung nguoi truoc, toan tram sau; token chua xac minh co bo dem rieng', () => {
+  test('Q1.1 (K2) mot khach spam 120 lan: bi chan o 20/phut, khong tieu bo dem toan tram -> nguoi khac van duoc', () => {
+    const env = ready();
+    for (let i = 0; i < 120; i++) env.post({ action: 'status', idToken: A });
+    assert.equal(env.post({ action: 'status', idToken: A }).code, 'busy');
+    assert.equal(env.post({ action: 'status', idToken: B }).ok, true);
+  });
+  test('Q1.2 (K1) nguoi la ban 120 token gia: chi ~30 lan goi Google / phut; khach da xac minh (token trong cache) van duoc', () => {
+    const env = ready();
+    assert.equal(env.post({ action: 'status', idToken: A }).ok, true); // Alice da xac minh truoc do
+    for (let i = 0; i < 120; i++) env.post({ action: 'status', idToken: jwt({ uid: 'x' + i }) });
+    assert.ok(env.callsTo('https://identitytoolkit').length <= 31, 'goi Google ' + env.callsTo('https://identitytoolkit').length);
+    assert.equal(env.post({ action: 'status', idToken: A }).ok, true);
+  });
+  test('Q1.3 token chua xac minh vuot 30/phut: busy (gioi han da biet: khach moi dang nhap trong phut bi ngap cung phai doi)', () => {
+    const env = ready();
+    for (let i = 0; i < 30; i++) env.post({ action: 'status', idToken: jwt({ uid: 'x' + i }) });
+    assert.equal(env.post({ action: 'status', idToken: B }).code, 'busy');
+    env.now += 60000;
+    assert.equal(env.post({ action: 'status', idToken: B }).ok, true);
+  });
+  test('Q1.4 cung mot token gia lap lai: chi goi Google 1 lan (nho tu choi)', () => {
+    const env = ready();
+    const fake = jwt({ uid: 'mallory' });
+    for (let i = 0; i < 10; i++) assert.equal(env.post({ action: 'status', idToken: fake }).code, 'auth');
+    assert.equal(env.callsTo('https://identitytoolkit').length, 1);
+  });
+  test('Q1.5 tran goi identitytoolkit 3.000 lan / ngay -> busy; sang ngay moi thi het', () => {
+    const env = ready();
+    const far = (uid) => jwt({ uid, exp: Math.floor(T0 / 1000) + 2 * 86400 });
+    const B2 = far('bob');
+    env.users.set(B2, { localId: 'bob' });
+    for (let m = 0; m < 101; m++) {
+      env.now = T0 + 60000 * (m + 1);
+      for (let i = 0; i < 30; i++) env.post({ action: 'status', idToken: far(`m${m}x${i}`) });
+    }
+    assert.equal(env.callsTo('https://identitytoolkit').length, 3000);
+    env.now += 60000;
+    assert.equal(env.post({ action: 'status', idToken: B2 }).code, 'busy');
+    env.cache.clear(); // gia lap Google xoa cache: bo dem ngay van con (nam trong thuoc tinh tap lenh)
+    assert.equal(env.post({ action: 'status', idToken: B2 }).code, 'busy');
+    env.now = Date.parse('2026-12-14T17:00:00Z') + 1000; // sang ngay moi (gio Viet Nam)
+    assert.equal(env.post({ action: 'status', idToken: B2 }).ok, true);
+    assert.ok(Object.keys(Object.fromEntries(env.props)).filter((k) => k.startsWith('xkai:lk:')).length <= 1, 'don bo dem ngay cu');
+  });
+  test('Q1.6 toan tram 120 / phut (tinh sau khi dem tung nguoi)', () => {
+    const env = ready();
+    const users = Array.from({ length: 7 }, (_, i) => 'u' + i);
+    for (const u of users) {
+      env.users.set(jwt({ uid: u }), { localId: u });
+      env.giveKey('AINO-UUUU-UUUU-' + (2222 + users.indexOf(u)), { uid: u });
+    }
+    let busy = 0;
+    for (let r = 0; r < 20; r++) for (const u of users) if (env.post({ action: 'status', idToken: jwt({ uid: u }) }).code === 'busy') busy++;
+    assert.equal(busy, 140 - 120);
+  });
+});
+
+describe('Nho — bo dem toc do khong dung chung khoa voi giu cho', () => {
+  test('Nho.1 khoa dang bi giu (giu cho ngan sach): status / stock van chay, viec ton tien moi busy', () => {
+    const env = ready();
+    env.lockBlocked = true;
+    assert.equal(env.post({ action: 'status', idToken: A }).ok, true);
+    assert.equal(env.post({ action: 'tts', idToken: A, text: 'xin chao', voice: 'vi-VN-Wavenet-A' }).code, 'busy');
+    env.lockBlocked = false;
+  });
+});

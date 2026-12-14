@@ -207,7 +207,14 @@ export function makeEnv(opts = {}) {
         },
       }),
     },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (env.props.has(k) ? env.props.get(k) : null) }) },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (k) => (env.props.has(k) ? env.props.get(k) : null),
+        setProperty: (k, v) => env.props.set(k, String(v)),
+        deleteProperty: (k) => env.props.delete(k),
+        getProperties: () => Object.fromEntries(env.props),
+      }),
+    },
     ScriptApp: { getOAuthToken: () => 'OAUTH-CHU' },
     Utilities: {
       DigestAlgorithm: { SHA_256: 'sha256' },

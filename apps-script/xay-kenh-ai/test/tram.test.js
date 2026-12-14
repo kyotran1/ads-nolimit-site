@@ -406,11 +406,10 @@ describe('gioi han toc do', () => {
     env.now += 60000;
     assert.equal(env.post({ action: 'status', idToken: A }).ok, true);
   });
-  test('toan tram 120 yeu cau / phut (tinh ca token gia)', () => {
+  test('token chua xac minh: toi da 30 lan goi Google / phut toan tram (sau kiem doc lap, Q1)', () => {
     const env = ready();
     for (let i = 0; i < 120; i++) env.post({ action: 'status', idToken: jwt({ uid: 'u' + i }) });
-    assert.equal(env.post({ action: 'status', idToken: A }).code, 'busy');
-    assert.equal(env.callsTo('https://identitytoolkit').length, 120);
+    assert.equal(env.callsTo('https://identitytoolkit').length, 30);
   });
   test('yeu cau sai dang bi tu choi truoc khi dem / goi mang', () => {
     const env = ready();

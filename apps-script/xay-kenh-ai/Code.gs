@@ -19,7 +19,8 @@
  *    vượt trần. Firestore: aiStudioUsage/{uid}_{YYYY-MM}, aiStudioBudget/{YYYY-MM} — chỉ trạm ghi (luật chặn web).
  *  - Khóa API chỉ nằm trong Thuộc tính tập lệnh; không bao giờ vào phản hồi, nhật ký, thông báo lỗi. Lời báo lỗi của
  *    API ngoài không được chép ra phản hồi; nhật ký chỉ ghi mã HTTP + mã trạng thái, qua bộ lọc che khóa.
- *  - Giới hạn tốc độ: mỗi người 20 yêu cầu/phút, toàn trạm 120/phút (CacheService), Pexels ≤ 180 lần gọi/giờ.
+ *  - Giới hạn tốc độ (CacheService, không khóa): đếm mỗi người 20/phút TRƯỚC, rồi toàn trạm 120/phút; token chưa xác minh
+ *    có bộ đếm riêng 30/phút + trần gọi identitytoolkit 3.000/ngày (Thuộc tính tập lệnh); Pexels ≤ 180 lần gọi/giờ.
  *
  * Phần xử lý là hàm thuần handle(body, deps) — thử bằng Node: node --test apps-script/xay-kenh-ai/test/
  * doPost / doGet / realDeps_ chỉ là lớp mỏng nối handle với UrlFetchApp / CacheService / LockService / Utilities.
@@ -108,6 +109,9 @@ var LIMITS = {
   bodyChars: 65536,
   globalPerMin: 120,
   userPerMin: 20,
+  unverifiedPerMin: 30, // token CHƯA có trong bộ nhớ xác minh: tối đa 30 lần gọi Google / phút toàn trạm
+  lookupsPerDay: 3000, // trần gọi identitytoolkit / ngày (giờ Việt Nam), đếm trong Thuộc tính tập lệnh
+  badTokenCacheSec: 300,
   topic: 300,
   source: 6000,
   ttsText: 5000,
@@ -236,18 +240,28 @@ function realDeps_() {
         cache.put('xkai:' + k, String(v), sec);
       },
     },
+    // Bộ đếm tốc độ KHÔNG dùng khóa (không tranh khóa với bước giữ chỗ ngân sách). Đếm gần đúng: hai yêu cầu
+    // trùng thời điểm có thể cùng lọt — chấp nhận được cho giới hạn tốc độ (tiền đã có khóa + Firestore lo).
     count: function (name, max, sec) {
-      var l = LockService.getScriptLock();
-      if (!l.tryLock(3000)) return false; // quá tải: coi như quá tần suất
-      try {
-        var k = 'xkai:c:' + name;
-        var n = Number(cache.get(k) || 0);
-        if (n >= max) return false;
-        cache.put(k, String(n + 1), sec);
-        return true;
-      } finally {
-        l.releaseLock();
+      var k = 'xkai:c:' + name;
+      var n = Number(cache.get(k) || 0);
+      if (n >= max) return false;
+      cache.put(k, String(n + 1), sec);
+      return true;
+    },
+    // Bộ đếm theo ngày trong Thuộc tính tập lệnh (bền hơn CacheService); dọn ngày cũ khi sang ngày mới. Không khóa.
+    dayCount: function (name, day, max) {
+      var k = 'xkai:' + name + ':' + day;
+      var n = Number(props.getProperty(k) || 0);
+      if (n >= max) return false;
+      props.setProperty(k, String(n + 1));
+      if (n === 0) {
+        var all = props.getProperties();
+        Object.keys(all).forEach(function (x) {
+          if (x.indexOf('xkai:' + name + ':') === 0 && x !== k) props.deleteProperty(x);
+        });
       }
+      return true;
     },
     lock: function (fn, waitMs) {
       var l = LockService.getScriptLock();
@@ -325,6 +339,7 @@ function realDeps_() {
 
 /**
  * body: chuỗi thân POST. deps: { now, prop, fetch(url, opt) → {code, text}, cache {get, put}, count(name, max, sec) → bool,
+ *   dayCount(name, day, max) → bool,
  *   lock(fn, waitMs) → {locked, value}, sha256, b64urlToString, b64decode, b64encode,
  *   fs { get(paths) → {path: doc|null}, queryKeys(uid) → [doc], commit(writes) }, log }.
  * Luôn trả về một đối tượng trả lời, không ném lỗi.
@@ -344,10 +359,11 @@ function handle(body, d) {
 
 function handleValid_(req, d) {
   var minute = Math.floor(d.now() / 60000);
-  if (!d.count('g:' + minute, LIMITS.globalPerMin, 120)) return fail_('busy');
   var who = verifyUser_(req.idToken, d);
   if (!who.ok) return who;
+  // từng người trước, toàn trạm sau: một người spam bị chặn ở 20/phút, không tiêu bộ đếm chung của người khác
   if (!d.count('u:' + who.uid + ':' + minute, LIMITS.userPerMin, 120)) return fail_('busy');
+  if (!d.count('g:' + minute, LIMITS.globalPerMin, 120)) return fail_('busy');
   var key = loadKey_(who.uid, d);
   if (!key.ok) return key;
   var ctx = {
@@ -427,7 +443,14 @@ function verifyUser_(token, d) {
   if (!claims || claims.aud !== PROJECT || typeof claims.exp !== 'number' || claims.exp <= nowSec) return fail_('auth');
   var ck = 'tok:' + String(d.sha256('idt|' + token)).slice(0, 40); // băm, không lưu token thô
   var hit = d.cache.get(ck);
+  if (hit === 'bad') return fail_('auth'); // token Google đã từ chối: không gọi lại
   if (hit && UID_RE.test(hit)) return { ok: true, uid: hit };
+  // token chưa xác minh: bộ đếm riêng + trần gọi Google mỗi ngày (chống làm cạn bằng token giả)
+  if (!d.count('nv:' + Math.floor(d.now() / 60000), LIMITS.unverifiedPerMin, 120)) return fail_('busy');
+  if (!d.dayCount('lk', dayOf(d.now()), LIMITS.lookupsPerDay)) {
+    d.log('xkai: het tran goi identitytoolkit trong ngay');
+    return fail_('busy');
+  }
   var r;
   try {
     r = d.fetch(LOOKUP_URL, {
@@ -440,14 +463,21 @@ function verifyUser_(token, d) {
     d.log('xkai: identitytoolkit loi mang (' + errKind_(err) + ')');
     return fail_('upstream');
   }
-  if (r.code === 400) return fail_('auth'); // INVALID_ID_TOKEN, TOKEN_EXPIRED, USER_NOT_FOUND, USER_DISABLED
+  if (r.code === 400) {
+    // INVALID_ID_TOKEN, TOKEN_EXPIRED, USER_NOT_FOUND, USER_DISABLED
+    d.cache.put(ck, 'bad', Math.max(1, Math.min(LIMITS.badTokenCacheSec, claims.exp - nowSec)));
+    return fail_('auth');
+  }
   if (r.code !== 200) {
     d.log('xkai: identitytoolkit HTTP ' + r.code);
     return fail_('upstream');
   }
   var data = safeJson(r.text);
   var u = data && Array.isArray(data.users) && data.users.length === 1 ? data.users[0] : null;
-  if (!u || typeof u.localId !== 'string' || !UID_RE.test(u.localId) || u.disabled === true) return fail_('auth');
+  if (!u || typeof u.localId !== 'string' || !UID_RE.test(u.localId) || u.disabled === true) {
+    d.cache.put(ck, 'bad', Math.max(1, Math.min(LIMITS.badTokenCacheSec, claims.exp - nowSec)));
+    return fail_('auth');
+  }
   var ttl = Math.min(LIMITS.tokenCacheSec, claims.exp - nowSec);
   if (ttl >= 1) d.cache.put(ck, u.localId, ttl);
   return { ok: true, uid: u.localId };
@@ -529,6 +559,10 @@ function intField(v, def, max) {
 }
 
 /* ---------- Hạn mức + ngân sách ---------- */
+
+function dayOf(ms) {
+  return new Date(ms + TZ_OFFSET_MS).toISOString().slice(0, 10);
+}
 
 function monthOf(ms) {
   return new Date(ms + TZ_OFFSET_MS).toISOString().slice(0, 7);
