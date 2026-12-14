@@ -1,0 +1,27 @@
+---
+/**
+ * Xây kênh AI (#xay-kenh-ai / #ai-studio): chủ đề → kịch bản AI → hình & giọng → dựng video trong trình duyệt → đăng.
+ * Mở/khóa cùng điều kiện với "Phần mềm xây kênh" (key Xây kênh đang hoạt động — src/lib/account/locked.ts).
+ * Toàn bộ giao diện 5 bước dựng bằng JS trong #xk-root: src/lib/account/studio.ts. Kiểu: src/styles/studio.css.
+ */
+import type { Lang } from '../../config/i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const copy = {
+  vi: {
+    lead: 'Làm video dọc cho TikTok, YouTube Shorts, Facebook Reels, Instagram Reels và Threads: bạn đưa chủ đề, AI viết kịch bản, chọn hình và giọng đọc, rồi dựng video ngay trong trình duyệt.',
+  },
+  en: {
+    lead: 'Make vertical videos for TikTok, YouTube Shorts, Facebook Reels, Instagram Reels and Threads: give a topic, AI writes the script, picks images and a voice, then the video is built right in your browser.',
+  },
+}[lang];
+---
+
+<section class="view" data-view="studio" hidden>
+  <p class="view-lead">{copy.lead}</p>
+  <div id="xk-root" class="xk-root" aria-live="off"></div>
+</section>

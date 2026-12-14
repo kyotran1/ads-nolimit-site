@@ -2,7 +2,7 @@
 /**
  * Trang Tài khoản V4 (/tai-khoan/ và /en/account/): bảng điều khiển của khách, một trang,
  * chuyển mục bằng #neo (xem src/lib/account/routes.ts):
- *   Tổng quan · Nạp tiền & Số dư · Đơn hàng · Dịch vụ · Khóa học · Hướng dẫn sử dụng · Key & máy · Phần mềm xây kênh · Hồ sơ · Bảo mật
+ *   Tổng quan · Nạp tiền & Số dư · Đơn hàng · Dịch vụ · Khóa học · Hướng dẫn sử dụng · Key & máy · Xây kênh AI · Phần mềm xây kênh · Hồ sơ · Bảo mật
  *
  * Chỉ xem được khi đã đăng nhập (chưa đăng nhập → trang Đăng nhập, ?next= quay lại đây). noindex, không có trong sitemap.
  * Xử lý trên trình duyệt: src/lib/account/main.ts. Dữ liệu & luật bảo mật: firestore.rules ở thư mục gốc.
@@ -12,6 +12,7 @@ import '../styles/auth.css';
 import '../styles/dashboard.css';
 import '../styles/reports.css';
 import '../styles/channel.css';
+import '../styles/studio.css';
 import { Image } from 'astro:assets';
 import logoMark from '../assets/brand/logo-mark.png';
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -27,6 +28,7 @@ import Services from '../components/account/Services.astro';
 import Courses from '../components/account/Courses.astro';
 import Guides from '../components/account/Guides.astro';
 import Keys from '../components/account/Keys.astro';
+import AiStudio from '../components/account/AiStudio.astro';
 import Channel from '../components/account/Channel.astro';
 import Profile from '../components/account/Profile.astro';
 import Security from '../components/account/Security.astro';
@@ -161,7 +163,7 @@ const configJson = JSON.stringify(config).replace(/</g, '\\u003c');
                           <Icon name={s.icon} />
                           <span class="side-link-text">{s.label[lang]}</span>
                           {s.id === 'keys' && <span class="side-soon">{copy.soon}</span>}
-                          {(s.id === 'ads' || s.id === 'courses' || s.id === 'keys' || s.id === 'guides' || s.id === 'channel') && (
+                          {(s.id === 'ads' || s.id === 'courses' || s.id === 'keys' || s.id === 'guides' || s.id === 'studio' || s.id === 'channel') && (
                             <span class="side-lock" data-lock={s.id} title={copy.locked} hidden>
                               <Icon name="lock" />
                             </span>
@@ -236,6 +238,7 @@ const configJson = JSON.stringify(config).replace(/</g, '\\u003c');
         <Courses lang={lang} />
         <Guides lang={lang} />
         <Keys lang={lang} />
+        <AiStudio lang={lang} />
         <Channel lang={lang} />
         <Profile lang={lang} />
         <Security lang={lang} />
