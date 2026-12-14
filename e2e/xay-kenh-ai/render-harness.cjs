@@ -1,7 +1,7 @@
 // Khung chung cho bài thử bộ dựng video (render-*.cjs):
-//   1) đóng gói src/lib/studio/render.ts → public/studio-test/render.js (render-bundle.cjs)
-//   2) npm run build (bỏ qua nếu SKIP_BUILD=1)
-//   3) phục vụ dist/ bằng python3 -m http.server <cổng> --bind 127.0.0.1
+//   1) đóng gói src/lib/studio/render.ts → e2e/xay-kenh-ai/studio-test/render.js (render-bundle.cjs)
+//   2) npm run build (bỏ qua nếu SKIP_BUILD=1) — chỉ để chắc web vẫn build được và trang thử KHÔNG lọt vào dist/
+//   3) phục vụ thư mục e2e/xay-kenh-ai/ (trang thử ở /studio-test/) bằng python3 -m http.server <cổng> --bind 127.0.0.1
 //   4) mở Chromium của Playwright (bản có sẵn, KHÔNG thêm cờ giả lập codec)
 // Biến môi trường: WEB_PORT (mặc định 8790), SKIP_BUILD=1, HEADED=1.
 const path = require('path');
@@ -36,11 +36,12 @@ async function prepare() {
     const t0 = Date.now();
     execSync('npm run build', { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
     console.log(`build xong (${((Date.now() - t0) / 1000).toFixed(0)} giây)`);
+    if (fs.existsSync(path.join(ROOT, 'dist/studio-test')))
+      throw new Error('dist/studio-test/ còn trong bản build — trang thử không được lên web thật.');
+    console.log('dist/studio-test/ không có trong bản build (đúng: trang thử không lên web thật)');
   }
-  const dist = path.join(ROOT, 'dist');
-  if (!fs.existsSync(path.join(dist, 'studio-test/index.html'))) throw new Error('dist/studio-test/index.html không có — build hỏng?');
   const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], {
-    cwd: dist,
+    cwd: __dirname,
     stdio: 'ignore',
   });
   for (let i = 0; i < 50; i++) {

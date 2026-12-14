@@ -1,4 +1,4 @@
-/* TỆP SINH TỰ ĐỘNG từ src/lib/studio/render.ts bằng e2e/xay-kenh-ai/render-bundle.cjs — KHÔNG sửa tay. Chỉ dùng cho trang thử /studio-test/. */
+/* TỆP SINH TỰ ĐỘNG từ src/lib/studio/render.ts bằng e2e/xay-kenh-ai/render-bundle.cjs — KHÔNG sửa tay. Chỉ dùng cho trang thử e2e/xay-kenh-ai/studio-test/ (không lên web thật). */
 // node_modules/mp4-muxer/build/mp4-muxer.mjs
 var e = (e, t, n) => {
 	if (!t.has(e)) throw TypeError("Cannot " + n);
