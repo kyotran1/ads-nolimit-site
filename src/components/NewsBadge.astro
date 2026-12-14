@@ -15,9 +15,16 @@ interface Props {
 const { lang } = Astro.props;
 const tag = lang === 'en' ? 'New' : 'Mới';
 const news = aiChat.endpoint
-  ? { text: lang === 'en' ? 'Ask our AI assistant anything, 24/7' : 'Hỏi trợ lý AI của ADS-Nolimit bất cứ lúc nào', href: '#', chat: true }
+  ? {
+      text: lang === 'en' ? 'Ask our AI assistant anything, 24/7' : 'Hỏi trợ lý AI của ADS-Nolimit bất cứ lúc nào',
+      // Bản ngắn cho điện thoại để nhãn nằm trên 1 dòng (Chủ tịch yêu cầu 15/12/2026).
+      short: lang === 'en' ? 'Ask our AI assistant, 24/7' : 'Hỏi trợ lý AI bất cứ lúc nào',
+      href: '#',
+      chat: true,
+    }
   : {
       text: lang === 'en' ? 'Ad reports refreshed several times a day in your account' : 'Báo cáo quảng cáo cập nhật nhiều lần mỗi ngày ngay trong tài khoản',
+      short: lang === 'en' ? 'Ad reports refreshed daily' : 'Báo cáo quảng cáo cập nhật mỗi ngày',
       href: localize('/quang-cao/', lang),
       chat: false,
     };
@@ -25,7 +32,9 @@ const news = aiChat.endpoint
 
 <a class="news-pill" href={news.href} data-open-tro-ly={news.chat ? '' : undefined}>
   <span class="news-tag">{tag}</span>
-  <span class="news-text">{news.text}</span>
+  <span class="news-text">
+    <span class="news-long">{news.text}</span><span class="news-short">{news.short}</span>
+  </span>
   <Icon name="arrow" />
 </a>
 
@@ -66,6 +75,20 @@ const news = aiChat.endpoint
   }
   .news-text {
     min-width: 0;
+    overflow: hidden;
+    white-space: nowrap; /* luôn 1 dòng; quá dài thì "…" thay vì xuống dòng */
+    text-overflow: ellipsis;
+  }
+  .news-short {
+    display: none;
+  }
+  @media (max-width: 520px) {
+    .news-long {
+      display: none;
+    }
+    .news-short {
+      display: inline;
+    }
   }
   .news-pill :global(svg) {
     flex: none;

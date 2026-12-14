@@ -2,6 +2,7 @@
 /**
  * Nút trợ lý AI (góc dưới phải). Bấm mới tải phần khung chat (src/lib/tro-ly/widget.ts).
  * Chỉ hiện khi đã có địa chỉ trạm (aiChat.endpoint trong src/config/site.ts).
+ * Nút kéo được sang chỗ khác (Chủ tịch yêu cầu 15/12/2026); vị trí nhớ trên máy người xem.
  * Phần tử nào có thuộc tính data-open-tro-ly cũng mở được khung chat (vd nhãn "Mới" ở trang chủ).
  */
 import '../styles/tro-ly.css';
@@ -32,7 +33,95 @@ const label = lang === 'en' ? 'Ask our AI assistant' : 'Hỏi trợ lý AI';
   if (root) {
     let mod: Promise<typeof import('../lib/tro-ly/widget')> | null = null;
     const load = () => (mod ??= import('../lib/tro-ly/widget'));
-    root.querySelector('.trl-fab')?.addEventListener('click', () => void load().then((m) => m.toggleChat(root)));
+    const fab = root.querySelector<HTMLButtonElement>('.trl-fab');
+    // Kéo nút sang chỗ khác (chuột / ngón tay). Kéo quá 6px mới tính là kéo; thả ra thì KHÔNG mở chat.
+    // Vị trí nhớ theo tỉ lệ màn hình trong localStorage của người xem (tiện ích riêng, mất cũng không sao).
+    const KEY = 'trl-pos-v1';
+    const SIZE = 56;
+    let dragged = false;
+    const barH = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h')) || 0;
+    const place = (x: number, y: number) => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const m = 8;
+      const cx = Math.min(Math.max(x, m), w - SIZE - m);
+      const cy = Math.min(Math.max(y, m), h - SIZE - m - barH());
+      root.style.left = cx + 'px';
+      root.style.top = cy + 'px';
+      root.style.right = 'auto';
+      root.style.bottom = 'auto';
+      root.classList.add('is-moved');
+      root.classList.toggle('trl--left', cx + SIZE / 2 < w / 2);
+      const top = cy + SIZE / 2 < h / 2;
+      root.classList.toggle('trl--top', top);
+      // Chỗ trống cho khung chat (máy tính): phía dưới nút nếu nút ở nửa trên, phía trên nút nếu ở nửa dưới.
+      root.style.setProperty('--trl-room', Math.max(240, top ? h - cy - SIZE - 28 : cy - 28) + 'px');
+      return { cx, cy };
+    };
+    try {
+      const p = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (p && typeof p.fx === 'number' && typeof p.fy === 'number') place(p.fx * window.innerWidth, p.fy * window.innerHeight);
+    } catch {
+      /* bỏ qua */
+    }
+    window.addEventListener('resize', () => {
+      if (!root.classList.contains('is-moved')) return;
+      const r = root.getBoundingClientRect();
+      place(r.left, r.top);
+    });
+    if (fab) {
+      let sx = 0;
+      let sy = 0;
+      let ox = 0;
+      let oy = 0;
+      let down = false;
+      fab.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        const r = root.getBoundingClientRect();
+        sx = e.clientX;
+        sy = e.clientY;
+        ox = r.left;
+        oy = r.top;
+        down = true;
+        dragged = false;
+      });
+      // Nghe trên window: con trỏ ra khỏi nút ngay khi kéo, nút không còn nhận pointermove.
+      window.addEventListener('pointermove', (e) => {
+        if (!down) return;
+        const dx = e.clientX - sx;
+        const dy = e.clientY - sy;
+        if (!dragged && Math.hypot(dx, dy) < 6) return;
+        if (!dragged) {
+          dragged = true;
+          root.classList.add('is-dragging');
+        }
+        e.preventDefault();
+        place(ox + dx, oy + dy);
+      });
+      const end = () => {
+        if (!down) return;
+        down = false;
+        root.classList.remove('is-dragging');
+        if (!dragged) return;
+        const r = root.getBoundingClientRect();
+        try {
+          localStorage.setItem(KEY, JSON.stringify({ fx: r.left / window.innerWidth, fy: r.top / window.innerHeight }));
+        } catch {
+          /* bỏ qua */
+        }
+      };
+      window.addEventListener('pointerup', end);
+      window.addEventListener('pointercancel', end);
+      fab.addEventListener('click', (e) => {
+        if (dragged) {
+          dragged = false;
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
+        void load().then((m) => m.toggleChat(root));
+      });
+    }
     document.addEventListener('click', (e) => {
       const t = (e.target as Element | null)?.closest?.('[data-open-tro-ly]');
       if (!t) return;

@@ -14,6 +14,7 @@
 
 .trl-fab {
   position: relative;
+  touch-action: none; /* kéo được bằng ngón tay mà trang không cuộn theo */
   display: grid;
   place-items: center;
   width: 56px;
@@ -28,6 +29,11 @@
 }
 .trl-fab:hover {
   transform: translateY(-2px);
+}
+.trl.is-dragging .trl-fab {
+  cursor: grabbing;
+  transform: scale(1.06);
+  transition: none;
 }
 .trl-fab:focus-visible {
   outline: 3px solid var(--green);
@@ -71,6 +77,20 @@
 }
 .trl-panel[hidden] {
   display: none;
+}
+/* Nút đã kéo sang nửa trái / nửa trên màn hình: khung chat mở về phía còn chỗ (máy tính; điện thoại khung đã gần toàn màn hình). */
+@media (min-width: 601px) {
+  .trl.trl--left .trl-panel {
+    right: auto;
+    left: 0;
+  }
+  .trl.trl--top .trl-panel {
+    bottom: auto;
+    top: calc(56px + 12px);
+  }
+  .trl.is-moved .trl-panel {
+    height: min(580px, var(--trl-room, 580px));
+  }
 }
 
 .trl-head {
@@ -355,6 +375,13 @@
 @media (max-width: 600px) {
   .trl {
     --trl-gap: 12px;
+  }
+  /* Khung chat gần toàn màn hình: lúc mở, nút về chỗ mặc định (góc dưới phải) để không đè lên khung; đóng lại thì về chỗ đã kéo. */
+  .trl.is-open.is-moved {
+    left: auto !important;
+    top: auto !important;
+    right: max(var(--trl-gap), env(safe-area-inset-right, 0px)) !important;
+    bottom: var(--trl-bottom) !important;
   }
   .trl-panel {
     position: fixed;
