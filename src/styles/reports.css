@@ -590,3 +590,60 @@ dialog.at-dialog {
   font-size: 0.72rem;
   font-weight: 700;
 }
+
+/* Hàng nút chọn tháng ở danh sách báo cáo (#bao-cao-ads) */
+.rpt-months {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-bottom: 0.25rem;
+}
+.rpt-months[hidden] {
+  display: none;
+}
+.rpt-month-btn {
+  flex: none;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+.rpt-month-btn:hover {
+  border-color: var(--violet-ink, #a58cff);
+  color: var(--text);
+}
+.rpt-month-btn[aria-pressed='true'] {
+  background: var(--violet, #7c5cff);
+  border-color: var(--violet, #7c5cff);
+  color: #fff;
+}
+.rpt-month-btn:focus-visible {
+  outline: 2px solid var(--violet-ink, #a58cff);
+  outline-offset: 2px;
+}
+.rpt-months + .rpt-cards {
+  margin-top: 0.75rem;
+}
+.rpt-card.is-empty {
+  opacity: 0.75;
+}
+/* Màn hẹp: số tiền dài không bị bẻ dòng giữa chừng → 2 cột, mục thứ ba xuống dòng */
+@media (max-width: 430px) {
+  .rpt-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 0.7rem;
+  }
+  .rpt-fact dd {
+    overflow-wrap: normal;
+  }
+}

@@ -66,6 +66,10 @@ const T = {
     fit: "Vừa màn hình",
     hint: "Chụm 2 ngón để phóng to, kéo để xem",
     tabs: "Các tài khoản quảng cáo",
+    pickMonth: "Chọn tháng xem báo cáo",
+    endBalance: "Số dư cuối tháng",
+    monthTopup: (m: string) => `Tổng nạp tháng ${m}`,
+    monthData: "Tổng data",
   },
   en: {
     balance: "Balance",
@@ -110,6 +114,10 @@ const T = {
     fit: "Fit",
     hint: "Pinch to zoom, drag to scroll",
     tabs: "Ad accounts",
+    pickMonth: "Choose a month",
+    endBalance: "Month-end balance",
+    monthTopup: (m: string) => `Total topped up ${m}`,
+    monthData: "Total leads",
   },
 }[lang];
 
@@ -123,6 +131,8 @@ const num = (n: number) =>
   new Intl.NumberFormat(lang === "en" ? "en-US" : "vi-VN").format(n);
 
 let month = "";
+/** Tháng đang xem ở trang danh sách ("" = tháng mới nhất, số liệu trực tiếp) */
+let listMonth = "";
 
 const fact = (label: string, value: string, cls = "") =>
   h(
@@ -133,7 +143,60 @@ const fact = (label: string, value: string, cls = "") =>
   );
 
 
+/** Thẻ một TKQC cho tháng đã qua: số liệu chốt của tab tháng đó. */
+const pastCard = (a: AdAccount, m: string) => {
+  const r = state.adReports.find((x) => x.actId === a.id && x.month === m);
+  const head = h(
+    "div",
+    { class: "rpt-card-head" },
+    h("span", { class: "icon-tile tone-violet", "aria-hidden": "true" }, icon("chart")),
+    h(
+      "div",
+      { class: "rpt-card-name" },
+      h("strong", { text: a.label || a.accountName }),
+      h("span", { text: a.label ? a.accountName : T.service[a.service] }),
+    ),
+  );
+  if (!r)
+    return h(
+      "li",
+      {},
+      h("div", { class: "rpt-card is-empty" }, head, h("p", { class: "muted small", text: T.noReport })),
+    );
+  const link = h(
+    "a",
+    { class: "rpt-card", href: "#", "data-glow": true },
+    head,
+    h(
+      "p",
+      { class: "rpt-card-balance" },
+      h("small", { text: T.endBalance }),
+      h("strong", { text: money(r.totals.balance) }),
+    ),
+    h(
+      "dl",
+      { class: "rpt-facts" },
+      fact(T.monthSpend(monthLabel(m)), money(r.totals.spend)),
+      fact(T.monthTopup(monthLabel(m)), money(r.totals.topup)),
+      fact(T.monthData, num(r.totals.data)),
+    ),
+    h(
+      "p",
+      { class: "rpt-card-foot" },
+      h("span", { text: r.updatedAt ? `${T.updated} ${when(r.updatedAt)}` : "" }),
+      h("span", { class: "stat-sub" }, T.open, icon("arrow")),
+    ),
+  );
+  link.addEventListener("click", (e) => {
+    e.preventDefault();
+    month = m;
+    go("ads", a.id);
+  });
+  return h("li", {}, link);
+};
+
 const accountCard = (a: AdAccount) => {
+  if (listMonth && listMonth !== a.latest?.month) return pastCard(a, listMonth);
   const l = a.latest;
   const link = h(
     "a",
@@ -190,11 +253,48 @@ const accountCard = (a: AdAccount) => {
   return h("li", {}, link);
 };
 
+/** Hàng nút chọn tháng phía trên các thẻ (chỉ hiện khi có từ 2 tháng báo cáo trở lên). */
+const monthBar = document.createElement("div");
+monthBar.className = "rpt-months";
+monthBar.setAttribute("role", "group");
+monthBar.setAttribute("aria-label", T.pickMonth);
+cards.before(monthBar);
+
+const renderMonths = () => {
+  const ids = new Set(state.adAccounts.map((a) => a.id));
+  const months = [
+    ...new Set([
+      ...state.adReports.filter((r) => ids.has(r.actId)).map((r) => r.month),
+      ...state.adAccounts.map((a) => a.latest?.month ?? ""),
+    ]),
+  ]
+    .filter((m) => /^\d{4}-\d{2}$/.test(m))
+    .sort((a, b) => b.localeCompare(a));
+  if (listMonth && !months.includes(listMonth)) listMonth = "";
+  monthBar.hidden = months.length < 2;
+  const cur = listMonth || months[0];
+  monthBar.replaceChildren(
+    ...months.map((m) =>
+      h("button", {
+        type: "button",
+        class: "rpt-month-btn",
+        "aria-pressed": m === cur ? "true" : "false",
+        text: `${T.month} ${my(m)}`,
+        onclick: () => {
+          listMonth = m === months[0] ? "" : m;
+          renderList();
+        },
+      }),
+    ),
+  );
+};
+
 const renderList = () => {
   listView.hidden = false;
   reportView.hidden = true;
   if (!isLoaded("adAccounts")) return;
   empty.hidden = state.adAccounts.length > 0;
+  renderMonths();
   cards.replaceChildren(...state.adAccounts.map(accountCard));
 };
 
