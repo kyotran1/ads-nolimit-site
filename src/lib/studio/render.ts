@@ -1119,8 +1119,8 @@ function manageClips(st: Stage, t: number, signal?: AbortSignal) {
   });
 }
 
-/** Giới hạn tổng byte clip tải sẵn ở đường MediaRecorder (Blob nằm ngoài heap JS; clip Pexels ~720p vài MB/clip). */
-const PREFETCH_CLIP_BYTES = 400 * 1024 * 1024;
+/** Giới hạn tổng byte clip tải sẵn ở đường MediaRecorder (Blob nằm ngoài heap JS; clip Pexels ~720p vài MB/clip). 200 MB: iPhone giữ Blob trong RAM, 400 MB dễ bị Safari đóng thẻ. */
+const PREFETCH_CLIP_BYTES = 200 * 1024 * 1024;
 
 /**
  * Đường MediaRecorder ghi theo THỜI GIAN THỰC, không chờ được mạng: tải sẵn byte của MỌI clip trước khi bắt đầu ghi

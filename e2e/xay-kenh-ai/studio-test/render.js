@@ -1643,7 +1643,7 @@ function Dr(e, t, n) {
 		i.kind === "video" && (t > e.spans[a].end + yn ? (i.ready || i.url || i.loading || i.blob) && Er(i) : a >= r && a <= r + 2 && !i.ready && !i.failed && !i.loading && Tr(i, n).catch(() => {}));
 	});
 }
-var Or = 419430400;
+var Or = 209715200;
 async function kr(e, t, n) {
 	let r = 0;
 	await fr(e.media.filter((e) => e.kind === "video" && !e.failed && !e.blob), 3, async (e) => {
