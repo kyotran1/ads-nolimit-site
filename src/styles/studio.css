@@ -1,0 +1,747 @@
+/* Xây kênh AI — mục tài khoản #xay-kenh-ai / #ai-studio (src/lib/account/studio.ts).
+   Dùng lại .panel, .field, .btn, .locked-view, .auth-alert, .spinner có sẵn; chỉ thêm phần riêng của 5 bước.
+   Màu chỉ lấy từ biến của global.css (tối + sáng). Không tràn ngang ở 390px. */
+
+.xk {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.xk-root {
+  min-width: 0;
+}
+
+/* ---------- Đầu mục: lượt còn lại + làm video mới ---------- */
+.xk-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.xk-quota {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  min-height: 2rem;
+  padding: 0.2rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgb(var(--ov) / 0.04);
+  color: var(--text-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.xk-quota:empty {
+  display: none;
+}
+.xk-quota svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--green-ink);
+}
+.xk-quota[data-low='low'] svg,
+.xk-quota[data-low='zero'] svg {
+  color: var(--sun-ink);
+}
+.xk-quota[data-low='zero'] {
+  color: var(--text);
+  border-color: rgb(238 214 90 / 0.5);
+}
+
+/* ---------- Thanh bước ---------- */
+.xk-stepnav {
+  min-width: 0;
+}
+.xk-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+.xk-step {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: rgb(var(--ov) / 0.02);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.xk-step:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+.xk-step:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.xk-step.is-current {
+  border-color: rgb(0 216 120 / 0.6);
+  background: rgb(0 216 120 / 0.1);
+  color: var(--text);
+}
+.xk-step-num {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.xk-step-num svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.xk-step.is-current .xk-step-num {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--on-green);
+}
+.xk-step.is-done .xk-step-num {
+  color: var(--green-ink);
+  border-color: rgb(0 216 120 / 0.5);
+}
+.xk-step-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+/* Điện thoại: 5 ô số tròn, chỉ hiện chữ của bước đang làm */
+@media (max-width: 767.98px) {
+  .xk-steps {
+    grid-template-columns: repeat(5, auto);
+    justify-content: space-between;
+  }
+  .xk-step {
+    width: auto;
+    min-width: 48px;
+    justify-content: center;
+    padding: 0.4rem;
+  }
+  .xk-step:not(.is-current) .xk-step-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .xk-step.is-current {
+    padding-right: 0.75rem;
+  }
+}
+@media (max-width: 380px) {
+  .xk-step.is-current .xk-step-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* ---------- Ô thông báo ---------- */
+.xk-alert p {
+  margin: 0;
+}
+.xk-alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+/* ---------- Khung một bước ---------- */
+.xk-stage {
+  min-width: 0;
+}
+.xk-panel {
+  display: grid;
+  gap: 1.1rem;
+  min-width: 0;
+}
+.xk-head {
+  display: grid;
+  gap: 0.25rem;
+}
+.xk-head p {
+  margin: 0;
+}
+.xk-kicker {
+  color: var(--green-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.xk-title {
+  font-size: var(--step-2, 1.35rem);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.xk-title:focus {
+  outline: none;
+}
+.xk-title:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.xk-form {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.xk-field {
+  min-width: 0;
+}
+.xk-hint {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.xk-hint svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--green-ink);
+}
+.xk-hint--err {
+  color: var(--text-2);
+}
+.xk-count {
+  margin: 0;
+  justify-self: end;
+  color: var(--text-3);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.xk-count.is-full {
+  color: var(--sun-ink);
+}
+.xk-row2 {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 640px) {
+  .xk-row2 {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+.xk-note {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+.xk-note--warn {
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--r-md);
+  border: 1px solid rgb(238 214 90 / 0.45);
+  background: rgb(238 214 90 / 0.08);
+  color: var(--text);
+}
+.xk-notes {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.25rem;
+  color: var(--text-2);
+  font-size: 0.9375rem;
+}
+.xk-notes .xk-stub {
+  color: var(--sun-ink);
+  font-weight: 600;
+}
+.xk-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding-top: 0.25rem;
+}
+.xk-nav .btn-primary,
+.xk-nav #xk-render {
+  margin-left: auto;
+}
+@media (max-width: 479.98px) {
+  .xk-nav > .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+    margin-left: 0;
+  }
+}
+
+/* Ô chọn (kiểu video, độ dài): radio thật, nhìn như viên thuốc */
+.xk-choices {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.xk-choices legend {
+  padding: 0;
+  margin-bottom: 0.45rem;
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+.xk-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.xk-opt {
+  position: relative;
+  display: inline-flex;
+}
+.xk-opt input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.xk-opt span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.4rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--text-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.xk-opt:hover span {
+  color: var(--text);
+  border-color: var(--text-3);
+}
+.xk-opt input:checked + span {
+  color: var(--text-hi);
+  border-color: rgb(0 216 120 / 0.7);
+  background: rgb(0 216 120 / 0.14);
+}
+.xk-opt input:focus-visible + span {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.xk-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.xk-check input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--green);
+}
+.xk-check input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* ---------- Bước 2: cảnh ---------- */
+.xk-scenes,
+.xk-mcards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+}
+.xk-scene,
+.xk-mcard {
+  min-width: 0;
+  padding: 0.9rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--surface-2, rgb(var(--ov) / 0.03));
+  display: grid;
+  gap: 0.75rem;
+}
+.xk-scene-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.xk-scene-title {
+  font-size: 1rem;
+  margin: 0;
+}
+.xk-scene-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.xk-icon-btn {
+  gap: 0.3rem;
+  min-height: 40px;
+  padding-inline: 0.65rem;
+}
+.xk-icon-btn svg {
+  width: 1rem;
+  height: 1rem;
+}
+.xk-up {
+  transform: rotate(180deg);
+}
+.xk-del:not(:disabled):hover {
+  border-color: rgb(255 120 120 / 0.6);
+}
+@media (max-width: 379.98px) {
+  .xk-tool-text {
+    display: none;
+  }
+}
+.xk-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* ---------- Bước 3: hình & giọng ---------- */
+.xk-voicebox {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.9rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+}
+.xk-voice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.xk-audio {
+  width: 100%;
+  max-width: 28rem;
+}
+.xk-mcard {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 640px) {
+  .xk-mcard {
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.xk-mcard-side {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+}
+.xk-mcard-main {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.xk-scene-text {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+.xk-preview {
+  position: relative;
+  width: 7.5rem;
+  aspect-ratio: 9 / 16;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  background: rgb(var(--ov) / 0.05);
+}
+@media (min-width: 640px) {
+  .xk-preview {
+    width: 9.5rem;
+  }
+}
+.xk-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.xk-preview--empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem;
+  color: var(--text-3);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+.xk-preview--empty svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.xk-badge {
+  position: absolute;
+  left: 0.35rem;
+  bottom: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.7);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.xk-badge svg {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+.xk-credit {
+  margin: 0;
+  max-width: 9.5rem;
+  color: var(--text-3);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.xk-credit a {
+  font-size: inherit;
+}
+.xk-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.xk-search input,
+.xk-search select {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: rgb(var(--scrim) / 0.8);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+}
+.xk-search input:focus-visible,
+.xk-search select:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+@media (max-width: 479.98px) {
+  .xk-search {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .xk-search input {
+    grid-column: 1 / -1;
+  }
+}
+.xk-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr));
+  gap: 0.45rem;
+  min-width: 0;
+}
+.xk-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  padding: 0;
+  border-radius: var(--r-sm);
+  border: 2px solid transparent;
+  background: rgb(var(--ov) / 0.05);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+.xk-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.xk-thumb:hover {
+  border-color: var(--line-strong);
+}
+.xk-thumb[aria-pressed='true'] {
+  border-color: var(--green);
+}
+.xk-thumb:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.xk-thumb-on,
+.xk-thumb-kind {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 999px;
+}
+.xk-thumb-on {
+  top: 0.25rem;
+  right: 0.25rem;
+  background: var(--green);
+  color: var(--on-green);
+}
+.xk-thumb-kind {
+  left: 0.25rem;
+  bottom: 0.25rem;
+  background: rgb(0 0 0 / 0.7);
+  color: #fff;
+}
+.xk-thumb-on svg,
+.xk-thumb-kind svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+.xk-mcard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.xk-mcard-actions:empty {
+  display: none;
+}
+
+/* ---------- Bước 4: dựng ---------- */
+.xk-progress {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.9rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+}
+.xk-progress p {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.xk-progress progress {
+  width: 100%;
+  height: 0.65rem;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgb(var(--ov) / 0.1);
+  accent-color: var(--green);
+}
+.xk-progress progress::-webkit-progress-bar {
+  background: rgb(var(--ov) / 0.1);
+}
+.xk-progress progress::-webkit-progress-value {
+  background: var(--grad);
+}
+.xk-progress progress::-moz-progress-bar {
+  background: var(--grad);
+}
+.xk-progress .btn {
+  justify-self: start;
+}
+.xk-result {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+@media (min-width: 640px) {
+  .xk-result {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+}
+.xk-video {
+  width: 100%;
+  max-width: 15rem;
+  aspect-ratio: 9 / 16;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-strong);
+  background: #000;
+}
+.xk-result-side {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+
+/* ---------- Bước 5: đăng ---------- */
+.xk-post-dl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.xk-copy {
+  justify-self: start;
+}
+.xk-platforms {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.5rem;
+}
+.xk-platform {
+  width: 100%;
+  justify-content: flex-start;
+}
+.xk-platform .xk-ext {
+  margin-left: auto;
+  width: 0.95rem;
+  height: 0.95rem;
+  color: var(--text-3);
+}
+
+/* ---------- Đang chuẩn bị ---------- */
+.xk-prep .locked-tag svg {
+  color: var(--teal-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xk-step,
+  .xk-opt span,
+  .xk-thumb {
+    transition: none;
+  }
+}

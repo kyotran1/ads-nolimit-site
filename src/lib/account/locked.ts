@@ -2,7 +2,7 @@
  * Mục chưa được cấp (V4.2): Báo cáo quảng cáo, Khóa học, Key & máy, Hướng dẫn vẫn nằm trên menu (có biểu tượng khóa);
  * mở ra thấy giới thiệu ngắn + nút liên hệ để mở, thay vì trang trống. Mục mở khi chủ cấp quyền (customerServices.access)
  * HOẶC đã có dữ liệu thật (TKQC gắn, khóa học đã mua, key đã cấp) — xem isOpen() trong ../customer/services.
- * Phần mềm xây kênh (12/12/2026): KHÔNG theo customerServices — chỉ mở khi có ≥ 1 key product 'xay-kenh' đang hoạt động.
+ * Phần mềm xây kênh (12/12/2026) và Xây kênh AI (14/12/2026): KHÔNG theo customerServices — chỉ mở khi có ≥ 1 key product 'xay-kenh' đang hoạt động.
  *
  * main.ts chỉ gọi hai chỗ: gate(section, view) trong show() và initLocks(reshow) lúc khởi động.
  */
@@ -18,8 +18,10 @@ import { autoFacts, ensure, errors, isLoaded, isLoading, on, state } from './sto
 
 // Khóa học KHÔNG khóa: khách phải xem được danh mục để tự mua/mở khóa (như V4.1); bài học vẫn theo courseAccess.
 const LOCKABLE: readonly AccessKey[] = ['ads', 'keys', 'guides'];
-type LockId = AccessKey | 'channel';
-const isLockable = (id: SectionId): id is LockId => id === 'channel' || (LOCKABLE as readonly string[]).includes(id);
+type LockId = AccessKey | 'channel' | 'studio';
+/** Mục mở theo key Xây kênh (không theo customerServices). */
+const byChannelKey = (id: LockId): id is 'channel' | 'studio' => id === 'channel' || id === 'studio';
+const isLockable = (id: SectionId): id is LockId => id === 'channel' || id === 'studio' || (LOCKABLE as readonly string[]).includes(id);
 
 const T = {
   vi: {
@@ -45,6 +47,11 @@ const T = {
       title: 'Phần mềm xây kênh',
       text: 'Theo dõi phần mềm xây kênh: các kênh, lịch bài, trạng thái từng bài và đường dẫn bài đã đăng. Phần mềm hiện đang chạy nội bộ cho Trang ADS-Nolimit, chưa mở cho khách tự nối Trang của mình. Mục này mở khi bạn được cấp key Xây kênh.',
       icon: 'ads',
+    },
+    studio: {
+      title: 'Xây kênh AI',
+      text: 'Gõ chủ đề, AI viết kịch bản, lấy hình và giọng đọc, dựng video dọc ngay trong trình duyệt để bạn đăng lên TikTok, YouTube, Facebook, Instagram, Threads. Mục này mở khi bạn được cấp key Xây kênh.',
+      icon: 'play',
     },
     channelMore: 'Tìm hiểu phần mềm',
     guides: {
@@ -77,6 +84,11 @@ const T = {
       text: 'Track the Channel Builder software: the channels, post schedule, the status of each post and links to published posts. The software currently runs in-house for the ADS-Nolimit Page and is not yet open for customers to connect their own Page. Opens once you are issued a Channel Builder key.',
       icon: 'ads',
     },
+    studio: {
+      title: 'AI Channel Studio',
+      text: 'Type a topic and AI writes the script, picks images and a voice, then builds a vertical video right in your browser for you to post on TikTok, YouTube, Facebook, Instagram and Threads. Opens once you are issued a Channel Builder key.',
+      icon: 'play',
+    },
     channelMore: 'About the software',
     guides: {
       title: 'User guides',
@@ -92,7 +104,7 @@ const READY = ['customerServices', 'adAccounts', 'access', 'keys'] as const;
 const done = (k: (typeof READY)[number]) => isLoaded(k) || errors.has(k);
 const ready = () => READY.every(done);
 const anyError = () => READY.some((k) => errors.has(k));
-const locked = (id: LockId) => (id === 'channel' ? channelKeys(state.keys).length === 0 : !isOpen(id, state.customerServices, autoFacts()));
+const locked = (id: LockId) => (byChannelKey(id) ? channelKeys(state.keys).length === 0 : !isOpen(id, state.customerServices, autoFacts()));
 
 /** Nội dung thay cho mục bị khóa. */
 export const lockedView = (id: LockId): HTMLElement => {
