@@ -4,6 +4,7 @@
 //                                  (resource.data.uid == auth.uid), quản trị viên đọc hết; web (kể cả quản trị) không ghi.
 //   aiStudioBudget/{YYYY-MM}       Ngân sách API tháng. Chỉ quản trị viên đọc; không ai ghi từ web.
 //   keys/{kid}.aiQuota / aiImageQuota  Hạn mức (số nguyên 0–10000, tùy chọn): chỉ quản trị viên sửa; không mở thêm quyền nào khác.
+//   keys/{kid}.aiCostVnd               Trần chi phí đồng/tháng (số nguyên 0–5.000.000, tùy chọn): chỉ quản trị viên sửa.
 //
 // Hợp đồng: docs/superpowers/plans/2026-12-14-xay-kenh-ai-web.md, mục "Firestore".
 // Chạy: cd firebase && npm test (Firebase Emulator, dự án giả "demo-ads-nolimit", không chạm dữ liệu thật).
@@ -55,7 +56,7 @@ beforeEach(async () => {
     await setDoc(doc(db, `aiStudioUsage/bob_${M}`), usage('bob', { videos: 9 }));
     await setDoc(doc(db, `aiStudioBudget/${M}`), { month: M, spentVnd: 12345, capVnd: 500000, updatedAt: T0 });
     await setDoc(doc(db, `keys/${K_ALICE}`), keyData(K_ALICE));
-    await setDoc(doc(db, `keys/${K_ALICE_Q}`), keyData(K_ALICE_Q, { aiQuota: 50, aiImageQuota: 100 }));
+    await setDoc(doc(db, `keys/${K_ALICE_Q}`), keyData(K_ALICE_Q, { aiQuota: 50, aiImageQuota: 100, aiCostVnd: 80000 }));
   });
 });
 
@@ -163,6 +164,21 @@ describe('keys/{kid}.aiQuota / aiImageQuota — hạn mức Xây kênh AI', () =
   });
   test('17. cấp key mới kèm aiQuota: bị chặn như trước (luật tạo key không đổi)', async () => {
     await assertFails(setDoc(doc(as(OWNER), 'keys/AINO-XKCC-CCCC-4444'), { ...keyData('AINO-XKCC-CCCC-4444'), createdAt: serverTimestamp(), updatedAt: serverTimestamp(), aiQuota: 10 }));
+  });
+  test('19. quản trị viên đặt / xóa aiCostVnd (số nguyên 0–5.000.000)', async () => {
+    await assertSucceeds(upd(OWNER, K_ALICE, { aiCostVnd: 0 }));
+    await assertSucceeds(upd(OWNER, K_ALICE, { aiCostVnd: 5000000 }));
+    assert.equal((await peek(`keys/${K_ALICE}`)).aiCostVnd, 5000000);
+    await assertSucceeds(upd(OWNER, K_ALICE, { aiCostVnd: deleteField() }));
+    assert.equal('aiCostVnd' in (await peek(`keys/${K_ALICE}`)), false);
+  });
+  test('20. aiCostVnd sai bị chặn: âm, > 5.000.000, số lẻ, chuỗi, null', async () => {
+    for (const bad of [-1, 5000001, 10.5, '40000', null]) await assertFails(upd(OWNER, K_ALICE, { aiCostVnd: bad }));
+  });
+  test('21. khách KHÔNG tự sửa aiCostVnd', async () => {
+    await assertFails(upd(ALICE, K_ALICE, { aiCostVnd: 5000000 }));
+    await assertFails(upd(ALICE, K_ALICE_Q, { aiCostVnd: deleteField() }));
+    assert.equal((await peek(`keys/${K_ALICE_Q}`)).aiCostVnd, 80000);
   });
   test('18. sửa trường cũ (gói, trạng thái) trên key đã có hạn mức vẫn được', async () => {
     await assertSucceeds(upd(OWNER, K_ALICE_Q, { plan: 'Xây kênh Pro', status: 'revoked' }));

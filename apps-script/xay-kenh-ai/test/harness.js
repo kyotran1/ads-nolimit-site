@@ -105,7 +105,7 @@ const S = (v) => ({ stringValue: v });
 const I = (v) => ({ integerValue: String(v) });
 
 /** Du lieu key nhu ops.issueKey ghi (dang REST). */
-export function keyFields({ uid = 'alice', product = 'xay-kenh', status = 'active', aiQuota, aiImageQuota, expiresAt } = {}) {
+export function keyFields({ uid = 'alice', product = 'xay-kenh', status = 'active', aiQuota, aiImageQuota, aiCostVnd, expiresAt } = {}) {
   const f = {
     uid: S(uid),
     email: S(uid + '@example.com'),
@@ -121,6 +121,7 @@ export function keyFields({ uid = 'alice', product = 'xay-kenh', status = 'activ
   if (product !== null) f.product = S(product);
   if (aiQuota !== undefined) f.aiQuota = I(aiQuota);
   if (aiImageQuota !== undefined) f.aiImageQuota = I(aiImageQuota);
+  if (aiCostVnd !== undefined) f.aiCostVnd = I(aiCostVnd);
   if (expiresAt !== undefined) f.expiresAt = { timestampValue: new Date(expiresAt).toISOString() };
   return f;
 }

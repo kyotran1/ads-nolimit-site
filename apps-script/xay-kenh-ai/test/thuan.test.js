@@ -227,10 +227,10 @@ describe('cong tru ngan sach / han muc', () => {
     assert.equal(G.pickKey([k({ status: S('revoked') })], 'a', now), null);
     assert.equal(G.pickKey([k({ expiresAt: { timestampValue: new Date(now - 1000).toISOString() } })], 'a', now), null);
     assert.equal(G.pickKey([k({ expiresAt: { stringValue: 'mai' } })], 'a', now), null);
-    assert.deepEqual(plain(G.pickKey([k({ expiresAt: { timestampValue: new Date(now + 1000).toISOString() } })], 'a', now)), { quota: 30, imageQuota: 60 });
-    assert.deepEqual(plain(G.pickKey([k({ aiQuota: { integerValue: '5' } }), k({ aiImageQuota: { integerValue: '200' } }), k({ status: S('revoked'), aiQuota: { integerValue: '999' } })], 'a', now)), { quota: 30, imageQuota: 200 });
-    assert.deepEqual(plain(G.pickKey([k({ aiQuota: { integerValue: '99999' }, aiImageQuota: { doubleValue: 7.9 } })], 'a', now)), { quota: 10000, imageQuota: 7 });
-    assert.deepEqual(plain(G.pickKey([k({ aiQuota: { integerValue: '-3' } })], 'a', now)), { quota: 0, imageQuota: 60 });
+    assert.deepEqual(plain(G.pickKey([k({ expiresAt: { timestampValue: new Date(now + 1000).toISOString() } })], 'a', now)), { quota: 30, imageQuota: 20, costVnd: null });
+    assert.deepEqual(plain(G.pickKey([k({ aiQuota: { integerValue: '5' } }), k({ aiImageQuota: { integerValue: '200' } }), k({ status: S('revoked'), aiQuota: { integerValue: '999' } })], 'a', now)), { quota: 30, imageQuota: 200, costVnd: null });
+    assert.deepEqual(plain(G.pickKey([k({ aiQuota: { integerValue: '99999' }, aiImageQuota: { doubleValue: 7.9 } })], 'a', now)), { quota: 10000, imageQuota: 7, costVnd: null });
+    assert.deepEqual(plain(G.pickKey([k({ aiQuota: { integerValue: '-3' } })], 'a', now)), { quota: 0, imageQuota: 20, costVnd: null });
   });
   test('scrub che khoa', () => {
     const s = G.scrub('loi sk-ant-api03-XYZ va https://x.com/a?key=AIzaSyABCDEFGHIJKLMNOPQRSTUVWX&q=1 PEXELSBIMAT123 Bearer abc.def', ['PEXELSBIMAT123']);

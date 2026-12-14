@@ -95,7 +95,7 @@ describe('kiem key', () => {
     assert.deepEqual(r, {
       ok: true,
       quota: { month: '2026-12', used: 2, limit: 50 },
-      images: { used: 1, limit: 60 }, // key 1 khong ghi aiImageQuota = mac dinh 60 > 10
+      images: { used: 1, limit: 20 }, // key 1 khong ghi aiImageQuota = mac dinh 20 > 10
       ttsChars: { used: 300, limit: 300000 },
       ready: { script: true, tts: false, stock: true, aiImage: false },
     });
@@ -367,6 +367,7 @@ describe('anh AI (Gemini API)', () => {
   });
   test('IMAGE_MODEL tu thuoc tinh; ten la (chen duong dan) bi bo qua', () => {
     const env = ready();
+    env.giveKey('AINO-AAAA-AAAA-2222', { uid: 'alice', aiCostVnd: 300000 }); // tran giu cho cua pro ~102.000d > 40.000d mac dinh
     env.props.set('IMAGE_MODEL', 'gemini-3-pro-image');
     env.post({ action: 'aiImage', idToken: A, prompt: 'x' });
     env.props.set('IMAGE_MODEL', '../../v1/evil?x=');

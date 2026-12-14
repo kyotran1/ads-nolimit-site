@@ -21,7 +21,8 @@ rules_version = '2';
 //   guides/{id}          Hướng dẫn sử dụng (khách đã đăng nhập đọc bài đã đăng).
 //   keys/{key}           Key bản quyền (quản trị viên cấp, khách chỉ đọc). product: 'ai-office' | 'xay-kenh'
 //                        (tùy chọn; không có = 'ai-office', key cũ); không ai đổi được product sau khi cấp.
-//                        aiQuota / aiImageQuota (tùy chọn, số nguyên 0–10000): hạn mức Xây kênh AI, quản trị viên sửa.
+//                        aiQuota / aiImageQuota (tùy chọn, số nguyên 0–10000), aiCostVnd (tùy chọn, 0–5.000.000đ):
+//                        hạn mức Xây kênh AI, chỉ quản trị viên sửa.
 //   channelBoards/{key}  Bảng điều khiển phần mềm xây kênh: CHỈ trạm (Apps Script, vượt luật) ghi;
 //                        chủ bảng (uid) và quản trị viên đọc; web (kể cả quản trị) không ghi được.
 //   aiStudioUsage/{uid}_{YYYY-MM}  Lượt Xây kênh AI trong tháng: CHỈ trạm Xây kênh AI ghi; khách đọc của mình, quản trị đọc hết.
@@ -708,11 +709,18 @@ service cloud.firestore {
       return !(f in d) || (d[f] is int && d[f] >= 0 && d[f] <= 10000);
     }
 
+    // aiCostVnd: trần chi phí API (đồng) mỗi tháng của key — tùy chọn, số nguyên 0–5.000.000. Không có = trạm dùng
+    // thuộc tính KEY_COST_VND hoặc 40.000đ.
+    function aiCostOk(d) {
+      return !('aiCostVnd' in d) || (d.aiCostVnd is int && d.aiCostVnd >= 0 && d.aiCostVnd <= 5000000);
+    }
+
     // 'product' KHÔNG nằm trong danh sách trường được sửa: không đổi / thêm / xóa được sản phẩm của key đã cấp.
     function validKeyUpdate() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plan', 'maxMachines', 'machines', 'status', 'note', 'updatedAt', 'aiQuota', 'aiImageQuota'])
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plan', 'maxMachines', 'machines', 'status', 'note', 'updatedAt', 'aiQuota', 'aiImageQuota', 'aiCostVnd'])
         && aiQuotaOk(request.resource.data, 'aiQuota')
         && aiQuotaOk(request.resource.data, 'aiImageQuota')
+        && aiCostOk(request.resource.data)
         && reqString(request.resource.data, 'plan', 1, 60)
         && request.resource.data.maxMachines is int
         && request.resource.data.maxMachines >= 1
