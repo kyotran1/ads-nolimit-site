@@ -354,3 +354,29 @@ describe('Q5 — BUDGET_VND / KEY_COST_VND: bo dau . , khoang trang; sai dinh da
     assert.equal(env.post({ action: 'tts', idToken: A, text: 'xin chao', voice: 'vi-VN-Wavenet-A' }).ok, true);
   });
 });
+
+describe('Nho — nhat ky khong lo tu khoa khach, Pexels tung nguoi, doGet kin', () => {
+  test('Nho.2 loi mang Pexels co URL chua tu khoa: tu khoa khong vao nhat ky', () => {
+    const env = ready();
+    env.pexels = (_p, _o, url) => ({ throw: 'Request failed for ' + url + ' returned code 500' });
+    env.post({ action: 'stock', idToken: A, query: 'thuoc giam can bi mat', kind: 'photo' });
+    const all = env.logs.join('\n');
+    assert.ok(env.logs.length > 0);
+    assert.ok(!/giam|bi%20mat|thuoc/.test(all), all);
+  });
+  test('Nho.3 Pexels moi nguoi toi da 40 lan goi / gio (tinh lan goi that, khong tinh lan lay tu bo nho)', () => {
+    const env = ready();
+    env.pexels = () => ({ status: 200, body: { photos: [] } });
+    for (let i = 0; i < 40; i++) {
+      env.now = T0 + i * 3500; // duoi 20/phut
+      assert.equal(env.post({ action: 'stock', idToken: A, query: 'q' + i, kind: 'photo' }).ok, true, 'lan ' + i);
+    }
+    assert.equal(env.post({ action: 'stock', idToken: A, query: 'q40', kind: 'photo' }).code, 'busy');
+    assert.equal(env.post({ action: 'stock', idToken: A, query: 'q1', kind: 'photo' }).ok, true, 'lay tu bo nho van duoc');
+    assert.equal(env.post({ action: 'stock', idToken: B, query: 'q40', kind: 'photo' }).ok, true, 'nguoi khac van duoc');
+  });
+  test('Nho.4 doGet cong khai chi tra ok', () => {
+    const env = makeEnv();
+    assert.deepEqual(JSON.parse(env.ctx.doGet().s), { ok: true });
+  });
+});

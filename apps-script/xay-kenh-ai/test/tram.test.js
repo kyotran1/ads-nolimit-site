@@ -267,10 +267,10 @@ describe('khoa API khong lot ra ngoai', () => {
     assert.equal(JSON.parse(raw).code, 'upstream');
     assert.deepEqual(leaked(env, [raw]), []);
   });
-  test('doGet chi bao co khoa hay khong', () => {
+  test('doGet cong khai chi tra ok (khong liet ke dich vu)', () => {
     const env = makeEnv();
     const raw = env.ctx.doGet().s;
-    assert.deepEqual(JSON.parse(raw), { ok: true, tram: 'xay-kenh-ai', v: 1, ready: { script: true, tts: true, stock: true, aiImage: true } });
+    assert.deepEqual(JSON.parse(raw), { ok: true });
     assert.deepEqual(leaked(env, [raw]), []);
   });
 });

@@ -126,6 +126,7 @@ var LIMITS = {
   ttsChunkBytes: 4500, // Google TTS: tối đa 5.000 byte / lần gọi (docs.cloud.google.com/text-to-speech/quotas)
   ttsCharsPerVideo: 6000, // trần ký tự TTS / tháng / key = aiQuota × số này (chống một người tiêu hết ngân sách chung)
   pexelsPerHour: 180, // Pexels mặc định 200 lần/giờ / khóa
+  pexelsPerUserHour: 40, // mỗi người tối đa 40 lần gọi Pexels thật / giờ (lấy từ bộ nhớ không tính)
   perPage: 15,
   lockWaitMs: 10000,
   settleWaitMs: 20000,
@@ -171,12 +172,9 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
-/** Thử nhanh sau khi triển khai: mở địa chỉ /exec → {"ok":true,"tram":"xay-kenh-ai","v":1,"ready":{...}} (không lộ khóa). */
+/** Thử nhanh sau khi triển khai: mở địa chỉ /exec → {"ok":true}. Không liệt kê dịch vụ (xem bằng kiemTraCaiDat). */
 function doGet() {
-  var d = realDeps_();
-  return ContentService.createTextOutput(JSON.stringify({ ok: true, tram: 'xay-kenh-ai', v: 1, ready: readyFlags_(d) })).setMimeType(
-    ContentService.MimeType.JSON
-  );
+  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
 }
 
 /** Chạy tay trong trình soạn thảo (nút Chạy) để cấp quyền và kiểm đọc được Firestore. Không ghi gì, không tốn tiền. */
@@ -384,7 +382,7 @@ function handleValid_(req, d) {
   if (req.action === 'status') return doStatus_(ctx, d);
   if (req.action === 'script') return doScript_(req, ctx, d);
   if (req.action === 'tts') return doTts_(req, ctx, d);
-  if (req.action === 'stock') return doStock_(req, d);
+  if (req.action === 'stock') return doStock_(req, ctx.uid, d);
   return doAiImage_(req, ctx, d);
 }
 
@@ -1183,14 +1181,16 @@ function concatBytes(list) {
 
 /* ---------- stock (Pexels) ---------- */
 
-function doStock_(req, d) {
+function doStock_(req, uid, d) {
   var apiKey = d.prop(SECRET_PROPS.stock);
   if (!apiKey) return fail_('off');
   var ck = 'stk:' + String(d.sha256(req.kind + '|' + req.query.toLowerCase() + '|' + req.page)).slice(0, 40);
   var hit = d.cache.get(ck);
   var cached = hit ? safeJson(hit) : null;
   if (Array.isArray(cached)) return { ok: true, items: cached };
-  if (!d.count('px:' + Math.floor(d.now() / 3600000), LIMITS.pexelsPerHour, 3700)) return fail_('busy');
+  var hour = Math.floor(d.now() / 3600000);
+  if (!d.count('pxu:' + uid + ':' + hour, LIMITS.pexelsPerUserHour, 3700)) return fail_('busy');
+  if (!d.count('px:' + hour, LIMITS.pexelsPerHour, 3700)) return fail_('busy');
   var url =
     (req.kind === 'video' ? 'https://api.pexels.com/videos/search' : 'https://api.pexels.com/v1/search') +
     '?query=' + encodeURIComponent(req.query) + '&orientation=portrait&per_page=' + LIMITS.perPage + '&page=' + req.page;
@@ -1393,6 +1393,7 @@ function scrub(s, secrets) {
     if (k && k.length >= 8) out = out.split(k).join('***');
   });
   return out
+    .replace(/(https?:\/\/[^\s?#"'<>]+)\?[^\s"'<>]*/gi, '$1?…') // bỏ phần truy vấn của URL (từ khóa khách, key=…)
     .replace(/sk-ant-[A-Za-z0-9_\-]+/g, '***')
     .replace(/AIza[0-9A-Za-z_\-]{20,}/g, '***')
     .replace(/([?&](?:key|api_key|apikey)=)[^&\s"']+/gi, '$1***')
