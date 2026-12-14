@@ -125,12 +125,12 @@ describe('loi nhac kich ban theo ngon ngu', () => {
     const vi = G.scriptSystemPrompt('vi');
     assert.equal(sys.split('\n').length, vi.split('\n').length);
   });
-  test('en: do dai 2,3–2,6 tu/giay (30 s 69–78, 60 s 138–156, 90 s 207–234 tu), so canh nhu tieng Viet', () => {
+  test('en: do dai 2,2–2,4 tu/giay (30 s 66–72, 60 s 132–144, 90 s 198–216 tu), so canh nhu tieng Viet', () => {
     const u = (lengthSec) => G.scriptUserPrompt({ topic: 'A', source: '', style: 'news', lengthSec, lang: 'en' });
-    assert.ok(u(30).includes('4–5 cảnh') && u(30).includes('69–78 từ tiếng Anh'), u(30));
-    assert.ok(u(60).includes('7–9 cảnh') && u(60).includes('138–156 từ tiếng Anh'), u(60));
-    assert.ok(u(90).includes('10–12 cảnh') && u(90).includes('207–234 từ tiếng Anh'), u(90));
-    assert.ok(u(60).includes('2,3–2,6 từ mỗi giây'));
+    assert.ok(u(30).includes('4–5 cảnh') && u(30).includes('66–72 từ tiếng Anh'), u(30));
+    assert.ok(u(60).includes('7–9 cảnh') && u(60).includes('132–144 từ tiếng Anh'), u(60));
+    assert.ok(u(90).includes('10–12 cảnh') && u(90).includes('198–216 từ tiếng Anh'), u(90));
+    assert.ok(u(60).includes('2,2–2,4 từ mỗi giây'));
     // vi khong doi
     assert.ok(G.scriptUserPrompt({ topic: 'A', source: '', style: 'news', lengthSec: 60 }).includes('150–180 từ (2,5–3 từ mỗi giây)'));
   });
@@ -159,7 +159,7 @@ describe('script tieng Anh qua doPost', () => {
     assert.equal(r.script.hook, EN.hook);
     const [c] = env.callsTo('https://api.anthropic.com');
     assert.equal(c.payload.system, G.scriptSystemPrompt('en'));
-    assert.ok(c.payload.messages[0].content.includes('138–156 từ tiếng Anh'));
+    assert.ok(c.payload.messages[0].content.includes('132–144 từ tiếng Anh'));
     assert.equal(env.fs.int(env.usage(), 'videos'), 1);
     assert.deepEqual(leaked(env, [raw]), []);
   });

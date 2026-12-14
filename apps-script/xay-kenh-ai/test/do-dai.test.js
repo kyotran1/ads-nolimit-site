@@ -29,14 +29,14 @@ const cost1 = Math.ceil(((1200 * 0.1 + 900 * 0.5) / 1e6) * 26000);
 const cost2 = Math.ceil(((2 * 1200 * 0.1 + 2 * 900 * 0.5) / 1e6) * 26000);
 
 describe('so tu toi da theo do dai + ngon ngu', () => {
-  test('scriptMaxWords: vi 90/180/270, en 78/156/234', () => {
+  test('scriptMaxWords: vi 90/180/270, en 72/144/216', () => {
     assert.deepEqual([30, 60, 90].map((l) => G.scriptMaxWords({ lengthSec: l, lang: 'vi' })), [90, 180, 270]);
     assert.deepEqual([30, 60, 90].map((l) => G.scriptMaxWords({ lengthSec: l })), [90, 180, 270]);
-    assert.deepEqual([30, 60, 90].map((l) => G.scriptMaxWords({ lengthSec: l, lang: 'en' })), [78, 156, 234]);
+    assert.deepEqual([30, 60, 90].map((l) => G.scriptMaxWords({ lengthSec: l, lang: 'en' })), [72, 144, 216]);
   });
   test('loi nhac noi ro TOI DA bao nhieu tu (ca hai ngon ngu)', () => {
     assert.ok(G.scriptUserPrompt({ topic: 'A', source: '', style: 'tips', lengthSec: 30 }).includes('TỐI ĐA 90 từ'));
-    assert.ok(G.scriptUserPrompt({ topic: 'A', source: '', style: 'tips', lengthSec: 90, lang: 'en' }).includes('TỐI ĐA 234 từ'));
+    assert.ok(G.scriptUserPrompt({ topic: 'A', source: '', style: 'tips', lengthSec: 90, lang: 'en' }).includes('TỐI ĐA 216 từ'));
   });
   test('spokenWords dem hook + canh + cta', () => {
     assert.equal(G.spokenWords(mk(4, 10)), 50);
@@ -109,7 +109,7 @@ describe('script qua doPost: kiem do dai', () => {
     assert.equal(cs.length, 2);
     assert.equal(cs[1].payload.messages[0].content, cs[0].payload.messages[0].content);
   });
-  test('tieng Anh: gioi han 78 tu (30 giay), vuot thi rut gon', () => {
+  test('tieng Anh: gioi han 72 tu (30 giay), vuot thi rut gon', () => {
     const env = ready();
     const out = [mk(5, 20, 'greens'), mk(4, 15, 'greens')]; // 110 -> 70 tu
     env.claude = () => ({ status: 200, body: claudeOk(out.shift()) });
@@ -117,7 +117,7 @@ describe('script qua doPost: kiem do dai', () => {
     assert.equal(r.ok, true);
     const cs = env.callsTo('https://api.anthropic.com');
     assert.equal(cs.length, 2);
-    assert.ok(cs[1].payload.messages[0].content.includes('TỐI ĐA 78 từ'));
+    assert.ok(cs[1].payload.messages[0].content.includes('TỐI ĐA 72 từ'));
     assert.equal(spoken(r.script), 70);
   });
   test('tran giu cho du cho lan goi rut gon (loi nhac dai nhat co the)', () => {

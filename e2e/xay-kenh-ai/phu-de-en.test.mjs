@@ -70,3 +70,16 @@ describe('phụ đề tiếng Việt không đổi', () => {
   ];
   for (const [t, want] of CASES) test(t.slice(0, 40), () => assert.deepEqual(splitPhrases(t, 7), want));
 });
+
+describe('tiếng Việt: "co." và "v.v." cuối câu vẫn là hết câu (kiểm độc lập 14/12)', () => {
+  test('"co." kết thúc câu', () => {
+    const p = splitPhrases('Khi trời lạnh, cơ bắp sẽ co. Hãy khởi động kỹ trước khi tập.', 7);
+    assert.ok(p.some((x) => x.endsWith('sẽ co.')), JSON.stringify(p));
+    assert.ok(p.some((x) => x.startsWith('Hãy')), JSON.stringify(p));
+  });
+  test('"v.v." kết thúc câu', () => {
+    const p = splitPhrases('Rau, thịt, cá v.v. Tất cả đều cần bảo quản lạnh.', 7);
+    assert.ok(p.some((x) => x.endsWith('v.v.')), JSON.stringify(p));
+    assert.ok(!p.some((x) => /v\.v\. Tất/.test(x)), JSON.stringify(p));
+  });
+});

@@ -62,8 +62,9 @@ const VOICE_GENDER: Record<string, 'f' | 'm'> = {
 const VOICE_RE = /^(vi-VN|en-US|en-GB)-[A-Za-z0-9-]{1,30}$/;
 const voiceLang = (v: string): VideoLang | null => (/^vi-VN-/.test(v) ? 'vi' : /^en-(US|GB)-/.test(v) ? 'en' : null);
 const defaultVoices = (l: VideoLang): readonly string[] => (l === 'en' ? VOICES_EN : VOICES);
-/** Nhịp đọc ước tính (từ/giây ở tốc độ 1×) cho dòng "Khoảng … giây đọc": tiếng Việt như trước; tiếng Anh giữa khoảng 2,3–2,6 của trạm. */
-const WORDS_PER_SEC: Record<VideoLang, number> = { vi: 2.8, en: 2.45 };
+/** Nhịp đọc THẬT ước tính (từ/giây ở tốc độ 1×) cho dòng "Khoảng … giây đọc": tiếng Việt đo thật 14/12 (165 từ / 48,9 giây
+ * ≈ 3,37); tiếng Anh theo tốc độ giọng Neural2 / WaveNet ~2,5–2,7 (chưa đo thật). */
+const WORDS_PER_SEC: Record<VideoLang, number> = { vi: 3.3, en: 2.6 };
 /** Nhãn AI cháy trên video (renderVideo.aiLabel) theo ngôn ngữ kịch bản. */
 const AI_LABEL: Record<VideoLang, string> = { vi: 'Nội dung tạo bằng AI', en: 'AI-generated content' };
 const RATES = [0.9, 1, 1.15] as const;

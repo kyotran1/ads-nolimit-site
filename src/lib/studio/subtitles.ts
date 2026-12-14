@@ -59,10 +59,11 @@ export function sceneTimings(texts: string[], total: number): TimeSpan[] {
 export const MAX_PHRASE_CHARS = 44;
 
 /** Từ viết tắt kết thúc bằng dấu chấm nhưng không phải hết câu (so chữ thường, bỏ dấu chấm cuối). */
-const ABBREV = new Set(['mr', 'mrs', 'ms', 'dr', 'prof', 'sr', 'jr', 'st', 'mt', 'vs', 'approx', 'dept', 'est', 'fig', 'inc', 'ltd', 'co', 'corp', 'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec']);
+const ABBREV = new Set(['mr', 'mrs', 'ms', 'dr', 'prof', 'sr', 'jr', 'st', 'mt', 'vs', 'approx', 'dept', 'est', 'fig', 'inc', 'ltd', 'corp', 'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec']);
 /** "U.S.", "e.g.", "i.e.", "a.m.", "A.I." — hai chữ cái trở lên, mỗi chữ kèm dấu chấm. */
 const INITIALS = /^(?:\p{L}\.){2,}$/u;
-const isAbbrev = (tail: string) => INITIALS.test(tail) || ABBREV.has(tail.replace(/^["'“‘(\[«]+/u, '').slice(0, -1).toLowerCase());
+// "co." (từ tiếng Việt) và "v.v." (vân vân) thường đứng cuối câu tiếng Việt → không coi là viết tắt (kiểm độc lập 14/12).
+const isAbbrev = (tail: string) => (INITIALS.test(tail) && tail.toLowerCase() !== 'v.v.') || ABBREV.has(tail.replace(/^["'“‘(\[«]+/u, '').slice(0, -1).toLowerCase());
 
 /** Tách câu/vế theo dấu câu, giữ dấu câu ở cuối vế. Trả về mảng vế, mỗi vế là mảng từ + cờ "hết câu". */
 function clauses(text: string): { words: string[]; sentenceEnd: boolean }[] {

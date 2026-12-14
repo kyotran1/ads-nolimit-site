@@ -141,14 +141,14 @@ var LENGTHS = {
 
 /**
  * Ngôn ngữ video (tham số `lang` của action script; không gửi = 'vi' để web cũ chạy như trước).
- * Tiếng Anh chọn 2,3–2,6 từ/giây (≈ 140–155 từ/phút): nhịp đọc thuyết minh tiếng Anh phổ biến khoảng 150 từ/phút;
- * giọng Neural2 / WaveNet ở tốc độ 1.0 đọc khoảng 2,5–2,7 từ/giây (ước tính, CHƯA đo bằng API thật). Lấy hơi dưới
- * tốc độ đó vì giữa câu / giữa cảnh có nghỉ, và từ tiếng Anh dài hơn âm tiết tiếng Việt — để video không vượt độ dài
- * đã chọn. Số từ = độ dài × 2,3 … độ dài × 2,6 (30 giây 69–78, 60 giây 138–156, 90 giây 207–234 từ).
+ * Tiếng Anh chọn 2,2–2,4 từ/giây (≈ 130–145 từ/phút): giọng Neural2 / WaveNet ở tốc độ 1.0 đọc khoảng 2,5–2,7 từ/giây
+ * (ước tính, CHƯA đo bằng API thật). Lấy dưới tốc độ đó để cả khi model vượt mức tối đa 15 % (LENGTH_TOLERANCE) video vẫn
+ * chỉ dài hơn lựa chọn ~6 % (kiểm độc lập 14/12: mức cũ 2,3–2,6 có thể dài hơn tới 15 %). Tiếng Việt đo thật 14/12:
+ * 165 từ đọc 48,9 giây = 3,37 từ/giây, nên mức 2,5–3 từ/giây sẵn có dư. 30 giây 66–72, 60 giây 132–144, 90 giây 198–216 từ.
  */
 var SCRIPT_LANGS = {
   vi: { name: 'tiếng Việt', words: null, rateText: '2,5–3 từ mỗi giây' },
-  en: { name: 'tiếng Anh', words: { 30: [69, 78], 60: [138, 156], 90: [207, 234] }, rateText: '2,3–2,6 từ mỗi giây' },
+  en: { name: 'tiếng Anh', words: { 30: [66, 72], 60: [132, 144], 90: [198, 216] }, rateText: '2,2–2,4 từ mỗi giây' },
 };
 
 var LIMITS = {
@@ -1265,7 +1265,10 @@ function doScript_(req, ctx, d) {
     } else if (!r.retry) break;
   }
   // hết lượt gọi mà vẫn dài: lấy bản ngắn nhất, bỏ cảnh cuối cho vừa (vẫn là kịch bản dùng được → tính 1 video)
-  if (!script && longest) script = trimScript(longest, allowed);
+  if (!script && longest) {
+    script = trimScript(longest, allowed);
+    if (spokenWords(script) > allowed) d.log('xkai: cat con 3 canh van dai ' + spokenWords(script) + '/' + allowed + ' tu');
+  }
   var actual = usdToVnd(usd);
   settle_(ctx, { videos: script ? 0 : -1, fails: !script && actual > 0 ? 1 : 0, costVnd: actual - ceiling }, d);
   if (!script) return fail_('upstream');
