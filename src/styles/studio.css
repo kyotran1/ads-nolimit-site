@@ -353,6 +353,25 @@
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
+/* Lựa chọn chưa mở (vd English khi máy chủ chưa có giọng tiếng Anh) */
+.xk-opt input:disabled {
+  cursor: not-allowed;
+}
+.xk-opt:has(input:disabled) span {
+  border-style: dashed;
+  color: var(--text-3);
+  opacity: 0.7;
+}
+.xk-opt:has(input:disabled):hover span {
+  color: var(--text-3);
+  border-color: var(--line-strong);
+}
+.xk-lang .xk-hint {
+  margin-bottom: 0.5rem;
+}
+.xk-lang .xk-note--warn {
+  margin-top: 0.6rem;
+}
 
 .xk-check {
   display: inline-flex;

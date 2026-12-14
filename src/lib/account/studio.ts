@@ -12,6 +12,11 @@
  * theo id cảnh (quá lớn cho localStorage); không mở được IndexedDB thì ảnh AI chỉ sống trong phiên. Video đã dựng chỉ trong bộ nhớ.
  * Tìm hình tự động ở bước 3 tự giãn nhịp để không vượt giới hạn 20 yêu cầu/phút/người của trạm (xem waitSlot).
  * Bộ dựng video: ../studio/render-entry (đang trỏ bản giả render-stub.ts cho tới khi render.ts xong).
+ *
+ * Video tiếng Anh (15/12/2026): bước 1 chọn "Ngôn ngữ video" (draft.lang 'vi' | 'en'; bản nháp cũ không có = 'vi'), gửi
+ * `lang` khi viết kịch bản; kịch bản nhớ ngôn ngữ của nó (draft.scriptLang) — bước giọng đọc chỉ liệt kê giọng của ngôn ngữ
+ * kịch bản, nhãn AI trên video theo ngôn ngữ đó. English chỉ mở khi status của trạm liệt kê giọng tiếng Anh (trạm cũ chưa
+ * có → khóa, không gửi kịch bản để khách không mất lượt video vì nhận về kịch bản tiếng Việt).
  */
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '../auth/client';
@@ -28,8 +33,13 @@ const STYLES = ['news', 'review', 'story', 'tips', 'promo'] as const;
 type Style = (typeof STYLES)[number];
 const LENGTHS = [30, 60, 90] as const;
 type LengthSec = (typeof LENGTHS)[number];
+/** Ngôn ngữ video (tham số `lang` của action script). */
+const VIDEO_LANGS = ['vi', 'en'] as const;
+type VideoLang = (typeof VIDEO_LANGS)[number];
 /** Giọng vi-VN của Google Cloud TTS (hợp đồng). Trạm trả `voices` trong status thì dùng danh sách của trạm. */
 export const VOICES = ['vi-VN-Neural2-A', 'vi-VN-Neural2-D', 'vi-VN-Wavenet-A', 'vi-VN-Wavenet-B', 'vi-VN-Wavenet-C', 'vi-VN-Wavenet-D'] as const;
+/** Giọng tiếng Anh của trạm (cùng thứ tự với VOICES trong apps-script/xay-kenh-ai/Code.gs); giọng đầu = mặc định. */
+export const VOICES_EN = ['en-US-Neural2-F', 'en-US-Neural2-J', 'en-US-Neural2-C', 'en-US-Neural2-D', 'en-US-Wavenet-F', 'en-US-Wavenet-D', 'en-GB-Neural2-A', 'en-GB-Neural2-B', 'en-GB-Wavenet-A', 'en-GB-Wavenet-B'] as const;
 const VOICE_GENDER: Record<string, 'f' | 'm'> = {
   'vi-VN-Neural2-A': 'f',
   'vi-VN-Neural2-D': 'm',
@@ -37,7 +47,25 @@ const VOICE_GENDER: Record<string, 'f' | 'm'> = {
   'vi-VN-Wavenet-B': 'm',
   'vi-VN-Wavenet-C': 'f',
   'vi-VN-Wavenet-D': 'm',
+  'en-US-Neural2-F': 'f',
+  'en-US-Neural2-J': 'm',
+  'en-US-Neural2-C': 'f',
+  'en-US-Neural2-D': 'm',
+  'en-US-Wavenet-F': 'f',
+  'en-US-Wavenet-D': 'm',
+  'en-GB-Neural2-A': 'f',
+  'en-GB-Neural2-B': 'm',
+  'en-GB-Wavenet-A': 'f',
+  'en-GB-Wavenet-B': 'm',
 };
+/** Tên giọng hợp lệ (vi-VN / en-US / en-GB) và ngôn ngữ của nó. */
+const VOICE_RE = /^(vi-VN|en-US|en-GB)-[A-Za-z0-9-]{1,30}$/;
+const voiceLang = (v: string): VideoLang | null => (/^vi-VN-/.test(v) ? 'vi' : /^en-(US|GB)-/.test(v) ? 'en' : null);
+const defaultVoices = (l: VideoLang): readonly string[] => (l === 'en' ? VOICES_EN : VOICES);
+/** Nhịp đọc ước tính (từ/giây ở tốc độ 1×) cho dòng "Khoảng … giây đọc": tiếng Việt như trước; tiếng Anh giữa khoảng 2,3–2,6 của trạm. */
+const WORDS_PER_SEC: Record<VideoLang, number> = { vi: 2.8, en: 2.45 };
+/** Nhãn AI cháy trên video (renderVideo.aiLabel) theo ngôn ngữ kịch bản. */
+const AI_LABEL: Record<VideoLang, string> = { vi: 'Nội dung tạo bằng AI', en: 'AI-generated content' };
 const RATES = [0.9, 1, 1.15] as const;
 const MAX = { topic: 300, source: 6000, tts: 5000, query: 100, prompt: 1000, scenes: 12, sceneText: 600, hook: 500, cta: 300, caption: 2200, title: 120, brand: 40 };
 const CODES = ['auth', 'nokey', 'quota', 'budget', 'bad', 'upstream', 'off', 'busy'] as const;
@@ -73,7 +101,7 @@ const TEXT = {
     back: 'Quay lại',
     // B1
     h1: 'Chủ đề video',
-    lead1: 'Gõ chủ đề hoặc dán sẵn nội dung, chọn kiểu video, độ dài và giọng đọc. AI viết kịch bản để bạn sửa ở bước sau.',
+    lead1: 'Chọn ngôn ngữ video, gõ chủ đề hoặc dán sẵn nội dung, chọn kiểu video, độ dài và giọng đọc. AI viết kịch bản để bạn sửa ở bước sau.',
     topic: 'Chủ đề',
     topicPh: 'Ví dụ: 5 mẹo giữ rau tươi lâu trong tủ lạnh',
     topicNeed: 'Bạn nhập chủ đề video (một câu ngắn).',
@@ -86,7 +114,15 @@ const TEXT = {
     length: 'Độ dài',
     sec: (n: number) => `${n} giây`,
     voice: 'Giọng đọc',
-    voiceName: (id: string, i: number) => `${VOICE_GENDER[id] === 'm' ? 'Giọng nam' : VOICE_GENDER[id] === 'f' ? 'Giọng nữ' : 'Giọng'} ${i} (${id.replace(/^vi-VN-/, '')})`,
+    voiceName: (id: string, i: number) =>
+      `${VOICE_GENDER[id] === 'm' ? 'Giọng nam' : VOICE_GENDER[id] === 'f' ? 'Giọng nữ' : 'Giọng'} ${i}${/^en-US-/.test(id) ? ' · Mỹ' : /^en-GB-/.test(id) ? ' · Anh Quốc' : ''} (${id.replace(/^(vi-VN|en-US|en-GB)-/, '')})`,
+    videoLang: 'Ngôn ngữ video',
+    langNames: { vi: 'Tiếng Việt', en: 'English' } as Record<VideoLang, string>,
+    langHint: 'Kịch bản, phụ đề và giọng đọc theo ngôn ngữ này. Chủ đề và nội dung có sẵn bạn gõ tiếng Việt cũng được.',
+    langOff: 'English (giọng đọc tiếng Anh) đang được ADS-Nolimit cài đặt trên máy chủ, tạm chưa chọn được. Bạn làm video tiếng Việt trước.',
+    langMismatch: (cur: VideoLang, want: VideoLang) =>
+      `Kịch bản hiện có viết bằng ${cur === 'en' ? 'tiếng Anh' : 'tiếng Việt'}. Bấm “Viết kịch bản” để AI viết lại bằng ${want === 'en' ? 'tiếng Anh' : 'tiếng Việt'} (tính 1 lượt video).`,
+    voiceLangNote: (l: VideoLang) => `Giọng đọc ${l === 'en' ? 'tiếng Anh' : 'tiếng Việt'}, theo ngôn ngữ của kịch bản.`,
     rate: 'Tốc độ đọc',
     rates: ['Chậm', 'Vừa', 'Nhanh'],
     costScript: 'Mỗi lần viết kịch bản tính 1 lượt video của tháng.',
@@ -123,6 +159,7 @@ const TEXT = {
     // B3
     h3: 'Hình & giọng',
     lead3: 'Mỗi cảnh tự lấy ảnh dọc miễn phí từ Pexels theo từ khóa. Bạn bấm vào hình khác để đổi, hoặc tạo ảnh AI.',
+    lead3NoStock: 'Bạn bấm “Tạo ảnh AI” ở từng cảnh để có hình cho cảnh đó (mỗi ảnh tính 1 lượt ảnh của tháng).',
     listen: 'Nghe thử giọng',
     listening: 'Đang tạo giọng đọc…',
     voiceReady: 'Giọng đọc cho cả kịch bản đã sẵn sàng.',
@@ -140,6 +177,7 @@ const TEXT = {
     aiMaking: 'Đang tạo ảnh AI…',
     aiAsk: 'Tạo ảnh AI cho cảnh này?',
     aiBody: 'Mỗi ảnh AI tính 1 lượt ảnh của tháng (lượt ảnh riêng, không trừ lượt video). Ảnh kho Pexels thì miễn phí.',
+    aiBodyNoStock: 'Mỗi ảnh AI tính 1 lượt ảnh của tháng (lượt ảnh riêng, không trừ lượt video).',
     aiOk: 'Tạo ảnh (tốn 1 lượt ảnh)',
     aiNote: 'Ảnh AI (tốn 1 lượt ảnh)',
     aiImage: 'Ảnh tạo bằng AI',
@@ -154,7 +192,7 @@ const TEXT = {
     brand: 'Tên kênh hiện trên video',
     brandPh: 'Ví dụ: Bếp Nhà Lan',
     subtitle: 'Hiện phụ đề chạy theo lời đọc',
-    aiLabelNote: 'Video tự có nhãn “Nội dung tạo bằng AI” theo Luật Trí tuệ nhân tạo.',
+    aiLabelNote: (label: string) => `Video tự có nhãn “${label}” theo Luật Trí tuệ nhân tạo.`,
     webmNote: 'Trình duyệt này chưa hỗ trợ xuất MP4, video sẽ ra tệp WebM. Dùng Chrome hoặc Edge bản mới để có MP4.',
     stubNote: 'Bản thử nội bộ: bộ dựng video thật chưa được gắn, tệp tải về chưa xem được.',
     opusNote: 'Trình duyệt này ghi tiếng theo chuẩn Opus; vài nền tảng có thể không nhận tiếng của tệp. Nên dùng Chrome hoặc Edge trên Windows/macOS để tệp đăng được mọi nền tảng.',
@@ -227,7 +265,7 @@ const TEXT = {
     cancel: 'Cancel',
     back: 'Back',
     h1: 'Video topic',
-    lead1: 'Type a topic or paste existing content, then pick a style, length and voice. AI writes a script you can edit next.',
+    lead1: 'Pick the video language, type a topic or paste existing content, then pick a style, length and voice. AI writes a script you can edit next.',
     topic: 'Topic',
     topicPh: 'e.g. 5 tips to keep vegetables fresh in the fridge',
     topicNeed: 'Enter a video topic (one short sentence).',
@@ -240,7 +278,15 @@ const TEXT = {
     length: 'Length',
     sec: (n: number) => `${n} seconds`,
     voice: 'Voice',
-    voiceName: (id: string, i: number) => `${VOICE_GENDER[id] === 'm' ? 'Male voice' : VOICE_GENDER[id] === 'f' ? 'Female voice' : 'Voice'} ${i} (${id.replace(/^vi-VN-/, '')})`,
+    voiceName: (id: string, i: number) =>
+      `${VOICE_GENDER[id] === 'm' ? 'Male voice' : VOICE_GENDER[id] === 'f' ? 'Female voice' : 'Voice'} ${i}${/^en-US-/.test(id) ? ' · US' : /^en-GB-/.test(id) ? ' · UK' : ''} (${id.replace(/^(vi-VN|en-US|en-GB)-/, '')})`,
+    videoLang: 'Video language',
+    langNames: { vi: 'Tiếng Việt', en: 'English' } as Record<VideoLang, string>,
+    langHint: 'The script, subtitles and voice-over follow this language. You can still type the topic and content in Vietnamese.',
+    langOff: 'English (English voice-over) is still being set up on the server by ADS-Nolimit and cannot be chosen yet. Make Vietnamese videos for now.',
+    langMismatch: (cur: VideoLang, want: VideoLang) =>
+      `The current script is in ${cur === 'en' ? 'English' : 'Vietnamese'}. Press “Write script” to have AI rewrite it in ${want === 'en' ? 'English' : 'Vietnamese'} (uses 1 video).`,
+    voiceLangNote: (l: VideoLang) => `${l === 'en' ? 'English' : 'Vietnamese'} voices, matching the script language.`,
     rate: 'Reading speed',
     rates: ['Slow', 'Normal', 'Fast'],
     costScript: 'Each script run uses 1 video from your monthly quota.',
@@ -275,6 +321,7 @@ const TEXT = {
     toMedia: 'Next: Images & voice',
     h3: 'Images & voice',
     lead3: 'Each scene gets a free vertical image from Pexels by keyword. Tap another image to swap, or create an AI image.',
+    lead3NoStock: 'Press “Create AI image” on each scene to give it an image (each image uses 1 image from your monthly quota).',
     listen: 'Preview voice',
     listening: 'Creating the voice-over…',
     voiceReady: 'The voice-over for the whole script is ready.',
@@ -292,6 +339,7 @@ const TEXT = {
     aiMaking: 'Creating AI image…',
     aiAsk: 'Create an AI image for this scene?',
     aiBody: 'Each AI image uses 1 image from your monthly image quota (separate from videos). Pexels stock images are free.',
+    aiBodyNoStock: 'Each AI image uses 1 image from your monthly image quota (separate from videos).',
     aiOk: 'Create (uses 1 image)',
     aiNote: 'AI image (uses 1 image)',
     aiImage: 'AI-generated image',
@@ -305,7 +353,7 @@ const TEXT = {
     brand: 'Channel name shown on the video',
     brandPh: 'e.g. Lan’s Kitchen',
     subtitle: 'Show subtitles that follow the narration',
-    aiLabelNote: 'The video automatically carries the “AI-generated content” label required by Vietnam’s AI law.',
+    aiLabelNote: (label: string) => `The video automatically carries the “${label}” label required by Vietnam’s AI law.`,
     webmNote: 'This browser cannot export MP4 yet, so the video will be a WebM file. Use a recent Chrome or Edge for MP4.',
     stubNote: 'Internal test build: the real video builder is not connected yet, the download is not playable.',
     opusNote: 'This browser records audio as Opus; some platforms may not accept the file’s sound. Use Chrome or Edge on Windows/macOS so the file works on every platform.',
@@ -392,6 +440,10 @@ interface Script {
 interface Draft {
   v: 1;
   step: number;
+  /** Ngôn ngữ video chọn ở bước 1 (cho lần viết kịch bản tới). Bản nháp cũ không có = 'vi'. */
+  lang: VideoLang;
+  /** Ngôn ngữ của kịch bản đang có (đặt khi viết xong). Bản nháp cũ = 'vi'. */
+  scriptLang: VideoLang;
   topic: string;
   source: string;
   style: Style;
@@ -495,6 +547,8 @@ export const parseScript = (x: unknown): Script | null => {
 const fresh = (): Draft => ({
   v: 1,
   step: 1,
+  lang: 'vi',
+  scriptLang: 'vi',
   topic: '',
   source: '',
   style: 'tips',
@@ -515,7 +569,9 @@ const parseDraft = (x: unknown): Draft => {
   d.source = str(x.source, MAX.source);
   if ((STYLES as readonly unknown[]).includes(x.style)) d.style = x.style as Style;
   if ((LENGTHS as readonly unknown[]).includes(x.lengthSec)) d.lengthSec = x.lengthSec as LengthSec;
-  if (typeof x.voice === 'string' && /^vi-VN-[A-Za-z0-9-]{1,30}$/.test(x.voice)) d.voice = x.voice;
+  d.lang = x.lang === 'en' ? 'en' : 'vi';
+  d.scriptLang = x.scriptLang === 'en' ? 'en' : 'vi';
+  if (typeof x.voice === 'string' && VOICE_RE.test(x.voice)) d.voice = x.voice;
   if (typeof x.rate === 'number' && x.rate >= 0.8 && x.rate <= 1.25) d.rate = x.rate;
   d.script = parseScript(x.script);
   d.brandName = str(x.brandName, MAX.brand);
@@ -938,7 +994,7 @@ const parseStatus = (d: Obj): Status => {
   const q = isObj(d.quota) ? d.quota : {};
   const r = isObj(d.ready) ? d.ready : {};
   const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0);
-  const voices = strList(d.voices, 20, 40).filter((v) => /^vi-VN-[A-Za-z0-9-]+$/.test(v));
+  const voices = strList(d.voices, 40, 40).filter((v) => VOICE_RE.test(v));
   return {
     month: str(q.month, 7),
     used: num(q.used),
@@ -977,8 +1033,13 @@ const loadStatus = async (force = false) => {
   }
 };
 
-const voiceList = (): string[] => {
-  const list = status?.voices ?? [...VOICES];
+/** Trạm đã có giọng tiếng Anh (status liệt kê) — điều kiện mở lựa chọn English. Trạm cũ không trả voices → chưa. */
+const enReady = () => Boolean(status?.voices?.some((v) => voiceLang(v) === 'en'));
+
+/** Giọng của một ngôn ngữ (danh sách của trạm nếu có, không thì danh sách mặc định); giọng đang chọn sai ngôn ngữ → giọng đầu. */
+const voiceList = (l: VideoLang): string[] => {
+  const fromStation = (status?.voices ?? []).filter((v) => voiceLang(v) === l);
+  const list = fromStation.length ? fromStation : [...defaultVoices(l)];
   if (!list.includes(draft.voice)) draft.voice = list[0];
   return list;
 };
@@ -1059,6 +1120,8 @@ const renderStage = (focus: boolean) => {
   const step = canGo(draft.step) ? draft.step : 1;
   draft.step = step;
   shownSig = statusSig();
+  // từ bước 2: giọng phải cùng ngôn ngữ với kịch bản (khách có thể vừa đổi ngôn ngữ ở bước 1 mà chưa viết lại)
+  if (step >= 2 && draft.script) voiceList(draft.scriptLang);
   const body = [stepTopic, stepScript, stepMedia, stepRender, stepPost][step - 1]();
   stopMedia(stage);
   stage.replaceChildren(body);
@@ -1102,14 +1165,52 @@ const afterVoiceChange = (id: string) => {
   renderVoiceBox();
   stage?.querySelector<HTMLElement>(`#${id}`)?.focus();
 };
-const voiceSelect = (id: string) => {
+const voiceSelect = (id: string, l: VideoLang) => {
   const sel = h('select', { id, onchange: () => {
     draft.voice = sel.value;
     save();
     afterVoiceChange(id);
   } });
-  voiceList().forEach((v, i) => sel.append(h('option', { value: v, selected: v === draft.voice, text: TEXT.voiceName(v, i + 1) })));
+  voiceList(l).forEach((v, i) => sel.append(h('option', { value: v, selected: v === draft.voice, text: TEXT.voiceName(v, i + 1) })));
   return sel;
+};
+
+/** Ô chọn ngôn ngữ video (bước 1). Đổi ngôn ngữ → chọn lại giọng mặc định của ngôn ngữ đó. */
+const langPicker = () => {
+  const enOk = enReady();
+  const offNote = status && !enOk;
+  return h(
+    'fieldset',
+    { class: 'xk-choices xk-lang', 'aria-describedby': offNote ? 'xk-lang-hint xk-lang-note' : 'xk-lang-hint' },
+    h('legend', { text: TEXT.videoLang }),
+    h('p', { class: 'xk-hint', id: 'xk-lang-hint', text: TEXT.langHint }),
+    h(
+      'div',
+      { class: 'xk-opts' },
+      ...VIDEO_LANGS.map((l) => {
+        const input = h('input', {
+          type: 'radio',
+          name: 'xk-lang',
+          id: `xk-lang-${l}`,
+          value: l,
+          lang: l,
+          checked: draft.lang === l,
+          disabled: l === 'en' && !enOk,
+          onchange: () => {
+            if (draft.lang === l) return;
+            draft.lang = l;
+            draft.voice = defaultVoices(l)[0];
+            voiceList(l); // trạm có danh sách riêng: lấy giọng đầu của trạm
+            save();
+            markStale();
+            rerenderKeepFocus();
+          },
+        });
+        return h('label', { class: 'xk-opt', for: `xk-lang-${l}` }, input, h('span', { lang: l, text: TEXT.langNames[l] }));
+      }),
+    ),
+    offNote ? h('p', { class: 'xk-note xk-note--warn', id: 'xk-lang-note', text: TEXT.langOff }) : null,
+  );
 };
 const rateSelect = (id: string) => {
   const sel = h('select', { id, onchange: () => {
@@ -1154,7 +1255,9 @@ const stepTopic = () => {
   count.id = 'xk-source-count';
 
   const offScript = status && !status.ready.script;
-  const writeBtn = h('button', { type: 'button', class: 'btn btn-primary', id: 'xk-write', disabled: Boolean(offScript) || scriptBusy }, icon('spark'), TEXT.write);
+  // English mà trạm chưa có giọng tiếng Anh (trạm cũ / đang tải status): không cho viết — trạm cũ sẽ trả kịch bản tiếng Việt
+  const langBlocked = draft.lang === 'en' && !enReady();
+  const writeBtn = h('button', { type: 'button', class: 'btn btn-primary', id: 'xk-write', disabled: Boolean(offScript) || scriptBusy || langBlocked }, icon('spark'), TEXT.write);
   if (scriptBusy) busyButton(writeBtn, true, TEXT.writing);
   writeBtn.addEventListener('click', async () => {
     const t = topic.value.trim();
@@ -1164,6 +1267,7 @@ const stepTopic = () => {
       topic.focus();
       return;
     }
+    if (draft.lang === 'en' && !enReady()) return;
     if (draft.script) {
       const ok = await confirmDialog({ title: TEXT.rewriteAsk, body: [TEXT.rewriteBody], confirm: TEXT.rewriteOk, cancel: TEXT.cancel });
       if (!ok.ok) return;
@@ -1176,6 +1280,8 @@ const stepTopic = () => {
     { class: 'panel xk-panel' },
     head(1, TEXT.h1, TEXT.lead1),
     h('div', { class: 'xk-form' },
+      langPicker(),
+      draft.script && draft.scriptLang !== draft.lang ? h('p', { class: 'xk-note xk-note--warn', id: 'xk-lang-mismatch', text: TEXT.langMismatch(draft.scriptLang, draft.lang) }) : null,
       field('xk-topic', TEXT.topic, topic, [topicErr]),
       h('div', { class: 'field xk-field' },
         h('label', { for: 'xk-source' }, TEXT.source, ' ', h('span', { class: 'optional', text: TEXT.optional })),
@@ -1191,7 +1297,7 @@ const stepTopic = () => {
         draft.lengthSec = v;
         save();
       }),
-      h('div', { class: 'xk-row2' }, field('xk-voice', TEXT.voice, voiceSelect('xk-voice')), field('xk-rate', TEXT.rate, rateSelect('xk-rate'))),
+      h('div', { class: 'xk-row2' }, field('xk-voice', TEXT.voice, voiceSelect('xk-voice', draft.lang)), field('xk-rate', TEXT.rate, rateSelect('xk-rate'))),
     ),
     offScript ? h('p', { class: 'xk-note xk-note--warn', text: TEXT.offScript }) : null,
     h('p', { class: 'xk-note', text: TEXT.costScript }),
@@ -1208,8 +1314,9 @@ const writeScript = async () => {
   clearAlert();
   renderStage(false);
   const ep = epoch;
+  const lang = draft.lang;
   try {
-    const d = await call('script', { topic: draft.topic.trim().slice(0, MAX.topic), source: draft.source.trim().slice(0, MAX.source), style: draft.style, lengthSec: draft.lengthSec });
+    const d = await call('script', { topic: draft.topic.trim().slice(0, MAX.topic), source: draft.source.trim().slice(0, MAX.source), style: draft.style, lengthSec: draft.lengthSec, lang });
     if (ep !== epoch) return; // đã đổi tài khoản trong lúc chờ
     const script = parseScript(d.script);
     if (!script) throw new StudioError('upstream');
@@ -1219,6 +1326,8 @@ const writeScript = async () => {
     releaseAi();
     dropOutput();
     draft.script = script;
+    draft.scriptLang = lang;
+    voiceList(lang); // giọng đang chọn phải cùng ngôn ngữ với kịch bản
     draft.postText = composePost(script);
     draft.step = 2;
     if (status) status.used += 1;
@@ -1239,7 +1348,7 @@ const writeScript = async () => {
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 const narration = (s: Script) => [s.hook, ...s.scenes.map((x) => x.text), s.cta].map((x) => x.trim()).filter(Boolean).join(' ');
-const estimateSec = (s: Script) => Math.max(1, Math.round(words(narration(s)) / (2.8 * draft.rate)));
+const estimateSec = (s: Script) => Math.max(1, Math.round(words(narration(s)) / (WORDS_PER_SEC[draft.scriptLang] * draft.rate)));
 
 const composePost = (s: Script) => [s.caption.trim(), s.hashtags.map((t) => `#${t}`).join(' ')].filter(Boolean).join('\n\n');
 
@@ -1525,7 +1634,8 @@ const sceneMediaCard = (sc: Scene, i: number) => {
   const aiBtn = h('button', { type: 'button', class: 'btn btn-sm', 'data-ai': sc.id, disabled: aiOff || aiBusy.has(sc.id), title: TEXT.aiNote }, icon('spark'), h('span', { text: TEXT.aiMake }));
   if (aiBusy.has(sc.id)) busyButton(aiBtn, true, TEXT.aiMaking);
   aiBtn.addEventListener('click', async () => {
-    const ok = await confirmDialog({ title: TEXT.aiAsk, body: [TEXT.aiBody], confirm: TEXT.aiOk, cancel: TEXT.cancel });
+    // kho Pexels tắt (status.ready.stock = false): không nhắc "ảnh kho miễn phí" vì khách không dùng được
+    const ok = await confirmDialog({ title: TEXT.aiAsk, body: [status && !status.ready.stock ? TEXT.aiBodyNoStock : TEXT.aiBody], confirm: TEXT.aiOk, cancel: TEXT.cancel });
     if (ok.ok) void makeAiImage(sc);
   });
 
@@ -1593,6 +1703,7 @@ const makeAiImage = async (sc: Scene) => {
 const ttsKey = () => (draft.script ? `${draft.voice}|${draft.rate}|${narration(draft.script)}` : '');
 
 const getVoice = async (signal?: AbortSignal): Promise<Blob> => {
+  voiceList(draft.scriptLang); // không bao giờ đọc kịch bản bằng giọng khác ngôn ngữ
   const key = ttsKey();
   const hit = ttsCache.get(key);
   if (hit) return hit;
@@ -1643,7 +1754,8 @@ const renderVoiceBox = (play = false) => {
   const audio = cached && ttsAudioUrl ? h('audio', { controls: true, preload: 'auto', src: ttsAudioUrl, class: 'xk-audio' }) : null;
   box.replaceChildren(
     ...([
-      h('div', { class: 'xk-row2' }, field('xk-voice3', TEXT.voice, voiceSelect('xk-voice3')), field('xk-rate3', TEXT.rate, rateSelect('xk-rate3'))),
+      h('div', { class: 'xk-row2' }, field('xk-voice3', TEXT.voice, voiceSelect('xk-voice3', draft.scriptLang)), field('xk-rate3', TEXT.rate, rateSelect('xk-rate3'))),
+      h('p', { class: 'xk-hint', id: 'xk-voice-lang', text: TEXT.voiceLangNote(draft.scriptLang) }),
       h('div', { class: 'xk-voice-actions' }, btn, cached ? h('span', { class: 'xk-hint', role: 'status' }, icon('check'), TEXT.voiceReady) : null),
       offTts ? h('p', { class: 'xk-note xk-note--warn', text: TEXT.offTts }) : null,
       audio,
@@ -1662,12 +1774,12 @@ const stepMedia = () => {
   const section = h(
     'section',
     { class: 'panel xk-panel' },
-    head(3, TEXT.h3, TEXT.lead3),
+    head(3, TEXT.h3, offStock ? TEXT.lead3NoStock : TEXT.lead3),
     box,
     offStock ? h('p', { class: 'xk-note xk-note--warn', text: TEXT.offStock }) : null,
     offAi ? h('p', { class: 'xk-note xk-note--warn', text: TEXT.offAi }) : null,
     h('ol', { class: 'xk-mcards' }, ...s.scenes.map(sceneMediaCard)),
-    h('p', { class: 'xk-note xk-pexels', text: TEXT.pexels }),
+    offStock ? null : h('p', { class: 'xk-note xk-pexels', text: TEXT.pexels }),
     navRow(backBtn(2), h('button', { type: 'button', class: 'btn btn-primary', id: 'xk-next-3', onclick: () => goStep(4) }, TEXT.toRender, icon('arrow'))),
   );
   queueMicrotask(() => renderVoiceBox());
@@ -1715,7 +1827,7 @@ const failedFrom = (out: unknown, n: number): number[] => {
 
 const renderKey = () =>
   draft.script
-    ? JSON.stringify([ttsKey(), draft.script.scenes.map((s) => [s.text, s.media?.src ?? '']), draft.script.hook, draft.script.cta, draft.brandName.trim(), draft.subtitle, resNow()])
+    ? JSON.stringify([ttsKey(), draft.script.scenes.map((s) => [s.text, s.media?.src ?? '']), draft.script.hook, draft.script.cta, draft.brandName.trim(), draft.subtitle, resNow(), AI_LABEL[draft.scriptLang]])
     : '';
 
 const dropOutput = () => {
@@ -1783,6 +1895,7 @@ const doRender = async () => {
       audio,
       ...sizeOf(resNow()),
       brand: brandName ? { name: brandName } : undefined,
+      aiLabel: AI_LABEL[draft.scriptLang],
       subtitle: draft.subtitle,
       onProgress: (p) => updateProgress(p),
       signal: ctl.signal,
@@ -1848,7 +1961,7 @@ const stepRender = () => {
     void showOpus();
   });
   const notes = h('ul', { class: 'xk-notes' },
-    h('li', { text: TEXT.aiLabelNote }),
+    h('li', { text: TEXT.aiLabelNote(AI_LABEL[draft.scriptLang]) }),
     !renderer.canRenderMp4() ? h('li', { text: TEXT.webmNote }) : null,
     (renderer as unknown as { isStub?: boolean }).isStub === true ? h('li', { class: 'xk-stub', text: TEXT.stubNote }) : null,
   );

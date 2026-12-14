@@ -2,8 +2,10 @@
  * Chia thời gian cảnh + phụ đề cho bộ dựng video "Xây kênh AI" (src/lib/studio/render.ts).
  *
  * - Thời lượng mỗi cảnh chia theo độ dài chữ của cảnh, tổng = độ dài âm thanh.
- * - Phụ đề: mỗi cảnh cắt thành các cụm ~7 từ (không nối qua dấu chấm câu cuối câu),
+ * - Phụ đề: mỗi cảnh cắt thành các cụm ~7 từ và ≤ 44 ký tự (không nối qua dấu chấm câu cuối câu),
  *   thời gian từng cụm chia theo số ký tự trong cảnh; mỗi cụm vẽ tối đa 2 dòng.
+ * - Tiếng Anh (15/12): viết tắt (Mr., Dr., U.S., e.g., a.m.…) không bị coi là hết câu; từ tiếng Anh dài hơn âm tiết
+ *   tiếng Việt nên cụm còn bị giới hạn ký tự (MAX_PHRASE_CHARS) để 2 dòng ở cỡ chữ nhỏ nhất luôn đủ chỗ, không phải cắt "…".
  *
  * Tệp này không đụng DOM ngoài phần đo chữ (nhận hàm đo từ ngoài) nên chạy được cả trong Node để thử.
  */
@@ -49,6 +51,19 @@ export function sceneTimings(texts: string[], total: number): TimeSpan[] {
   return out;
 }
 
+/**
+ * Số ký tự tối đa của một cụm (tính cả khoảng trắng). Khung 1080 rộng 86 % ≈ 929 px; chữ 800 ≈ 0,6 cỡ chữ mỗi ký tự
+ * → cỡ nhỏ nhất 44 px chứa ~35 ký tự/dòng, 2 dòng ≈ 70; cỡ 64 px chứa ~24/dòng. 44 ký tự: luôn vừa 2 dòng (kể cả khi
+ * ngắt cân đối bị lệch), thường giữ được cỡ chữ lớn. Cụm tiếng Việt 7 từ hiếm khi tới 44 ký tự nên gần như không đổi.
+ */
+export const MAX_PHRASE_CHARS = 44;
+
+/** Từ viết tắt kết thúc bằng dấu chấm nhưng không phải hết câu (so chữ thường, bỏ dấu chấm cuối). */
+const ABBREV = new Set(['mr', 'mrs', 'ms', 'dr', 'prof', 'sr', 'jr', 'st', 'mt', 'vs', 'approx', 'dept', 'est', 'fig', 'inc', 'ltd', 'co', 'corp', 'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec']);
+/** "U.S.", "e.g.", "i.e.", "a.m.", "A.I." — hai chữ cái trở lên, mỗi chữ kèm dấu chấm. */
+const INITIALS = /^(?:\p{L}\.){2,}$/u;
+const isAbbrev = (tail: string) => INITIALS.test(tail) || ABBREV.has(tail.replace(/^["'“‘(\[«]+/u, '').slice(0, -1).toLowerCase());
+
 /** Tách câu/vế theo dấu câu, giữ dấu câu ở cuối vế. Trả về mảng vế, mỗi vế là mảng từ + cờ "hết câu". */
 function clauses(text: string): { words: string[]; sentenceEnd: boolean }[] {
   const words = normalizeText(text).split(' ').filter(Boolean);
@@ -58,6 +73,7 @@ function clauses(text: string): { words: string[]; sentenceEnd: boolean }[] {
     cur.push(w);
     // Dấu kết vế: , ; : – (cuối từ) ; dấu kết câu: . ! ? … (cuối từ, có thể kèm ngoặc/nháy đóng)
     const tail = w.replace(/["'”’)\]»]+$/u, '');
+    if (tail === w && tail.endsWith('.') && isAbbrev(tail)) continue; // "Mr." "U.S." giữa câu
     if (/[.!?…]$/u.test(tail)) {
       out.push({ words: cur, sentenceEnd: true });
       cur = [];
@@ -83,13 +99,48 @@ function splitEven(words: string[], maxWords: number): string[][] {
   return out;
 }
 
+const charsOf = (ws: string[]) => ws.join(' ').length;
+/** Phần hợp lệ: ≤ maxWords từ và ≤ maxChars ký tự (một từ đứng riêng luôn hợp lệ — fitLines tự cắt từ quá dài). */
+const partOk = (ws: string[], maxWords: number, maxChars: number) => ws.length === 1 || (ws.length <= maxWords && charsOf(ws) <= maxChars);
+
+/** Chia `parts` phần cân theo số ký tự (điểm cắt gần mốc đều nhất); null nếu có phần vượt giới hạn. */
+function splitByChars(words: string[], parts: number, maxWords: number, maxChars: number): string[][] | null {
+  const ends: number[] = []; // ends[i] = số ký tự tới hết từ i (kể cả khoảng trắng trước nó)
+  let acc = -1;
+  for (const w of words) ends.push((acc += w.length + 1));
+  const total = ends[ends.length - 1];
+  const out: string[][] = [];
+  let from = 0;
+  for (let p = 1; p < parts; p++) {
+    const goal = (total * p) / parts;
+    let best = from;
+    for (let i = from; i <= words.length - 1 - (parts - p); i++) if (Math.abs(ends[i] - goal) < Math.abs(ends[best] - goal)) best = i;
+    out.push(words.slice(from, best + 1));
+    from = best + 1;
+  }
+  out.push(words.slice(from));
+  return out.every((x) => x.length && partOk(x, maxWords, maxChars)) ? out : null;
+}
+
+/** Vế dài: chia đều theo số từ như trước; phần nào quá maxChars thì chia lại cân theo ký tự, ít phần nhất có thể. */
+function splitClause(words: string[], maxWords: number, maxChars: number): string[][] {
+  const even = splitEven(words, maxWords);
+  if (even.every((x) => partOk(x, maxWords, maxChars))) return even;
+  for (let parts = even.length + 1; parts < words.length; parts++) {
+    const r = splitByChars(words, parts, maxWords, maxChars);
+    if (r) return r;
+  }
+  return words.map((w) => [w]);
+}
+
 /**
- * Cắt chữ một cảnh thành các cụm phụ đề ~`maxWords` từ:
- * vế ngắn trong cùng một câu được gộp lại nếu tổng ≤ maxWords; vế dài được chia đều;
+ * Cắt chữ một cảnh thành các cụm phụ đề ~`maxWords` từ và ≤ `maxChars` ký tự:
+ * vế ngắn trong cùng một câu được gộp lại nếu tổng vẫn trong giới hạn; vế dài được chia đều;
  * không gộp qua ranh giới câu.
  */
-export function splitPhrases(text: string, maxWords = 7): string[] {
+export function splitPhrases(text: string, maxWords = 7, maxChars = MAX_PHRASE_CHARS): string[] {
   const max = Math.max(1, Math.floor(maxWords));
+  const maxC = Math.max(1, Math.floor(maxChars));
   const out: string[] = [];
   let buf: string[] = [];
   const flush = () => {
@@ -97,11 +148,11 @@ export function splitPhrases(text: string, maxWords = 7): string[] {
     buf = [];
   };
   for (const c of clauses(text)) {
-    if (c.words.length > max) {
+    if (!partOk(c.words, max, maxC)) {
       flush();
-      for (const part of splitEven(c.words, max)) out.push(part.join(' '));
+      for (const part of splitClause(c.words, max, maxC)) out.push(part.join(' '));
     } else {
-      if (buf.length + c.words.length > max) flush();
+      if (buf.length + c.words.length > max || (buf.length && charsOf([...buf, ...c.words]) > maxC)) flush();
       buf.push(...c.words);
     }
     if (c.sentenceEnd) flush();
@@ -158,13 +209,15 @@ function breakLongWord(word: string, measure: (s: string) => number, maxWidth: n
 
 /**
  * Xuống dòng cân đối: nếu vừa 1 dòng thì 1 dòng; nếu không, chọn chỗ ngắt 2 dòng có dòng dài nhất ngắn nhất.
- * Trả `null` nếu không vừa `maxLines` (≤ 2) dòng ở độ rộng này.
+ * Trả `null` nếu không vừa `maxLines` (≤ 2) dòng ở độ rộng này. `breakWords = false`: có từ dài hơn một dòng thì
+ * trả `null` (để fitLines thử cỡ nhỏ hơn trước khi phải cắt đôi một từ, vd "internationalization-focused").
  */
 export function wrapBalanced(
   text: string,
   measure: (s: string) => number,
   maxWidth: number,
   maxLines = 2,
+  breakWords = true,
 ): string[] | null {
   const t = normalizeText(text);
   if (!t) return [];
@@ -172,6 +225,7 @@ export function wrapBalanced(
   if (maxLines < 2) return null;
   let words = t.split(' ');
   if (words.some((w) => measure(w) > maxWidth)) {
+    if (!breakWords) return null;
     words = words.flatMap((w) => (measure(w) > maxWidth ? breakLongWord(w, measure, maxWidth) : [w]));
   }
   let best: string[] | null = null;
@@ -193,9 +247,9 @@ export function wrapBalanced(
 }
 
 /**
- * Chọn cỡ chữ lớn nhất trong [minSize, size] để cụm vừa ≤ 2 dòng; nếu nhỏ nhất vẫn không vừa,
- * ngắt tham theo độ rộng ở cỡ nhỏ nhất và giữ 2 dòng đầu (cụm ~7 từ gần như không bao giờ rơi vào đây).
- * `measureAt(size)` trả hàm đo chữ ở cỡ đó.
+ * Chọn cỡ chữ lớn nhất trong [minSize, size] để cụm vừa ≤ 2 dòng mà không phải cắt đôi từ nào; không được thì
+ * cho cắt từ quá dài (như trước); nếu nhỏ nhất vẫn không vừa, ngắt tham theo độ rộng ở cỡ nhỏ nhất và giữ 2 dòng đầu
+ * (cụm ≤ MAX_PHRASE_CHARS ký tự không bao giờ rơi vào đây). `measureAt(size)` trả hàm đo chữ ở cỡ đó.
  */
 export function fitLines(
   text: string,
@@ -204,9 +258,11 @@ export function fitLines(
   size: number,
   minSize: number,
 ): { lines: string[]; size: number } {
-  for (let s = size; s >= minSize; s -= 2) {
-    const lines = wrapBalanced(text, measureAt(s), maxWidth, 2);
-    if (lines) return { lines, size: s };
+  for (const breakWords of [false, true]) {
+    for (let s = size; s >= minSize; s -= 2) {
+      const lines = wrapBalanced(text, measureAt(s), maxWidth, 2, breakWords);
+      if (lines) return { lines, size: s };
+    }
   }
   const m = measureAt(minSize);
   const words = normalizeText(text).split(' ');

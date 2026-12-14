@@ -92,8 +92,25 @@ const SCRIPT12 = {
   title: 'Mười hai cảnh (dữ liệu giả)',
   scenes: Array.from({ length: 12 }, (_, i) => ({ text: `Cảnh số ${i + 1}: một câu đọc ngắn để thử.`, keywords: [`topic${i + 1}`], imagePrompt: `scene ${i + 1}` })),
 };
+// Kịch bản tiếng Anh (video tiếng Anh, 15/12) — dữ liệu giả
+const SCRIPT_EN = {
+  title: 'Three ways to keep greens fresh (fake data)',
+  hook: 'Do your greens wilt in two days?',
+  scenes: [
+    { text: 'Tip one: wrap them in a dry paper towel before chilling.', keywords: ['vegetables', 'paper towel'], imagePrompt: 'fresh vegetables wrapped in paper towel' },
+    { text: 'Tip two: Mr. Lee never washes greens before storing them.', keywords: ['leafy greens'], imagePrompt: 'unwashed leafy greens in a fridge drawer' },
+    { text: 'Tip three: keep herbs upright in a glass of water, like flowers.', keywords: ['herbs', 'glass of water'], imagePrompt: 'herbs in a glass of water' },
+  ],
+  cta: 'Follow for more kitchen tips every day!',
+  caption: 'Keep your greens fresh all week with a few simple tricks.',
+  hashtags: ['kitchentips', '#freshgreens'],
+};
+// Danh sách giọng trạm mới trả trong status (trạm cũ không có trường voices → station.voices = null)
+const VOICES_ALL = ['vi-VN-Neural2-A', 'vi-VN-Neural2-D', 'vi-VN-Wavenet-A', 'vi-VN-Wavenet-B', 'vi-VN-Wavenet-C', 'vi-VN-Wavenet-D',
+  'en-US-Neural2-F', 'en-US-Neural2-J', 'en-US-Neural2-C', 'en-US-Neural2-D', 'en-US-Wavenet-F', 'en-US-Wavenet-D',
+  'en-GB-Neural2-A', 'en-GB-Neural2-B', 'en-GB-Wavenet-A', 'en-GB-Wavenet-B'];
 // enforce = trạm giả áp giới hạn THẬT 20 yêu cầu/phút/người (cửa sổ trượt 60 giây) và trả 'busy' khi vượt
-const station = { fetched: [], broken: [], calls: [], errors: {}, delay: {}, ready: { script: true, tts: true, stock: true, aiImage: true }, used: 3, script: SCRIPT, enforce: false, times: [], busyHits: 0 };
+const station = { fetched: [], broken: [], calls: [], errors: {}, delay: {}, ready: { script: true, tts: true, stock: true, aiImage: true }, used: 3, script: SCRIPT, enforce: false, times: [], busyHits: 0, voices: null };
 const maxPerMinute = (ts) => ts.reduce((m, t, i) => Math.max(m, ts.filter((u) => u >= t && u - t < 60000).length), 0);
 const ok = (route, obj, ms = 0) =>
   new Promise((r) => setTimeout(r, ms)).then(() =>
@@ -136,7 +153,7 @@ const attachStation = async (page) => {
       const ms = station.delay[body.action] || 0;
       switch (body.action) {
         case 'status':
-          return ok(route, { ok: true, quota: { month: '2026-12', used: station.used, limit: 30 }, ready: station.ready }, ms);
+          return ok(route, { ok: true, quota: { month: '2026-12', used: station.used, limit: 30 }, ready: station.ready, ...(station.voices ? { voices: station.voices } : {}) }, ms);
         case 'script':
           station.used += 1;
           return ok(route, { ok: true, script: station.script }, ms);
@@ -658,6 +675,199 @@ const alertText = (page) => page.locator('#xk-alert').innerText();
     station.broken = [];
   });
   await shot(Q, '1440-canh-hong-hinh');
+  station.script = SCRIPT;
+
+  /* ===== Ca 8: video tiếng Anh (15/12) — bản nháp cũ không có lang, trạm cũ / trạm mới ===== */
+  const D = await mk('video-tieng-anh@example.com', 1440, true);
+  const R = D.page;
+  await attachStation(R);
+  await signIn(R, D.u.email, 'pass-12345', '/tai-khoan/');
+  await R.waitForSelector('#acc-app:not([hidden])');
+  const opts = (sel) => R.$$eval(`${sel} option`, (os) => os.map((o) => o.value));
+  // ảnh khung nhìn (không cả trang) đặt phần cần xem gần mép trên — cho báo cáo
+  const viewShot = async (name, sel) => {
+    await R.evaluate((q) => { const e = document.querySelector(q); if (e) window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 90); }, sel);
+    await R.waitForTimeout(250);
+    await shot(R, name, false);
+  };
+  const langOpen = async () => {
+    await R.locator('.xk-step[data-step="1"]').click();
+    await waitStep(R, 1);
+  };
+  await step('bản nháp CŨ (không có lang) + trạm cũ (status không có voices): vẫn mở đúng bước 2, ngôn ngữ = Tiếng Việt, giọng cũ giữ nguyên', async () => {
+    station.voices = null;
+    station.script = SCRIPT;
+    // bản nháp kiểu bản đang chạy trên web (50e5aa3): không có trường lang
+    await R.evaluate(([uid, sc]) => localStorage.setItem(`adsnl-xkai-draft-v1:${uid}`, JSON.stringify({ v: 1, step: 2, topic: 'Bản nháp cũ', source: '', style: 'tips', lengthSec: 30, voice: 'vi-VN-Wavenet-B', rate: 1, script: sc, brandName: '', res: 0, subtitle: true, postText: '' })), [D.u.uid, SCRIPT]);
+    await R.evaluate(() => (location.hash = 'xay-kenh-ai'));
+    await waitStep(R, 2);
+    eq(await R.locator('#xk-hook').inputValue(), SCRIPT.hook, 'kịch bản của bản nháp cũ');
+    await R.waitForFunction(() => /Còn \d+\/30/.test(document.querySelector('#xk-quota')?.textContent || ''), null, { timeout: 8000 });
+    await langOpen();
+    eq(await R.locator('#xk-lang-vi').isChecked(), true, 'Tiếng Việt được chọn');
+    eq(await R.locator('#xk-lang-en').isDisabled(), true, 'trạm cũ chưa có giọng tiếng Anh: khóa English');
+    has(await R.locator('#xk-lang-note').innerText(), 'English', 'ghi chú vì sao khóa');
+    const v = await opts('#xk-voice');
+    assert(v.length === 6 && v.every((x) => x.startsWith('vi-VN-')), 'giọng: ' + v.join(','));
+    eq(await R.locator('#xk-voice').inputValue(), 'vi-VN-Wavenet-B', 'giọng cũ giữ nguyên');
+    await R.click('#xk-write');
+    await R.locator('dialog.confirm-dialog button[type=submit]').click();
+    await waitStep(R, 2);
+    eq(calls('script').at(-1).lang, 'vi', 'gửi lang vi');
+    eq(calls('script').at(-1).topic, 'Bản nháp cũ', 'chủ đề cũ');
+  });
+  await step('trạm mới (status có voices): chọn English → chỉ thấy giọng tiếng Anh, chọn sẵn giọng mặc định hợp lệ; báo kịch bản hiện có là tiếng Việt', async () => {
+    station.voices = VOICES_ALL;
+    await R.reload();
+    await waitStep(R, 2);
+    await langOpen();
+    await R.waitForFunction(() => !document.querySelector('#xk-lang-en')?.disabled, null, { timeout: 8000 });
+    await R.locator('label[for="xk-lang-en"]').click();
+    eq(await R.locator('#xk-lang-en').isChecked(), true, 'English được chọn');
+    const v = await opts('#xk-voice');
+    assert(v.length === 10 && v.every((x) => /^en-(US|GB)-/.test(x)), 'giọng: ' + v.join(','));
+    eq(await R.locator('#xk-voice').inputValue(), 'en-US-Neural2-F', 'giọng mặc định tiếng Anh');
+    has(await R.locator('#xk-voice option:checked').innerText(), 'Giọng nữ', 'nhãn giới tính');
+    has(await R.locator('#xk-lang-mismatch').innerText(), 'tiếng Việt', 'báo kịch bản hiện có khác ngôn ngữ');
+    eq(await R.evaluate(() => document.activeElement?.id), 'xk-lang-en', 'con trỏ ở lựa chọn ngôn ngữ');
+    eq(await overflow(R), 0, 'tràn ngang');
+  });
+  await shot(R, '1440-b1-en');
+  await viewShot('1440-b1-en-khung', '.xk-lang');
+  await R.setViewportSize({ width: 390, height: 844 });
+  await step('390px bước 1 (English): không tràn ngang', async () => {
+    await R.waitForTimeout(250);
+    eq(await overflow(R), 0, 'tràn ngang (px)');
+  });
+  await shot(R, '390-b1-en');
+  await viewShot('390-b1-en-khung', '.xk-lang');
+  await R.setViewportSize({ width: 1440, height: 900 });
+  await step('English: viết kịch bản gửi lang "en"; bước 2 ước tính theo nhịp tiếng Anh', async () => {
+    station.script = SCRIPT_EN;
+    await R.fill('#xk-topic', 'Giữ rau tươi (khách gõ tiếng Việt)');
+    await R.click('#xk-write');
+    await R.locator('dialog.confirm-dialog button[type=submit]').click();
+    await waitStep(R, 2);
+    const c = calls('script').at(-1);
+    eq(c.lang, 'en', 'lang');
+    eq(c.topic, 'Giữ rau tươi (khách gõ tiếng Việt)', 'topic');
+    eq(await R.locator('#xk-hook').inputValue(), SCRIPT_EN.hook, 'hook tiếng Anh');
+  });
+  await step('English: bước giọng đọc chỉ có giọng tiếng Anh; nghe thử gửi giọng EN; đổi sang giọng Anh-Anh', async () => {
+    await R.click('#xk-next-2');
+    await waitStep(R, 3);
+    await R.waitForSelector('#xk-voice3');
+    const v = await opts('#xk-voice3');
+    assert(v.length === 10 && v.every((x) => /^en-(US|GB)-/.test(x)), 'giọng: ' + v.join(','));
+    eq(await R.locator('#xk-voice3').inputValue(), 'en-US-Neural2-F', 'giọng đang chọn');
+    has(await R.locator('#xk-voicebox').innerText(), 'tiếng Anh', 'ghi chú ngôn ngữ giọng');
+    const n0 = calls('tts').length;
+    await R.click('#xk-listen');
+    await R.waitForSelector('audio.xk-audio', { timeout: 8000 });
+    eq(calls('tts').length, n0 + 1, 'gọi tts');
+    eq(calls('tts').at(-1).voice, 'en-US-Neural2-F', 'giọng gửi trạm');
+    has(calls('tts').at(-1).text, SCRIPT_EN.hook, 'đọc kịch bản tiếng Anh');
+    await R.selectOption('#xk-voice3', 'en-GB-Wavenet-B');
+    has(await R.locator('#xk-voice3 option:checked').innerText(), 'Anh', 'nhãn giọng Anh-Anh');
+    await R.click('#xk-listen');
+    await R.waitForSelector('audio.xk-audio');
+    eq(calls('tts').at(-1).voice, 'en-GB-Wavenet-B', 'giọng mới');
+    eq(await overflow(R), 0, 'tràn ngang');
+  });
+  await R.waitForFunction(() => document.querySelectorAll('.xk-mcard .xk-preview img').length === 3, null, { timeout: 15000 }).catch(() => {});
+  await shot(R, '1440-b3-en');
+  await viewShot('1440-b3-en-khung', '#xk-voicebox');
+  await R.setViewportSize({ width: 390, height: 844 });
+  await step('390px bước giọng đọc (English): không tràn ngang', async () => {
+    await R.waitForTimeout(400);
+    eq(await overflow(R), 0, 'tràn ngang (px)');
+    const wide = await R.evaluate(() => [...document.querySelectorAll('#xk *')].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).map((e) => e.tagName + '.' + e.className).slice(0, 3));
+    eq(wide.length, 0, 'phần tử vượt mép: ' + wide.join(', '));
+  });
+  await shot(R, '390-b3-en');
+  await viewShot('390-b3-en-khung', '#xk-voicebox');
+  await R.locator('#xk-voicebox').screenshot({ path: path.join(SHOTS, `${THEME}-390-giong-en.png`) }).catch(() => {});
+  await R.setViewportSize({ width: 1440, height: 900 });
+  await step('English: bước 4 ghi nhãn "AI-generated content" cho video tiếng Anh', async () => {
+    await R.locator('.xk-step[data-step="4"]').click();
+    await waitStep(R, 4);
+    has(await R.locator('.xk-notes').innerText(), 'AI-generated content', 'nhãn AI tiếng Anh');
+  });
+  await step('tải lại trang: bản nháp giữ lang "en" và giọng EN đã chọn', async () => {
+    await R.reload();
+    await waitStep(R, 4);
+    await R.locator('.xk-step[data-step="3"]').click();
+    await waitStep(R, 3);
+    await R.waitForSelector('#xk-voice3');
+    eq(await R.locator('#xk-voice3').inputValue(), 'en-GB-Wavenet-B', 'giọng sau tải lại');
+    await langOpen();
+    eq(await R.locator('#xk-lang-en').isChecked(), true, 'English sau tải lại');
+    const saved = await R.evaluate((uid) => JSON.parse(localStorage.getItem(`adsnl-xkai-draft-v1:${uid}`) || '{}'), D.u.uid);
+    eq(saved.lang, 'en', 'bản nháp lưu lang');
+  });
+  await step('đổi lại Tiếng Việt: giọng về mặc định tiếng Việt hợp lệ, chỉ thấy giọng vi-VN; viết kịch bản gửi lang "vi"', async () => {
+    await R.locator('label[for="xk-lang-vi"]').click();
+    const v = await opts('#xk-voice');
+    assert(v.length === 6 && v.every((x) => x.startsWith('vi-VN-')), 'giọng: ' + v.join(','));
+    eq(await R.locator('#xk-voice').inputValue(), 'vi-VN-Neural2-A', 'giọng mặc định tiếng Việt');
+    has(await R.locator('#xk-lang-mismatch').innerText(), 'tiếng Anh', 'báo kịch bản hiện có là tiếng Anh');
+    station.script = SCRIPT;
+    await R.click('#xk-write');
+    await R.locator('dialog.confirm-dialog button[type=submit]').click();
+    await waitStep(R, 2);
+    eq(calls('script').at(-1).lang, 'vi', 'lang');
+    await R.click('#xk-next-2');
+    await waitStep(R, 3);
+    await R.waitForSelector('#xk-voice3');
+    const v3 = await opts('#xk-voice3');
+    assert(v3.every((x) => x.startsWith('vi-VN-')), 'giọng bước 3: ' + v3.join(','));
+  });
+  await step('trạm cũ + bản nháp đang chọn English: không gửi kịch bản (tránh mất lượt), báo rõ', async () => {
+    await langOpen();
+    await R.locator('label[for="xk-lang-en"]').click();
+    station.voices = null;
+    await R.reload();
+    await waitStep(R, 1);
+    await R.waitForFunction(() => /Còn \d+\/30/.test(document.querySelector('#xk-quota')?.textContent || ''), null, { timeout: 8000 });
+    eq(await R.locator('#xk-lang-en').isDisabled(), true, 'English bị khóa');
+    const n0 = calls('script').length;
+    eq(await R.locator('#xk-write').isDisabled(), true, 'nút viết bị khóa khi English chưa sẵn sàng');
+    eq(calls('script').length, n0, 'không gọi script');
+    await R.locator('label[for="xk-lang-vi"]').click();
+    eq(await R.locator('#xk-write').isDisabled(), false, 'chọn lại Tiếng Việt thì viết được');
+    station.voices = VOICES_ALL;
+  });
+  await step('kho Pexels tắt (ready.stock = false): dòng dẫn bước 3 bảo bấm "Tạo ảnh AI" từng cảnh, không nói Pexels; hộp xác nhận ảnh AI bỏ câu "Pexels miễn phí"', async () => {
+    station.ready = { ...station.ready, stock: false };
+    await R.reload();
+    await R.waitForSelector('#xk-stage');
+    await R.waitForFunction(() => /Còn \d+\/30/.test(document.querySelector('#xk-quota')?.textContent || ''), null, { timeout: 8000 });
+    await R.locator('.xk-step[data-step="3"]').click();
+    await waitStep(R, 3);
+    await R.waitForFunction(() => /Tạo ảnh AI/.test(document.querySelector('#xk-stage .panel-lead')?.textContent || ''), null, { timeout: 8000 });
+    const lead = await R.locator('#xk-stage .panel-lead').innerText();
+    has(lead, 'từng cảnh', 'dòng dẫn');
+    has(lead, '1 lượt ảnh', 'dòng dẫn nói tốn lượt');
+    assert(!/Pexels/.test(lead), 'dòng dẫn còn nhắc Pexels: ' + lead);
+    eq(await R.locator('.xk-pexels').count(), 0, 'dòng nguồn Pexels chung');
+    await R.locator('.xk-mcard').first().locator('[data-ai]').click();
+    await R.waitForSelector('dialog.confirm-dialog');
+    const body = await R.locator('dialog.confirm-dialog').innerText();
+    has(body, '1 lượt ảnh', 'hộp xác nhận báo tốn lượt');
+    assert(!/Pexels/.test(body), 'hộp xác nhận còn nhắc Pexels: ' + body);
+    await R.locator('dialog.confirm-dialog button.btn-ghost').click();
+  });
+  await shot(R, '1440-b3-kho-tat');
+  await step('kho Pexels BẬT lại: dòng dẫn + hộp xác nhận như cũ (có Pexels)', async () => {
+    station.ready = { ...station.ready, stock: true };
+    await R.reload();
+    await waitStep(R, 3);
+    await R.waitForFunction(() => /Pexels/.test(document.querySelector('#xk-stage .panel-lead')?.textContent || ''), null, { timeout: 8000 });
+    await R.locator('.xk-mcard').first().locator('[data-ai]').click();
+    await R.waitForSelector('dialog.confirm-dialog');
+    has(await R.locator('dialog.confirm-dialog').innerText(), 'Pexels thì miễn phí', 'hộp xác nhận khi kho bật');
+    await R.locator('dialog.confirm-dialog button.btn-ghost').click();
+  });
   station.script = SCRIPT;
 
   /* ===== Ca 5: tiếng Anh ===== */
