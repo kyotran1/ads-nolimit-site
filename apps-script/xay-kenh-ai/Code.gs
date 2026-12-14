@@ -758,12 +758,24 @@ function claudeCostUsd(usage) {
   return (inp * p.input + cw * p.cacheWrite + cr * p.cacheRead + out * p.output) / 1e6;
 }
 
-/** Trần chi phí (VND) cho action script: số token vào ≤ số byte UTF-8 (+ phần đầu), số token ra ≤ max_tokens, × số lần thử. */
-function scriptCeilingVnd(system, user) {
+/** Trần chi phí (USD) MỘT lần gọi Claude: số token vào ≤ số byte UTF-8 (+ phần đầu), số token ra ≤ max_tokens. */
+function scriptAttemptCeilingUsd(system, user) {
   var inTok = utf8Bytes(system) + utf8Bytes(user) + 300;
   var p = inTok > PRICES.claude.tierTokens ? PRICES.claude.high : PRICES.claude.low;
-  var one = (inTok * p.input + LIMITS.scriptMaxTokens * p.output) / 1e6;
-  return usdToVnd(one * LIMITS.scriptAttempts);
+  return (inTok * p.input + LIMITS.scriptMaxTokens * p.output) / 1e6;
+}
+
+/** Trần chi phí (VND) cho action script = trần một lần gọi × số lần thử. */
+function scriptCeilingVnd(system, user) {
+  return usdToVnd(scriptAttemptCeilingUsd(system, user) * LIMITS.scriptAttempts);
+}
+
+/**
+ * Mã trả lời rõ ràng là bị từ chối TRƯỚC khi xử lý (4xx) → không tính tiền. Lỗi mạng / hết giờ (code = 0) và mọi mã
+ * khác (5xx, 529…) có thể đã xử lý và tính tiền → giữ chi phí trần.
+ */
+function clearReject(code) {
+  return code >= 400 && code < 500;
 }
 
 function ttsCostVnd(chars, voice) {
@@ -951,7 +963,7 @@ function validateScript(o) {
   return { title: title, hook: hook, scenes: scenes, cta: cta, caption: caption, hashtags: tags };
 }
 
-function callClaude_(apiKey, system, user, d) {
+function callClaude_(apiKey, system, user, d, attemptCeilUsd) {
   var r;
   try {
     r = d.fetch(CLAUDE_URL, {
@@ -968,12 +980,13 @@ function callClaude_(apiKey, system, user, d) {
     });
   } catch (err) {
     d.log('xkai: claude loi mang (' + errKind_(err) + ')');
-    return { ok: false, usd: 0, retry: true };
+    return { ok: false, usd: attemptCeilUsd, retry: true }; // đã gửi, không biết có tính tiền không → giữ trần
   }
   var data = safeJson(r.text);
   if (r.code !== 200 || !data || !Array.isArray(data.content)) {
     d.log('xkai: claude HTTP ' + r.code + ' ' + apiErrType_(data));
-    return { ok: false, usd: 0, retry: r.code === 429 || r.code === 529 || r.code >= 500 };
+    if (clearReject(r.code)) return { ok: false, usd: 0, retry: false };
+    return { ok: false, usd: attemptCeilUsd, retry: true };
   }
   var text = data.content
     .filter(function (c) {
@@ -1002,7 +1015,7 @@ function doScript_(req, ctx, d) {
   var usd = 0;
   var script = null;
   for (var attempt = 0; attempt < LIMITS.scriptAttempts && !script; attempt++) {
-    var r = callClaude_(apiKey, system, user, d);
+    var r = callClaude_(apiKey, system, user, d, scriptAttemptCeilingUsd(system, user));
     usd += r.usd;
     if (r.ok) {
       script = parseScript(r.text);
@@ -1123,19 +1136,21 @@ function doTts_(req, ctx, d) {
     } catch (err) {
       d.log('xkai: tts loi mang (' + errKind_(err) + ')');
       failed = true;
+      doneChars += chunks[i].length; // đã gửi: giữ chi phí đoạn này
       break;
     }
     var data = safeJson(r.text);
     if (r.code !== 200 || !data || typeof data.audioContent !== 'string' || !data.audioContent) {
       d.log('xkai: tts HTTP ' + r.code + ' ' + apiErrType_(data));
       failed = true;
+      if (!clearReject(r.code)) doneChars += chunks[i].length;
       break;
     }
     audio.push(data.audioContent);
     doneChars += chunks[i].length;
   }
   doneChars = Math.min(doneChars, chars);
-  settle_(ctx, { ttsChars: doneChars - chars, fails: failed ? 1 : 0, costVnd: ttsCostVnd(doneChars, req.voice) - ceiling }, d);
+  settle_(ctx, { ttsChars: doneChars - chars, fails: failed && doneChars > 0 ? 1 : 0, costVnd: ttsCostVnd(doneChars, req.voice) - ceiling }, d);
   if (failed) return fail_('upstream');
   var b64 = audio.length === 1 ? audio[0] : d.b64encode(concatBytes(audio.map(d.b64decode)));
   return { ok: true, audio: b64, mime: 'audio/mpeg' };
@@ -1315,10 +1330,11 @@ function doAiImage_(req, ctx, d) {
   var data = r ? safeJson(r.text) : null;
   var img = r && r.code === 200 ? pickImagePart(data) : null;
   if (r && !img) d.log('xkai: anh AI HTTP ' + r.code + ' ' + apiErrType_(data));
-  var actual = r && r.code === 200 ? imageCostVnd(model, data && data.usageMetadata, !!img) : 0;
+  // 200 → chi phí thật; 4xx → 0; lỗi mạng / hết giờ / 5xx → giữ nguyên trần
+  var actual = r && r.code === 200 ? imageCostVnd(model, data && data.usageMetadata, !!img) : r && clearReject(r.code) ? 0 : ceiling;
   // Đã nhận HTTP 200 thì KHÔNG hoàn lượt ảnh; chỉ hoàn khi bị chặn ngay từ lời nhắc với rất ít token ra.
   var refund = !r || r.code !== 200 || (!img && promptBlocked(data) && imageOutTokens(data && data.usageMetadata) <= LIMITS.blockRefundTokens);
-  settle_(ctx, { images: refund ? -1 : 0, fails: img ? 0 : 1, costVnd: actual - ceiling }, d);
+  settle_(ctx, { images: refund ? -1 : 0, fails: !img && actual > 0 ? 1 : 0, costVnd: actual - ceiling }, d);
   if (!img && r && r.code === 200 && imageBlocked(data)) {
     return { ok: false, code: 'bad', message: 'Mô tả ảnh chưa phù hợp chính sách nội dung, bạn đổi mô tả khác nhé.' };
   }

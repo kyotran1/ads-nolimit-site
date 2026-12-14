@@ -254,3 +254,68 @@ describe('Q2 — Claude: tat suy nghi, max_tokens 8.000, doc stop_reason', () =>
     assert.ok(G.scriptCeilingVnd(sys, u) >= G.usdToVnd(2 * G.claudeCostUsd({ input_tokens: G.utf8Bytes(sys) + G.utf8Bytes(u), output_tokens: 8000 })));
   });
 });
+
+describe('Q4 — loi mang / het gio / 5xx sau khi da gui: giu chi phi tran; chi hoan khi nhan 4xx ro rang', () => {
+  const scr = { action: 'script', idToken: A, topic: 'Mẹo pha cà phê', source: '', style: 'tips', lengthSec: 60 };
+  const ceil = (env) => {
+    const G = env.ctx;
+    return G.scriptCeilingVnd(G.scriptSystemPrompt(), G.scriptUserPrompt({ topic: 'Mẹo pha cà phê', source: '', style: 'tips', lengthSec: 60 }));
+  };
+  test('Q4.1 Claude loi mang ca 2 lan: giu nguyen tran, hoan luot video, tinh fails', () => {
+    const env = ready();
+    env.claude = () => ({ throw: 'Timeout: request took too long' });
+    assert.equal(env.post(scr).code, 'upstream');
+    assert.equal(env.callsTo('https://api.anthropic.com').length, 2);
+    assert.equal(env.spent(), ceil(env));
+    assert.equal(env.fs.int(env.usage(), 'videos'), 0);
+    assert.equal(env.fs.int(env.usage(), 'fails'), 1);
+  });
+  test('Q4.2 Claude 529 roi dung: tinh tran mot lan goi cho lan loi + chi phi that lan dung', () => {
+    const env = ready();
+    let n = 0;
+    env.claude = () => (n++ === 0 ? { status: 529, body: { type: 'error', error: { type: 'overloaded_error' } } } : { status: 200, body: claudeOk(goodScript()) });
+    assert.equal(env.post(scr).ok, true);
+    const real = ((1200 * 0.1 + 900 * 0.5) / 1e6) * 26000;
+    const spent = env.spent();
+    assert.ok(spent >= Math.floor(ceil(env) / 2) && spent <= ceil(env) / 2 + real + 2, 'spent ' + spent);
+  });
+  test('Q4.3 Claude 400 / 429 (4xx ro rang): hoan het, khong tinh fails', () => {
+    const env = ready();
+    env.claude = () => ({ status: 400, body: { type: 'error', error: { type: 'invalid_request_error' } } });
+    assert.equal(env.post(scr).code, 'upstream');
+    env.claude = () => ({ status: 429, body: { type: 'error', error: { type: 'rate_limit_error' } } });
+    assert.equal(env.post(scr).code, 'upstream');
+    assert.equal(env.spent(), 0);
+    assert.equal(env.fs.int(env.usage(), 'fails'), 0);
+  });
+  test('Q4.4 TTS loi mang o doan dau: tinh tien doan da gui; 403 thi khong tinh', () => {
+    const env = ready();
+    const text = 'Xin chào các bạn, hôm nay mình chia sẻ mẹo.';
+    env.tts = () => ({ throw: 'Address unavailable' });
+    assert.equal(env.post({ action: 'tts', idToken: A, text, voice: 'vi-VN-Neural2-A' }).code, 'upstream');
+    assert.equal(env.spent(), Math.ceil(((text.length * 16) / 1e6) * 26000));
+    assert.equal(env.fs.int(env.usage(), 'ttsChars'), text.length);
+    const env2 = ready();
+    env2.tts = () => ({ status: 403, body: { error: { status: 'PERMISSION_DENIED' } } });
+    assert.equal(env2.post({ action: 'tts', idToken: A, text, voice: 'vi-VN-Neural2-A' }).code, 'upstream');
+    assert.equal(env2.spent(), 0);
+  });
+  test('Q4.5 anh AI het gio / 500: giu tran, hoan luot anh, tinh fails; 400 thi hoan het', () => {
+    const env = ready();
+    const G = env.ctx;
+    env.gemini = () => ({ throw: 'Timeout' });
+    assert.equal(env.post({ action: 'aiImage', idToken: A, prompt: 'x' }).code, 'upstream');
+    assert.equal(env.spent(), G.imageCeilingVnd('gemini-nano-banana-2.1', 'x'));
+    assert.equal(env.fs.int(env.usage(), 'images'), 0);
+    assert.equal(env.fs.int(env.usage(), 'fails'), 1);
+    const env2 = ready();
+    env2.gemini = () => ({ status: 500, body: { error: { status: 'INTERNAL' } } });
+    env2.post({ action: 'aiImage', idToken: A, prompt: 'x' });
+    assert.equal(env2.spent(), G.imageCeilingVnd('gemini-nano-banana-2.1', 'x'));
+    const env3 = ready();
+    env3.gemini = () => ({ status: 400, body: { error: { status: 'INVALID_ARGUMENT' } } });
+    env3.post({ action: 'aiImage', idToken: A, prompt: 'x' });
+    assert.equal(env3.spent(), 0);
+    assert.equal(env3.fs.int(env3.usage(), 'fails'), 0);
+  });
+});

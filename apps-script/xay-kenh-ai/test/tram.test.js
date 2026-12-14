@@ -152,7 +152,7 @@ describe('kich ban (Claude)', () => {
     assert.equal(env.fs.int(env.usage(), 'videos'), 0);
     assert.equal(env.spent(), Math.ceil((2 * (1200 * 0.1 + 900 * 0.5) / 1e6) * 26000));
   });
-  test('API 400 (khong thu lai) / 529 (thu lai 1 lan): upstream, hoan het', () => {
+  test('API 400 (khong thu lai, hoan het) / 529 (thu lai 1 lan, giu tran - Q4): upstream, hoan luot', () => {
     const env = ready();
     env.claude = () => ({ status: 400, body: { type: 'error', error: { type: 'invalid_request_error', message: 'x' } } });
     assert.equal(env.post(scriptReq()).code, 'upstream');
@@ -160,7 +160,8 @@ describe('kich ban (Claude)', () => {
     env.claude = () => ({ status: 529, body: { type: 'error', error: { type: 'overloaded_error', message: 'x' } } });
     assert.equal(env.post(scriptReq()).code, 'upstream');
     assert.equal(env.callsTo('https://api.anthropic.com').length, 3);
-    assert.equal(env.spent(), 0);
+    const G = env.ctx;
+    assert.equal(env.spent(), G.scriptCeilingVnd(G.scriptSystemPrompt(), G.scriptUserPrompt({ topic: 'Mẹo pha cà phê', source: '', style: 'tips', lengthSec: 60 })));
     assert.equal(env.fs.int(env.usage(), 'videos'), 0);
   });
   test('het han muc thang: quota, khong goi Claude', () => {
@@ -254,10 +255,8 @@ describe('khoa API khong lot ra ngoai', () => {
     }
     assert.deepEqual(leaked(env, raws), []);
     assert.ok(env.logs.length > 0);
-    assert.equal(env.spent(), 0, 'loi thi hoan het');
-    assert.equal(env.fs.int(env.usage(), 'videos'), 0);
+    assert.equal(env.fs.int(env.usage(), 'videos'), 0, 'loi thi hoan luot');
     assert.equal(env.fs.int(env.usage(), 'images'), 0);
-    assert.equal(env.fs.int(env.usage(), 'ttsChars'), 0);
   });
   test('loi ngoai y muon trong lop mong (doPost) cung khong lo khoa', () => {
     const env = ready();
@@ -304,15 +303,16 @@ describe('giong doc (Google TTS)', () => {
     const expected = calls.map((c) => 'MP3:' + c.payload.input.text.length + ';').join('');
     assert.equal(Buffer.from(r.audio, 'base64').toString(), expected);
   });
-  test('doan giua loi: upstream, chi tinh ky tu da doc', () => {
+  test('doan giua loi 500: upstream, tinh ky tu da doc + doan loi (da gui, Q4)', () => {
     const env = ready();
     const text = 'Những điều bạn cần biết về việc pha cà phê ngon mỗi sáng thứ Hai. '.repeat(70).trim();
     let n = 0;
     env.tts = (p) => (n++ === 0 ? { status: 200, body: { audioContent: Buffer.from('a').toString('base64') } } : { status: 500, body: { error: { status: 'INTERNAL' } } });
     assert.equal(env.post({ action: 'tts', idToken: A, text, voice: 'vi-VN-Wavenet-A' }).code, 'upstream');
-    const firstLen = env.callsTo('https://texttospeech')[0].payload.input.text.length;
-    assert.equal(env.fs.int(env.usage(), 'ttsChars'), firstLen);
-    assert.equal(env.spent(), Math.ceil(((firstLen * 4) / 1e6) * 26000));
+    const sent = env.callsTo('https://texttospeech').reduce((n, c) => n + c.payload.input.text.length, 0);
+    assert.equal(env.callsTo('https://texttospeech').length, 2);
+    assert.equal(env.fs.int(env.usage(), 'ttsChars'), sent);
+    assert.equal(env.spent(), Math.ceil(((sent * 4) / 1e6) * 26000));
   });
   test('tran ky tu TTS moi thang (aiQuota x 6.000): quota', () => {
     const env = ready();
