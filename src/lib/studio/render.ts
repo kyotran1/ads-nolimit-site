@@ -1383,7 +1383,7 @@ async function renderRecorder(
   try {
     if (ac.state !== 'running') {
       await Promise.race([ac.resume(), new Promise((r) => setTimeout(r, 3000))]);
-      if (ac.state !== 'running')
+      if ((ac.state as AudioContextState) !== 'running')
         throw new Error('Trình duyệt đang chặn âm thanh nên chưa dựng được. Hãy bấm nút dựng video một lần nữa.');
     }
     // Chuẩn bị 2 cảnh đầu trước khi bấm giờ.
@@ -1478,7 +1478,7 @@ async function renderRecorder(
     if (!blob.size) throw new Error('Bộ ghi video của trình duyệt không trả về dữ liệu.');
     return blob;
   } finally {
-    stopTicker?.();
+    (stopTicker as (() => void) | null | undefined)?.();
     try {
       src?.stop();
     } catch {
