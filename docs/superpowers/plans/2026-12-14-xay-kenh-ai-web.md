@@ -44,9 +44,9 @@ Mã lỗi: `auth` (token sai/hết hạn), `nokey` (không có key xay-kenh đan
 
 | action | tham số | trả về (khi ok) | tính lượt? |
 |---|---|---|---|
-| `status` | — | `quota: { month: "YYYY-MM", used, limit }`, `ready: { script, tts, stock, aiImage }` (bool từng dịch vụ có khóa chưa) | không |
-| `script` | `topic` (≤ 300 ký tự), `source` (≤ 6000 ký tự, có thể rỗng), `style` ∈ `news, review, story, tips, promo`, `lengthSec` ∈ `30, 60, 90` | `script: { title, hook, scenes: [{ text, keywords: string[], imagePrompt }], cta, caption, hashtags: string[] }` (3–12 cảnh; `keywords` tiếng Anh để tìm Pexels; `imagePrompt` tiếng Anh cho ảnh AI) | **+1 video** |
-| `tts` | `text` (≤ 5000 ký tự), `voice` ∈ `vi-VN-Neural2-A, vi-VN-Neural2-D, vi-VN-Wavenet-A, vi-VN-Wavenet-B, vi-VN-Wavenet-C, vi-VN-Wavenet-D` (danh sách thật kiểm trên tài liệu Google; giữ danh sách trong một hằng `VOICES`), `rate` 0.8–1.25 | `audio: "<base64 MP3>"`, `mime: "audio/mpeg"` | không (chỉ tính tiền vào ngân sách) |
+| `status` | — | `quota: { month: "YYYY-MM", used, limit }`, `ready: { script, tts, stock, aiImage }` (bool từng dịch vụ có khóa chưa), `voices: string[]` (thêm 15/12: mọi giọng trong `VOICES`, vi-VN đứng trước) | không |
+| `script` | `topic` (≤ 300 ký tự), `source` (≤ 6000 ký tự, có thể rỗng), `style` ∈ `news, review, story, tips, promo`, `lengthSec` ∈ `30, 60, 90`, `lang` ∈ `vi, en` (thêm 15/12; không gửi = `vi`; giá trị khác → `bad`) | `script: { title, hook, scenes: [{ text, keywords: string[], imagePrompt }], cta, caption, hashtags: string[] }` (3–12 cảnh; `keywords` tiếng Anh để tìm Pexels; `imagePrompt` tiếng Anh cho ảnh AI; title / hook / text / cta / caption / hashtags theo `lang`) | **+1 video** |
+| `tts` | `text` (≤ 5000 ký tự), `voice` ∈ `vi-VN-Neural2-A, vi-VN-Neural2-D, vi-VN-Wavenet-A, vi-VN-Wavenet-B, vi-VN-Wavenet-C, vi-VN-Wavenet-D` (danh sách thật kiểm trên tài liệu Google; giữ danh sách trong một hằng `VOICES`); thêm 15/12 giọng tiếng Anh `en-US-Neural2-F/J/C/D, en-US-Wavenet-F/D, en-GB-Neural2-A/B, en-GB-Wavenet-A/B` — `languageCode` gửi Google suy từ tên giọng, `rate` 0.8–1.25 | `audio: "<base64 MP3>"`, `mime: "audio/mpeg"` | không (chỉ tính tiền vào ngân sách) |
 | `stock` | `query` (≤ 100), `kind` ∈ `photo, video`, `page` 1–5 | `items: [{ id, kind, src, thumb, width, height, duration?, author, authorUrl, pageUrl }]` dọc ưu tiên (`orientation=portrait`) | không |
 | `aiImage` | `prompt` (≤ 1000) | `image: "<base64>"`, `mime` | **+1 lượt ảnh** (hạn mức ảnh riêng, mặc định 60/tháng/key) |
 

@@ -6,6 +6,8 @@
  * Trả về { "ok": true, ... } hoặc { "ok": false, "code": "<mã>", "message": "<tiếng Việt>" } với mã ∈
  *   auth | nokey | quota | budget | bad | upstream | off | busy
  * Hợp đồng đầy đủ: docs/superpowers/plans/2026-12-14-xay-kenh-ai-web.md, mục "Hợp đồng dùng chung".
+ * Video tiếng Anh (15/12/2026): action 'script' nhận thêm lang 'vi' | 'en' (không gửi = 'vi'); VOICES có giọng en-US / en-GB;
+ * status trả voices (danh sách giọng). Tính tiền, giữ chỗ ngân sách, khóa, hạn mức, xác minh người dùng: không đổi.
  *
  * Chốt an toàn:
  *  - Người dùng: xác minh idToken bằng Google identitytoolkit accounts:lookup → localId = uid. KHÔNG tin uid gửi lên.
@@ -90,6 +92,13 @@ var PRICES = {
 
 // Giọng vi-VN của Google Cloud TTS (https://cloud.google.com/text-to-speech/docs/list-voices-and-types, tra 14/12/2026):
 // Neural2-A nữ, Neural2-D nam, Wavenet-A nữ, Wavenet-B nam, Wavenet-C nữ, Wavenet-D nam. Giá trị = loại giá.
+// Giọng tiếng Anh (thêm 15/12/2026, video tiếng Anh): tên + giới tính đối chiếu bảng giọng chính thức
+// https://docs.cloud.google.com/text-to-speech/docs/list-voices-and-types (cloud.google.com chuyển hướng về đây, tra 15/12/2026):
+//   en-US: Neural2-F nữ, Neural2-J nam, Neural2-C nữ, Neural2-D nam, Wavenet-F nữ, Wavenet-D nam;
+//   en-GB: Neural2-A nữ, Neural2-B nam, Wavenet-A nữ, Wavenet-B nam.
+// Chỉ Neural2 / WaveNet (đúng bảng PRICES.tts); không dùng Standard / Studio / Chirp (giá khác).
+// Thứ tự: vi-VN trước (web cũ chỉ đọc 20 giọng đầu của status.voices rồi lọc vi-VN). Giọng đầu mỗi ngôn ngữ = mặc định của web.
+// languageCode gửi Google = 5 ký tự đầu của tên giọng (voiceLanguageCode).
 var VOICES = {
   'vi-VN-Neural2-A': 'neural2',
   'vi-VN-Neural2-D': 'neural2',
@@ -97,7 +106,23 @@ var VOICES = {
   'vi-VN-Wavenet-B': 'wavenet',
   'vi-VN-Wavenet-C': 'wavenet',
   'vi-VN-Wavenet-D': 'wavenet',
+  'en-US-Neural2-F': 'neural2',
+  'en-US-Neural2-J': 'neural2',
+  'en-US-Neural2-C': 'neural2',
+  'en-US-Neural2-D': 'neural2',
+  'en-US-Wavenet-F': 'wavenet',
+  'en-US-Wavenet-D': 'wavenet',
+  'en-GB-Neural2-A': 'neural2',
+  'en-GB-Neural2-B': 'neural2',
+  'en-GB-Wavenet-A': 'wavenet',
+  'en-GB-Wavenet-B': 'wavenet',
 };
+
+/** languageCode của Google suy từ tên giọng ('en-GB-Wavenet-A' → 'en-GB'). Chỉ gọi với tên đã có trong VOICES. */
+function voiceLanguageCode(name) {
+  var m = /^([a-z]{2,3}-[A-Z]{2})-/.exec(String(name || ''));
+  return m ? m[1] : 'vi-VN';
+}
 
 var STYLES = {
   news: 'Tin tức — tóm tắt thông tin chính, khách quan, ngắn gọn; chỉ nêu điều có trong tư liệu.',
@@ -107,11 +132,23 @@ var STYLES = {
   promo: 'Quảng cáo — giới thiệu sản phẩm/dịch vụ, lợi ích rõ ràng; không cam kết kết quả, không hạ thấp đối thủ.',
 };
 
-// Số cảnh và số từ đọc theo độ dài (2,5–3 từ/giây).
+// Số cảnh và số từ đọc theo độ dài — tiếng Việt (2,5–3 từ/giây, mỗi "từ" là một âm tiết).
 var LENGTHS = {
   30: { scenes: [4, 5], words: [75, 90] },
   60: { scenes: [7, 9], words: [150, 180] },
   90: { scenes: [10, 12], words: [225, 270] },
+};
+
+/**
+ * Ngôn ngữ video (tham số `lang` của action script; không gửi = 'vi' để web cũ chạy như trước).
+ * Tiếng Anh chọn 2,3–2,6 từ/giây (≈ 140–155 từ/phút): nhịp đọc thuyết minh tiếng Anh phổ biến khoảng 150 từ/phút;
+ * giọng Neural2 / WaveNet ở tốc độ 1.0 đọc khoảng 2,5–2,7 từ/giây (ước tính, CHƯA đo bằng API thật). Lấy hơi dưới
+ * tốc độ đó vì giữa câu / giữa cảnh có nghỉ, và từ tiếng Anh dài hơn âm tiết tiếng Việt — để video không vượt độ dài
+ * đã chọn. Số từ = độ dài × 2,3 … độ dài × 2,6 (30 giây 69–78, 60 giây 138–156, 90 giây 207–234 từ).
+ */
+var SCRIPT_LANGS = {
+  vi: { name: 'tiếng Việt', words: null, rateText: '2,5–3 từ mỗi giây' },
+  en: { name: 'tiếng Anh', words: { 30: [69, 78], 60: [138, 156], 90: [207, 234] }, rateText: '2,3–2,6 từ mỗi giây' },
 };
 
 var LIMITS = {
@@ -443,10 +480,14 @@ function parseRequest(body) {
     if (!STYLES.hasOwnProperty(b.style)) return fail_('bad');
     var len = Number(b.lengthSec);
     if (!LENGTHS.hasOwnProperty(String(len)) || String(len) !== String(b.lengthSec)) return fail_('bad');
+    // lang: không gửi / null = 'vi' (web cũ); chỉ nhận đúng 'vi' | 'en' (không dùng hasOwnProperty với chuỗi lạ)
+    var lang = b.lang === undefined || b.lang === null ? 'vi' : b.lang;
+    if (lang !== 'vi' && lang !== 'en') return fail_('bad');
     r.topic = topic;
     r.source = source;
     r.style = b.style;
     r.lengthSec = len;
+    r.lang = lang;
   } else if (b.action === 'tts') {
     if (typeof b.text !== 'string') return fail_('bad');
     var text = b.text.trim();
@@ -999,15 +1040,21 @@ function doStatus_(ctx, d) {
     ttsChars: { used: u.ttsChars, limit: ctx.limits.ttsChars },
     cost: { used: u.costVnd, limit: ctx.limits.costVnd },
     ready: readyFlags_(d),
+    // danh sách giọng đọc (vi-VN trước); web biết trạm đã có giọng tiếng Anh qua danh sách này
+    voices: Object.keys(VOICES),
   };
 }
 
 /* ---------- script (Claude) ---------- */
 
-function scriptSystemPrompt() {
+/** Lời nhắc hệ thống. lang 'en': title, hook, text, cta, caption, hashtags bằng tiếng Anh; các quy tắc giữ nguyên. */
+function scriptSystemPrompt(lang) {
+  var en = lang === 'en';
   return [
     'Bạn là biên kịch video ngắn dọc (TikTok, YouTube Shorts, Facebook Reels, Instagram Reels) cho khách của ADS-Nolimit.',
-    'Viết bằng tiếng Việt tự nhiên, giọng nói chuyện, câu ngắn, dễ đọc thành tiếng; không dùng ký hiệu khó đọc (*, #, /, emoji) trong phần đọc.',
+    en
+      ? 'Viết bằng tiếng Anh tự nhiên, giọng nói chuyện, câu ngắn, dễ đọc thành tiếng; không dùng ký hiệu khó đọc (*, #, /, emoji) trong phần đọc. Chủ đề và tư liệu của khách có thể bằng tiếng Việt: vẫn viết TOÀN BỘ title, hook, text, cta, caption, hashtags bằng tiếng Anh, không chen chữ tiếng Việt.'
+      : 'Viết bằng tiếng Việt tự nhiên, giọng nói chuyện, câu ngắn, dễ đọc thành tiếng; không dùng ký hiệu khó đọc (*, #, /, emoji) trong phần đọc.',
     '',
     'Quy tắc bắt buộc:',
     '1. Không bịa số liệu, giá, nghiên cứu, trích dẫn, tên người thật hay sự kiện. Chỉ dùng số liệu có trong tư liệu khách đưa; không có thì nói chung, không nêu số.',
@@ -1020,16 +1067,18 @@ function scriptSystemPrompt() {
     '{"title":"…","hook":"…","scenes":[{"text":"…","keywords":["…"],"imagePrompt":"…"}],"cta":"…","caption":"…","hashtags":["#…"]}',
     '- title: tiêu đề video, tối đa 80 ký tự.',
     '- hook: câu mở đầu gây tò mò, đọc trong 2–3 giây.',
-    '- scenes: mỗi cảnh 1–2 câu đọc (text, tiếng Việt). keywords: 2–4 từ khóa TIẾNG ANH, mỗi từ khóa 1–3 từ, để tìm ảnh / clip trên Pexels (vật thể, khung cảnh, hành động cụ thể; không tên riêng, không thương hiệu). imagePrompt: mô tả ảnh TIẾNG ANH tối đa 300 ký tự cho ảnh AI dọc 9:16, không có chữ trong ảnh, không logo, không người nổi tiếng.',
+    '- scenes: mỗi cảnh 1–2 câu đọc (text, ' + (en ? 'tiếng Anh' : 'tiếng Việt') + '). keywords: 2–4 từ khóa TIẾNG ANH, mỗi từ khóa 1–3 từ, để tìm ảnh / clip trên Pexels (vật thể, khung cảnh, hành động cụ thể; không tên riêng, không thương hiệu). imagePrompt: mô tả ảnh TIẾNG ANH tối đa 300 ký tự cho ảnh AI dọc 9:16, không có chữ trong ảnh, không logo, không người nổi tiếng.',
     '- cta: câu kêu gọi cuối video (theo dõi kênh, bình luận, lưu video…), không hứa hẹn.',
-    '- caption: chú thích đăng bài tiếng Việt, 1–3 câu, tối đa 300 ký tự.',
-    '- hashtags: 3–8 hashtag, bắt đầu bằng #, không dấu cách.',
+    '- caption: chú thích đăng bài ' + (en ? 'tiếng Anh' : 'tiếng Việt') + ', 1–3 câu, tối đa 300 ký tự.',
+    '- hashtags: 3–8 hashtag' + (en ? ' tiếng Anh' : '') + ', bắt đầu bằng #, không dấu cách.',
     'Phần đọc thành tiếng = hook, rồi text từng cảnh, rồi cta, đọc nối tiếp nhau.',
   ].join('\n');
 }
 
 function scriptUserPrompt(req) {
   var L = LENGTHS[req.lengthSec];
+  var SL = SCRIPT_LANGS[req.lang === 'en' ? 'en' : 'vi'];
+  var W = SL.words ? SL.words[req.lengthSec] : L.words;
   var clean = function (t) {
     return String(t || '').replace(/<\/?\s*(chu_de|tu_lieu)\s*>/gi, '');
   };
@@ -1037,8 +1086,9 @@ function scriptUserPrompt(req) {
     'Chủ đề: <chu_de>' + (clean(req.topic) || '(lấy từ tư liệu bên dưới)') + '</chu_de>',
     'Kiểu video: ' + STYLES[req.style],
     'Độ dài: ' + req.lengthSec + ' giây → ' + L.scenes[0] + '–' + L.scenes[1] + ' cảnh; tổng số từ đọc (hook + các cảnh + cta) khoảng ' +
-      L.words[0] + '–' + L.words[1] + ' từ (2,5–3 từ mỗi giây).',
+      W[0] + '–' + W[1] + ' từ' + (SL.words ? ' ' + SL.name : '') + ' (' + SL.rateText + ').',
   ];
+  if (SL.words) lines.splice(1, 0, 'Ngôn ngữ video: ' + SL.name + ' — viết toàn bộ phần đọc, tiêu đề, chú thích, hashtag bằng ' + SL.name + '.');
   if (req.source) lines.push('', '<tu_lieu>', clean(req.source), '</tu_lieu>');
   return lines.join('\n');
 }
@@ -1144,7 +1194,7 @@ function callClaude_(apiKey, system, user, d, attemptCeilUsd) {
 function doScript_(req, ctx, d) {
   var apiKey = d.prop(SECRET_PROPS.script);
   if (!apiKey) return fail_('off');
-  var system = scriptSystemPrompt();
+  var system = scriptSystemPrompt(req.lang);
   var user = scriptUserPrompt(req);
   var ceiling = scriptCeilingVnd(system, user);
   var held = reserve_(ctx, { videos: 1, costVnd: ceiling }, d);
@@ -1266,7 +1316,7 @@ function doTts_(req, ctx, d) {
         headers: { 'X-Goog-Api-Key': apiKey },
         payload: JSON.stringify({
           input: { text: chunks[i] },
-          voice: { languageCode: 'vi-VN', name: req.voice },
+          voice: { languageCode: voiceLanguageCode(req.voice), name: req.voice },
           audioConfig: { audioEncoding: 'MP3', speakingRate: req.rate },
         }),
       });

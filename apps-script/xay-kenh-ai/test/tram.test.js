@@ -100,6 +100,7 @@ describe('kiem key', () => {
       ttsChars: { used: 300, limit: 300000 },
       cost: { used: 0, limit: 60000 },
       ready: { script: true, tts: false, stock: true, aiImage: false },
+      voices: Object.keys(env.ctx.VOICES), // them 15/12 (video tieng Anh): danh sach giong, vi-VN truoc
     });
     assert.deepEqual(leaked(env, [raw]), []);
   });
