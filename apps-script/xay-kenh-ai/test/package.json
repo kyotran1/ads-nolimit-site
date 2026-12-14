@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "main": "all.js",
+  "description": "Bai thu tram Xay kenh AI: node --test apps-script/xay-kenh-ai/test/ (Node 22 nap thu muc qua main = all.js)"
+}
