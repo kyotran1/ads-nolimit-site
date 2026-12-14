@@ -120,7 +120,7 @@ describe('kich ban (Claude)', () => {
     assert.deepEqual(Object.keys(r.script).sort(), ['caption', 'cta', 'hashtags', 'hook', 'scenes', 'title']);
     const [c] = env.callsTo('https://api.anthropic.com');
     assert.equal(c.payload.model, 'claude-haiku-5-5');
-    assert.equal(c.payload.max_tokens, 4000);
+    assert.equal(c.payload.max_tokens, 8000);
     assert.equal(c.opts.headers['x-api-key'], SECRETS.ANTHROPIC_API_KEY);
     assert.ok(c.payload.messages[0].content.includes('7–9 cảnh'));
     assert.ok(!c.url.includes(SECRETS.ANTHROPIC_API_KEY));

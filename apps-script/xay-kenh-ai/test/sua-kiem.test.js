@@ -221,3 +221,36 @@ describe('Nho — bo dem toc do khong dung chung khoa voi giu cho', () => {
     env.lockBlocked = false;
   });
 });
+
+describe('Q2 — Claude: tat suy nghi, max_tokens 8.000, doc stop_reason', () => {
+  const scr = { action: 'script', idToken: A, topic: 'x', source: '', style: 'tips', lengthSec: 90 };
+  test('Q2.1 gui thinking {type: disabled} (Haiku 5.5 mac dinh BAT suy nghi), max_tokens 8.000, khong gui effort', () => {
+    const env = ready();
+    env.post(scr);
+    const p = env.callsTo('https://api.anthropic.com')[0].payload;
+    assert.deepEqual(p.thinking, { type: 'disabled' });
+    assert.equal(p.max_tokens, 8000);
+    assert.equal(p.output_config, undefined);
+  });
+  test('Q2.2 (K6) stop_reason max_tokens: KHONG goi lai, tra upstream, tinh tien that + fails', () => {
+    const env = ready();
+    const full = JSON.stringify(goodScript(12));
+    env.claude = () => ({ status: 200, body: { ...claudeOk(full.slice(0, -40), { output: 8000, wrap: false }), stop_reason: 'max_tokens' } });
+    assert.equal(env.post(scr).code, 'upstream');
+    assert.equal(env.callsTo('https://api.anthropic.com').length, 1);
+    assert.equal(env.spent(), Math.ceil(((1200 * 0.1 + 8000 * 0.5) / 1e6) * 26000));
+    assert.equal(env.fs.int(env.usage(), 'fails'), 1);
+    assert.equal(env.fs.int(env.usage(), 'videos'), 0);
+  });
+  test('Q2.3 stop_reason max_tokens nhung JSON van du (hiem): van coi la bi cat -> upstream', () => {
+    const env = ready();
+    env.claude = () => ({ status: 200, body: { ...claudeOk(goodScript(), { wrap: false }), stop_reason: 'max_tokens' } });
+    assert.equal(env.post(scr).code, 'upstream');
+  });
+  test('Q2.4 tran kich ban tinh 2 lan x 8.000 token ra', () => {
+    const G = ready().ctx;
+    const sys = G.scriptSystemPrompt();
+    const u = G.scriptUserPrompt({ topic: 'x', source: '', style: 'tips', lengthSec: 90 });
+    assert.ok(G.scriptCeilingVnd(sys, u) >= G.usdToVnd(2 * G.claudeCostUsd({ input_tokens: G.utf8Bytes(sys) + G.utf8Bytes(u), output_tokens: 8000 })));
+  });
+});

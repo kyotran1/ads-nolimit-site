@@ -36,6 +36,10 @@ var CLAUDE_URL = 'https://api.anthropic.com/v1/messages';
 var TTS_URL = 'https://texttospeech.googleapis.com/v1/text:synthesize';
 var GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1/models/';
 var MODEL = 'claude-haiku-5-5';
+// Haiku 5.5 mặc định BẬT suy nghĩ (adaptive). Tắt bằng thinking {type: 'disabled'} — được nhận khi effort ≤ high (mặc định
+// của Haiku 5.5 là medium, trạm không gửi effort). Nguồn: platform.claude.com/docs/en/build-with-claude/thinking-troubleshooting
+// (bảng theo mô hình: Haiku 5.5 "Adaptive only | On", chú thích 2), tra 14/12/2026.
+var CLAUDE_THINKING = { type: 'disabled' };
 // Imagen 4 trên Gemini API đã ngừng 17/8/2026 (ai.google.dev/gemini-api/docs/models/imagen, tra 14/12/2026);
 // mô hình ảnh khuyên dùng hiện hành: Nano Banana 2.1 (ai.google.dev/gemini-api/docs/image-generation, tra 14/12/2026).
 var DEFAULT_IMAGE_MODEL = 'gemini-nano-banana-2.1';
@@ -117,7 +121,7 @@ var LIMITS = {
   ttsText: 5000,
   query: 100,
   prompt: 1000,
-  scriptMaxTokens: 4000,
+  scriptMaxTokens: 8000, // kịch bản 90 giây ~2.000–3.000 token; dư cho tiếng Việt
   scriptAttempts: 2,
   ttsChunkBytes: 4500, // Google TTS: tối đa 5.000 byte / lần gọi (docs.cloud.google.com/text-to-speech/quotas)
   ttsCharsPerVideo: 6000, // trần ký tự TTS / tháng / key = aiQuota × số này (chống một người tiêu hết ngân sách chung)
@@ -954,7 +958,13 @@ function callClaude_(apiKey, system, user, d) {
       method: 'post',
       contentType: 'application/json',
       headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-      payload: JSON.stringify({ model: MODEL, max_tokens: LIMITS.scriptMaxTokens, system: system, messages: [{ role: 'user', content: user }] }),
+      payload: JSON.stringify({
+        model: MODEL,
+        max_tokens: LIMITS.scriptMaxTokens,
+        thinking: CLAUDE_THINKING,
+        system: system,
+        messages: [{ role: 'user', content: user }],
+      }),
     });
   } catch (err) {
     d.log('xkai: claude loi mang (' + errKind_(err) + ')');
@@ -973,6 +983,11 @@ function callClaude_(apiKey, system, user, d) {
       return c.text;
     })
     .join('');
+  // bị cắt vì chạm max_tokens: gọi lại cũng sẽ bị cắt như vậy → không gọi lại
+  if (data.stop_reason === 'max_tokens') {
+    d.log('xkai: claude bi cat (max_tokens)');
+    return { ok: false, usd: claudeCostUsd(data.usage), retry: false };
+  }
   return { ok: true, text: text, usd: claudeCostUsd(data.usage), retry: true };
 }
 
