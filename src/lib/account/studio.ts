@@ -537,6 +537,8 @@ let loaded = false;
 let ownerUid = '';
 /** Tăng mỗi lần đặt lại (đổi tài khoản, Làm video mới, kịch bản mới): kết quả async về muộn của lượt cũ bị bỏ qua. */
 let epoch = 0;
+/** Chỉ tăng khi đổi tài khoản / đăng xuất (resetMemory). Trạng thái dịch vụ là của tài khoản, không bị bỏ khi làm kịch bản / video mới. */
+let acct = 0;
 const uidNow = () => me()?.uid ?? '';
 const draftKey = (uid: string) => `${DRAFT_KEY}:${uid}`;
 const LEGACY_DB = 'adsnl-xkai';
@@ -953,19 +955,19 @@ const loadStatus = async (force = false) => {
   if (statusLoading || (!force && status && Date.now() - statusAt < 60000)) return;
   statusLoading = true;
   renderQuota();
-  const ep = epoch;
+  const a = acct;
   try {
     const st = parseStatus(await call('status'));
-    if (ep !== epoch) return; // lượt cũ của tài khoản khác
+    if (a !== acct) return; // lượt cũ của tài khoản khác
     status = st;
     statusAt = Date.now();
     statusErr = null;
   } catch (e) {
-    if (ep !== epoch) return;
+    if (a !== acct) return;
     statusErr = e instanceof StudioError ? e : new StudioError('unknown');
     if (isVisible('studio')) showError(statusErr, 'status', () => void loadStatus(true));
   } finally {
-    if (ep === epoch) statusLoading = false;
+    if (a === acct) statusLoading = false; // đổi tài khoản giữa chừng: resetMemory đã đặt false
   }
   if (isVisible('studio')) {
     renderQuota();
@@ -1967,6 +1969,7 @@ const releaseTts = () => {
  */
 const resetMemory = () => {
   epoch += 1;
+  acct += 1;
   window.clearTimeout(saveTimer);
   renderCtl?.abort();
   renderCtl = null;
