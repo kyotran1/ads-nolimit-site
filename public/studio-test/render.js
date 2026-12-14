@@ -1101,9 +1101,18 @@ function Z(e, t, n = !1) {
 	return r.width = e, r.height = t, r;
 }
 function Q(e, t = !0) {
-	let n = e.getContext("2d", { alpha: t });
-	if (!n) throw Error("Trình duyệt không cấp được vùng vẽ (canvas). Hãy đóng bớt tab rồi thử lại.");
-	return n;
+	let n = !0;
+	try {
+		n = typeof localStorage > "u" || localStorage.getItem("xkai-gpu-canvas") !== "1";
+	} catch {
+		n = !0;
+	}
+	let r = e.getContext("2d", {
+		alpha: t,
+		...n ? { willReadFrequently: !0 } : {}
+	});
+	if (!r) throw Error("Trình duyệt không cấp được vùng vẽ (canvas). Hãy đóng bớt tab rồi thử lại.");
+	return r;
 }
 function In(e, t, n, r, i, a) {
 	let o = Math.min(a, r / 2, i / 2);
@@ -1691,7 +1700,8 @@ function jr(e, t, n, r) {
 	}
 	return o;
 }
-async function Mr(e, t, n, r) {
+var Mr = 24;
+async function Nr(e, t, n, r) {
 	for (; e.encodeQueueSize > t;) {
 		X(n);
 		let t = r?.();
@@ -1704,7 +1714,7 @@ async function Mr(e, t, n, r) {
 		});
 	}
 }
-async function Nr(e, t, n, r, i, a, o) {
+async function Pr(e, t, n, r, i, a, o) {
 	let s = new $e(), c = new Qt({
 		target: s,
 		video: {
@@ -1747,12 +1757,12 @@ async function Nr(e, t, n, r, i, a, o) {
 		} catch (e) {
 			throw new Mn(`Không khởi động được bộ mã hóa: ${e?.message || e}`);
 		}
-		let u = Z(e.w, e.h), m = Q(u, !1), h = t.duration, g = Math.max(1, Math.round(h * r)), _ = Math.max(1, Math.round(r * 2)), v = Math.round(1e6 / r), y = zr(a), b = () => performance.now(), x = 0;
+		let u = Z(e.w, e.h), m = Q(u, !1), h = t.duration, g = Math.max(1, Math.round(h * r)), _ = Math.max(1, Math.round(r * 2)), v = Math.round(1e6 / r), y = Br(a), b = () => performance.now(), x = 0;
 		for (let n = 0; n < g; n++) {
 			if (X(o), l) throw l;
 			let s = n / r, c = b(), h = Math.min(t.length, Math.ceil((s + 1) * J));
 			if (h > x) {
-				x = jr(f, t, x, h), await Mr(f, 20, o, p);
+				x = jr(f, t, x, h), await Nr(f, 20, o, p);
 				let e = b();
 				a.audioMs += e - c, c = e;
 			}
@@ -1768,7 +1778,7 @@ async function Nr(e, t, n, r, i, a, o) {
 			} finally {
 				C.close();
 			}
-			S = b(), a.frameMs += S - c, await Mr(d, 4, o, p), c = b(), a.encodeWaitMs += c - S, a.frames = n + 1, n % 15 == 0 && Cr(e, s), i(.08 + .9 * ((n + 1) / g)), y((n + 1) / r), n % 3 == 0 && (await Pn(), a.yieldMs += b() - c);
+			S = b(), a.frameMs += S - c, await Nr(d, Mr, o, p), c = b(), a.encodeWaitMs += c - S, a.frames = n + 1, n % 15 == 0 && Cr(e, s), i(.08 + .9 * ((n + 1) / g)), y((n + 1) / r), n % 3 == 0 && (await Pn(), a.yieldMs += b() - c);
 		}
 		y(g / r, !0);
 		let S = b();
@@ -1782,7 +1792,7 @@ async function Nr(e, t, n, r, i, a, o) {
 		} catch {}
 	}
 }
-function Pr(e, t) {
+function Fr(e, t) {
 	try {
 		let n = URL.createObjectURL(new Blob(["let id=0;onmessage=e=>{clearInterval(id);if(e.data>0){id=setInterval(()=>postMessage(0),e.data)}else{close()}}"], { type: "text/javascript" })), r = new Worker(n);
 		return URL.revokeObjectURL(n), r.onmessage = t, r.postMessage(e), () => {
@@ -1793,7 +1803,7 @@ function Pr(e, t) {
 		return () => clearInterval(n);
 	}
 }
-function Fr(e, t) {
+function Ir(e, t) {
 	let n = new Set(pr(e.spans, t).map(([e]) => e));
 	e.media.forEach((r, i) => {
 		if (r.kind !== "video" || r.failed) return;
@@ -1805,7 +1815,7 @@ function Fr(e, t) {
 		r.duration > 0 && (o = Math.min(o, r.duration - o)), r.el.paused ? (r.el.currentTime = a, r.el.play().catch(() => {})) : o > .3 && (r.el.currentTime = a);
 	});
 }
-async function Ir(e, t, n, r, i, a, o) {
+async function Lr(e, t, n, r, i, a, o) {
 	let s = Z(e.w, e.h, !0);
 	s.setAttribute("aria-hidden", "true"), s.style.cssText = "position:fixed;left:-10000px;top:0;width:2px;height:2px;opacity:0;pointer-events:none", document.body.appendChild(s);
 	let c = Q(s, !1), l = new (window.AudioContext || window.webkitAudioContext)(), u = null, d = null, f = null, p = null;
@@ -1829,21 +1839,21 @@ async function Ir(e, t, n, r, i, a, o) {
 		let y = Fn(d, ["stop"], ["error"], 0, void 0, "Bộ ghi video của trình duyệt báo lỗi.");
 		y.catch(() => {});
 		let b = t.duration;
-		Fr(e, 0), xr(c, e, 0), h.requestFrame?.(), d.start(1e3);
+		Ir(e, 0), xr(c, e, 0), h.requestFrame?.(), d.start(1e3);
 		let x = l.currentTime + .05;
 		f.start(x), await new Promise((t, n) => {
 			let s = !1, d = !1, f = (e) => {
 				d || (d = !0, u?.(), u = null, o?.removeEventListener("abort", p), e ? n(e) : t());
 			}, p = () => f(Y());
 			if (o?.addEventListener("abort", p, { once: !0 }), o?.aborted) return p();
-			u = Pr(1e3 / r, () => {
+			u = Fr(1e3 / r, () => {
 				if (!(s || d)) {
 					s = !0;
 					try {
 						let t = Math.min(b, Math.max(0, l.currentTime - x)), [n] = pr(e.spans, t)[0];
 						Sr(e, n), Ar(e, n, t);
 						let r = performance.now();
-						Fr(e, t);
+						Ir(e, t);
 						let o = performance.now();
 						a.mediaMs += o - r, xr(c, e, t);
 						let s = performance.now();
@@ -1859,7 +1869,7 @@ async function Ir(e, t, n, r, i, a, o) {
 		let S = performance.now();
 		a.slow = a.frames < .8 * t.duration * r, h.requestFrame?.(), await new Promise((e) => setTimeout(e, 250)), h.requestFrame?.(), d.state !== "inactive" && d.stop(), await y;
 		let C = (d.mimeType || n.mimeType).split(";")[0] || (n.container === "mp4" ? "video/mp4" : "video/webm"), w = new Blob(v, { type: C });
-		if (n.container === "webm" && (w = await Lr(w, b * 1e3)), a.muxMs += performance.now() - S, !w.size) throw Error("Bộ ghi video của trình duyệt không trả về dữ liệu.");
+		if (n.container === "webm" && (w = await Rr(w, b * 1e3)), a.muxMs += performance.now() - S, !w.size) throw Error("Bộ ghi video của trình duyệt không trả về dữ liệu.");
 		return w;
 	} finally {
 		u?.();
@@ -1872,7 +1882,7 @@ async function Ir(e, t, n, r, i, a, o) {
 		p?.getTracks().forEach((e) => e.stop()), l.close().catch(() => {}), s.remove(), s.width = 0, s.height = 0;
 	}
 }
-async function Lr(e, t) {
+async function Rr(e, t) {
 	try {
 		let n = new Uint8Array(await e.slice(0, Math.min(e.size, 65536)).arrayBuffer()), r = 0, i = () => {
 			let e = n[r], t = e & 128 ? 1 : e & 64 ? 2 : e & 32 ? 3 : e & 16 ? 4 : 0;
@@ -1933,7 +1943,7 @@ async function Lr(e, t) {
 		return e;
 	}
 }
-function Rr(e, t, n) {
+function zr(e, t, n) {
 	return {
 		engine: "webcodecs",
 		videoCodec: "",
@@ -1958,14 +1968,14 @@ function Rr(e, t, n) {
 		slow: !1
 	};
 }
-function zr(e) {
+function Br(e) {
 	let t = performance.now(), n = !1;
 	return (r, i = !1) => {
 		let a = (performance.now() - t) / 1e3;
 		!n && a >= 3 && (n = !0, r / a < 1 && (e.slow = !0)), i && a > .05 && r / a < 1 && (e.slow = !0);
 	};
 }
-async function Br(e) {
+async function Vr(e) {
 	if (typeof window > "u" || typeof document > "u") throw Error("Bộ dựng video chỉ chạy trong trình duyệt.");
 	let { signal: t } = e;
 	X(t);
@@ -1973,7 +1983,7 @@ async function Br(e) {
 	if (!n.length) throw Error("Chưa có cảnh nào để dựng video.");
 	if (n.length > wn) throw Error(`Video có quá nhiều cảnh (tối đa ${wn}).`);
 	if (!(e.audio instanceof Blob)) throw Error("Chưa có giọng đọc (tệp âm thanh).");
-	let r = rr(Vr(e.width, 1080, 160, 3840)), i = rr(Vr(e.height, 1920, 160, 3840)), a = Math.round(Vr(e.fps, 30, 10, 60)), o = e.subtitle !== !1, s = (e.aiLabel ?? _n).toString().trim(), c = (e.brand?.name ?? "").toString().trim().slice(0, 60), l = -1, u = (t) => {
+	let r = rr(Hr(e.width, 1080, 160, 3840)), i = rr(Hr(e.height, 1920, 160, 3840)), a = Math.round(Hr(e.fps, 30, 10, 60)), o = e.subtitle !== !1, s = (e.aiLabel ?? _n).toString().trim(), c = (e.brand?.name ?? "").toString().trim().slice(0, 60), l = -1, u = (t) => {
 		let n = Math.max(0, Math.min(1, t));
 		if (!(n < l + .004 && n < 1) && !(n <= l)) {
 			l = n;
@@ -1985,7 +1995,7 @@ async function Br(e) {
 	u(0);
 	let d = await Nn($n(r, i, a), t);
 	if (!d) throw Error("Trình duyệt này không dựng được video. Hãy dùng Chrome hoặc Edge bản mới trên máy tính, hoặc Safari bản mới.");
-	let f = n.map((e) => String(e?.text ?? "").replace(/\s+/g, " ").trim()), p = performance.now(), m = Rr(r, i, a), h = [], g = [], _ = null;
+	let f = n.map((e) => String(e?.text ?? "").replace(/\s+/g, " ").trim()), p = performance.now(), m = zr(r, i, a), h = [], g = [], _ = null;
 	try {
 		let v = Array.from(new Set((f.join(" ") + s + c).split(""))).join(""), [y, b, x] = await Promise.all([
 			ar(e.audio, t),
@@ -2030,10 +2040,10 @@ async function Br(e) {
 		};
 		if (O(d), d.kind === "webcodecs") try {
 			try {
-				E = await Nr(T, y, d, a, u, m, t);
+				E = await Pr(T, y, d, a, u, m, t);
 			} catch (e) {
 				if (!(e instanceof Mn) || d.hw !== "prefer-hardware") throw e;
-				console.warn("[studio] Bộ mã hóa phần cứng lỗi, dựng lại với hardwareAcceleration mặc định.", e), d.hw = "no-preference", O(d), ee(), m.fallbackFrom = e.message, l = -1, u(.08), Dr(T), E = await Nr(T, y, d, a, u, m, t);
+				console.warn("[studio] Bộ mã hóa phần cứng lỗi, dựng lại với hardwareAcceleration mặc định.", e), d.hw = "no-preference", O(d), ee(), m.fallbackFrom = e.message, l = -1, u(.08), Dr(T), E = await Pr(T, y, d, a, u, m, t);
 			}
 			D = "video/mp4";
 		} catch (e) {
@@ -2046,9 +2056,9 @@ async function Br(e) {
 				mimeType: n,
 				container: r
 			};
-			O(i), ee(), m.fallbackFrom = e.message, E = await Ir(T, y, i, a, u, m, t), D = r === "mp4" ? "video/mp4" : "video/webm";
+			O(i), ee(), m.fallbackFrom = e.message, E = await Lr(T, y, i, a, u, m, t), D = r === "mp4" ? "video/mp4" : "video/webm";
 		}
-		else E = await Ir(T, y, d, a, u, m, t), D = d.container === "mp4" ? "video/mp4" : "video/webm";
+		else E = await Lr(T, y, d, a, u, m, t), D = d.container === "mp4" ? "video/mp4" : "video/webm";
 		return u(1), m.durationSec = S, m.totalMs = performance.now() - p, m.realtimeFactor = S / Math.max(.001, m.totalMs / 1e3), {
 			blob: E,
 			mime: D,
@@ -2069,8 +2079,8 @@ async function Br(e) {
 		for (let e of h) URL.revokeObjectURL(e);
 	}
 }
-function Vr(e, t, n, r) {
+function Hr(e, t, n, r) {
 	let i = Number(e);
 	return e == null || !Number.isFinite(i) ? t : Math.max(n, Math.min(r, i));
 }
-export { nr as canRenderMp4, tr as detectRenderPath, Lr as fixWebmDuration, Br as renderVideo };
+export { nr as canRenderMp4, tr as detectRenderPath, Rr as fixWebmDuration, Vr as renderVideo };

@@ -240,7 +240,15 @@ function createCanvas(w: number, h: number, needElement = false): AnyCanvas {
 }
 
 function ctx2d(c: AnyCanvas, alpha = true): Ctx2D {
-  const ctx = c.getContext('2d', { alpha }) as Ctx2D | null;
+  // Canvas vẽ bằng CPU (willReadFrequently) mặc định: đo trên PC Windows GTX 1050 (14/12), canvas GPU bắt Chrome đọc ngược
+  // từng khung → 0,62× thời gian thực; canvas CPU → 0,99×. Đặt localStorage 'xkai-gpu-canvas' = '1' để thử lại đường GPU.
+  let cpu = true;
+  try {
+    cpu = !(typeof localStorage !== 'undefined' && localStorage.getItem('xkai-gpu-canvas') === '1');
+  } catch {
+    cpu = true;
+  }
+  const ctx = c.getContext('2d', { alpha, ...(cpu ? { willReadFrequently: true } : {}) }) as Ctx2D | null;
   if (!ctx) throw new Error('Trình duyệt không cấp được vùng vẽ (canvas). Hãy đóng bớt tab rồi thử lại.');
   return ctx;
 }
@@ -1168,6 +1176,9 @@ function pushAudio(
   return f;
 }
 
+/** Số khung tối đa nằm chờ trong bộ mã hóa video (đo trên PC GTX 1050: 4 → 52 ms/khung vì chờ hết hạn 40 ms). */
+const VIDEO_QUEUE_MAX = 24;
+
 async function drain(enc: VideoEncoder | AudioEncoder, max: number, signal?: AbortSignal, failed?: () => Error | null) {
   while (enc.encodeQueueSize > max) {
     throwIfAborted(signal);
@@ -1271,7 +1282,8 @@ async function renderWebCodecs(
       }
       b = now();
       stats.frameMs += b - a;
-      await drain(venc, 4, signal, failed);
+      // Bộ mã hóa phần cứng (NVENC…) giữ vài khung trong ống trước khi trả: hàng đợi quá ngắn làm mỗi khung phải chờ hết 40 ms.
+      await drain(venc, VIDEO_QUEUE_MAX, signal, failed);
       a = now();
       stats.encodeWaitMs += a - b;
       stats.frames = f + 1;
