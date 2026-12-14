@@ -13,6 +13,8 @@
  * Tìm hình tự động ở bước 3 tự giãn nhịp để không vượt giới hạn 20 yêu cầu/phút/người của trạm (xem waitSlot).
  * Bộ dựng video: ../studio/render-entry (đang trỏ bản giả render-stub.ts cho tới khi render.ts xong).
  */
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth } from '../auth/client';
 import { aiStudio, primaryChannel } from '../../config/site';
 import type { IconName } from '../../components/icon-paths';
 import { byId, confirmDialog, copyButton, h, icon } from '../ui/dom';
@@ -155,6 +157,11 @@ const TEXT = {
     aiLabelNote: 'Video tự có nhãn “Nội dung tạo bằng AI” theo Luật Trí tuệ nhân tạo.',
     webmNote: 'Trình duyệt này chưa hỗ trợ xuất MP4, video sẽ ra tệp WebM. Dùng Chrome hoặc Edge bản mới để có MP4.',
     stubNote: 'Bản thử nội bộ: bộ dựng video thật chưa được gắn, tệp tải về chưa xem được.',
+    opusNote: 'Trình duyệt này ghi tiếng theo chuẩn Opus; vài nền tảng có thể không nhận tiếng của tệp. Nên dùng Chrome hoặc Edge trên Windows/macOS để tệp đăng được mọi nền tảng.',
+    res: 'Độ nét video',
+    res720: '720×1280 (nhẹ, hợp điện thoại)',
+    res1080: '1080×1920 (nét nhất, cần máy khỏe)',
+    failedScenes: (list: string) => `Cảnh ${list} không tải được hình, đã dùng nền thay thế — chọn hình khác rồi Dựng lại.`,
     render: 'Dựng video',
     rerender: 'Dựng lại',
     rendering: (p: number) => `Đang dựng video… ${p}%`,
@@ -301,6 +308,11 @@ const TEXT = {
     aiLabelNote: 'The video automatically carries the “AI-generated content” label required by Vietnam’s AI law.',
     webmNote: 'This browser cannot export MP4 yet, so the video will be a WebM file. Use a recent Chrome or Edge for MP4.',
     stubNote: 'Internal test build: the real video builder is not connected yet, the download is not playable.',
+    opusNote: 'This browser records audio as Opus; some platforms may not accept the file’s sound. Use Chrome or Edge on Windows/macOS so the file works on every platform.',
+    res: 'Video resolution',
+    res720: '720×1280 (light, suits phones)',
+    res1080: '1080×1920 (sharpest, needs a strong device)',
+    failedScenes: (list: string) => `Scene ${list}: image could not be loaded, a fallback background was used — choose another image and build again.`,
     render: 'Build video',
     rerender: 'Build again',
     rendering: (p: number) => `Building video… ${p}%`,
@@ -388,6 +400,8 @@ interface Draft {
   rate: number;
   script: Script | null;
   brandName: string;
+  /** Độ nét đã chọn: 0 = theo máy (điện thoại 720, máy tính 1080). */
+  res: 0 | 720 | 1080;
   subtitle: boolean;
   postText: string;
 }
@@ -413,6 +427,20 @@ const strList = (x: unknown, maxItems: number, maxLen: number) =>
 let seq = 0;
 const newId = () => `s${Date.now().toString(36)}${(++seq).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
+/** Ảnh/clip kho chỉ nhận từ máy chủ của Pexels (https); trang tác giả/ảnh chỉ nhận www.pexels.com. Khác → ''. */
+const MEDIA_HOSTS = ['images.pexels.com', 'videos.pexels.com', 'www.pexels.com'];
+const hostIn = (x: unknown, hosts: string[]) => {
+  const u = safeUrl(x);
+  if (!u) return '';
+  try {
+    return hosts.includes(new URL(u).hostname) ? u : '';
+  } catch {
+    return '';
+  }
+};
+const pexelsUrl = (x: unknown) => hostIn(x, MEDIA_HOSTS);
+const pexelsPage = (x: unknown) => hostIn(x, ['www.pexels.com']);
+
 const cleanTag = (t: string) => t.replace(/^#+/, '').replace(/[\s#]+/g, '').slice(0, 60);
 
 const parseMedia = (x: unknown): Media | null => {
@@ -420,8 +448,8 @@ const parseMedia = (x: unknown): Media | null => {
   // ảnh AI: bản nháp chỉ ghi dấu; tệp ảnh nằm trong IndexedDB, nạp lại bằng restoreAi() (src rỗng = đang nạp)
   if (x.origin === 'ai') return { kind: 'image', origin: 'ai', src: '', thumb: '', id: '', author: '', authorUrl: '', pageUrl: '' };
   if (x.origin !== 'stock') return null;
-  const src = safeUrl(x.src);
-  const thumb = safeUrl(x.thumb) || src;
+  const src = pexelsUrl(x.src);
+  const thumb = pexelsUrl(x.thumb) || src;
   if (!src) return null;
   return {
     kind: x.kind === 'video' ? 'video' : 'image',
@@ -430,8 +458,8 @@ const parseMedia = (x: unknown): Media | null => {
     thumb,
     id: str(x.id, 60),
     author: str(x.author, 80),
-    authorUrl: safeUrl(x.authorUrl),
-    pageUrl: safeUrl(x.pageUrl),
+    authorUrl: pexelsPage(x.authorUrl),
+    pageUrl: pexelsPage(x.pageUrl),
   };
 };
 
@@ -475,6 +503,7 @@ const fresh = (): Draft => ({
   rate: 1,
   script: null,
   brandName: '',
+  res: 0,
   subtitle: true,
   postText: '',
 });
@@ -490,6 +519,7 @@ const parseDraft = (x: unknown): Draft => {
   if (typeof x.rate === 'number' && x.rate >= 0.8 && x.rate <= 1.25) d.rate = x.rate;
   d.script = parseScript(x.script);
   d.brandName = str(x.brandName, MAX.brand);
+  d.res = x.res === 720 || x.res === 1080 ? x.res : 0;
   d.subtitle = x.subtitle !== false;
   d.postText = str(x.postText, MAX.caption + 2000);
   const step = typeof x.step === 'number' ? Math.trunc(x.step) : 1;
@@ -497,13 +527,38 @@ const parseDraft = (x: unknown): Draft => {
   return d;
 };
 
-/* ================= Bản nháp (localStorage, có thể không dùng được) ================= */
+/* ================= Bản nháp (localStorage, có thể không dùng được) — TÁCH THEO UID ================= */
+// Máy dùng chung nhiều tài khoản: bản nháp nằm ở khóa `adsnl-xkai-draft-v1:<uid>`, ảnh AI ở kho IndexedDB `adsnl-xkai-<uid>`.
+// Đăng xuất → xóa cả hai (wipeUser). Bản nháp kiểu cũ không có uid (`adsnl-xkai-draft-v1`, kho `adsnl-xkai`) bị bỏ ngay.
 
 let draft: Draft = fresh();
 let loaded = false;
-const loadDraft = () => {
+/** uid sở hữu bản nháp / trạng thái đang nằm trong bộ nhớ ('' = chưa nạp). Chỉ ghi bản nháp khi trùng người đang đăng nhập. */
+let ownerUid = '';
+/** Tăng mỗi lần đặt lại (đổi tài khoản, Làm video mới, kịch bản mới): kết quả async về muộn của lượt cũ bị bỏ qua. */
+let epoch = 0;
+const uidNow = () => me()?.uid ?? '';
+const draftKey = (uid: string) => `${DRAFT_KEY}:${uid}`;
+const LEGACY_DB = 'adsnl-xkai';
+const dbName = (uid: string) => `${LEGACY_DB}-${uid}`;
+
+const dropLegacy = () => {
   try {
-    const raw = localStorage.getItem(DRAFT_KEY);
+    localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    /* bỏ qua */
+  }
+  try {
+    indexedDB.deleteDatabase(LEGACY_DB);
+  } catch {
+    /* bỏ qua */
+  }
+};
+
+const loadDraft = (uid: string) => {
+  dropLegacy();
+  try {
+    const raw = localStorage.getItem(draftKey(uid));
     draft = raw ? parseDraft(JSON.parse(raw)) : fresh();
   } catch {
     draft = fresh();
@@ -512,6 +567,7 @@ const loadDraft = () => {
 let saveTimer = 0;
 const saveNow = () => {
   window.clearTimeout(saveTimer);
+  if (!loaded || !ownerUid || ownerUid !== uidNow()) return; // không bao giờ ghi bản nháp của A dưới tên B
   try {
     const copy = {
       ...draft,
@@ -525,7 +581,7 @@ const saveNow = () => {
           }
         : null,
     };
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(copy));
+    localStorage.setItem(draftKey(ownerUid), JSON.stringify(copy));
   } catch {
     /* hết chỗ / chặn lưu: vẫn làm tiếp trong phiên này */
   }
@@ -536,21 +592,31 @@ const save = () => {
 };
 const clearDraft = () => {
   try {
-    localStorage.removeItem(DRAFT_KEY);
+    if (ownerUid) localStorage.removeItem(draftKey(ownerUid));
   } catch {
     /* bỏ qua */
   }
 };
 
-/* ---- Ảnh AI trong IndexedDB (khóa = id cảnh). Mọi lỗi đều bỏ qua: chỉ mất khả năng giữ ảnh qua lần tải trang. ---- */
+/* ---- Ảnh AI trong IndexedDB (kho riêng mỗi uid, khóa = id cảnh). Mọi lỗi đều bỏ qua: chỉ mất khả năng giữ ảnh qua lần tải trang. ---- */
 
-const IDB_NAME = 'adsnl-xkai';
 const IDB_STORE = 'ai';
 let dbP: Promise<IDBDatabase | null> | null = null;
-const openDb = (): Promise<IDBDatabase | null> =>
-  (dbP ??= new Promise((resolve) => {
+let dbUid = '';
+const closeDb = () => {
+  const p = dbP;
+  dbP = null;
+  dbUid = '';
+  void p?.then((db) => db?.close());
+};
+const openDb = (): Promise<IDBDatabase | null> => {
+  const uid = ownerUid;
+  if (!uid) return Promise.resolve(null);
+  if (dbP && dbUid !== uid) closeDb();
+  dbUid = uid;
+  return (dbP ??= new Promise((resolve) => {
     try {
-      const r = indexedDB.open(IDB_NAME, 1);
+      const r = indexedDB.open(dbName(uid), 1);
       r.onupgradeneeded = () => r.result.createObjectStore(IDB_STORE);
       r.onsuccess = () => resolve(r.result);
       r.onerror = () => resolve(null);
@@ -559,6 +625,7 @@ const openDb = (): Promise<IDBDatabase | null> =>
       resolve(null);
     }
   }));
+};
 const idbDo = async <T,>(mode: IDBTransactionMode, fn: (st: IDBObjectStore) => IDBRequest<T>): Promise<T | null> => {
   const db = await openDb();
   if (!db) return null;
@@ -580,13 +647,32 @@ const aiGet = async (id: string): Promise<Blob | null> => {
   return v instanceof Blob && v.size > 0 ? v : null;
 };
 
+/** Xóa sạch dữ liệu Xây kênh AI của một tài khoản trên máy này (đăng xuất). */
+const wipeUser = (uid: string) => {
+  if (!uid) return;
+  try {
+    localStorage.removeItem(draftKey(uid));
+  } catch {
+    /* bỏ qua */
+  }
+  if (dbUid === uid) closeDb(); // kết nối còn mở sẽ chặn deleteDatabase
+  try {
+    indexedDB.deleteDatabase(dbName(uid));
+  } catch {
+    /* bỏ qua */
+  }
+  dropLegacy();
+};
+
 /** Sau khi đọc bản nháp: nạp lại ảnh AI từ IndexedDB; không còn ảnh thì bỏ chọn để cảnh tự tìm hình kho. */
 const restoreAi = async () => {
+  const ep = epoch;
   const scenes = draft.script?.scenes ?? [];
   const pending = scenes.filter((s) => s.media?.origin === 'ai' && !s.media.src);
   if (!pending.length) return;
   for (const sc of pending) {
     const blob = await aiGet(sc.id);
+    if (ep !== epoch) return; // đã đổi tài khoản / làm video mới trong lúc chờ
     if (sc.media?.origin !== 'ai' || sc.media.src) continue; // khách đã đổi hình trong lúc chờ
     if (blob) {
       const url = URL.createObjectURL(blob);
@@ -611,6 +697,8 @@ class StudioError extends Error {
   constructor(
     public code: Code,
     public serverMessage = '',
+    /** Câu riêng do web tự đặt (vd kịch bản quá dài để đọc) — hiện thay câu chung của mã. */
+    public local = '',
   ) {
     super(code);
   }
@@ -736,6 +824,8 @@ let ttsAudioUrl = '';
 let ttsBusy = false;
 
 interface Output {
+  /** Số cảnh (1-based) bộ dựng báo không tải được hình. */
+  failed: number[];
   url: string;
   blob: Blob;
   mime: string;
@@ -764,6 +854,7 @@ const field = (id: string, label: string, control: HTMLElement, extra: (Node | n
 };
 
 const errText = (e: StudioError, ctx: 'script' | 'tts' | 'stock' | 'aiImage' | 'status' = 'script') => {
+  if (e.local) return e.local;
   if (e.code === 'quota' && ctx === 'aiImage') return TEXT.err.quotaImage;
   if (e.code === 'unknown' && e.serverMessage) return e.serverMessage;
   return TEXT.err[e.code];
@@ -862,15 +953,19 @@ const loadStatus = async (force = false) => {
   if (statusLoading || (!force && status && Date.now() - statusAt < 60000)) return;
   statusLoading = true;
   renderQuota();
+  const ep = epoch;
   try {
-    status = parseStatus(await call('status'));
+    const st = parseStatus(await call('status'));
+    if (ep !== epoch) return; // lượt cũ của tài khoản khác
+    status = st;
     statusAt = Date.now();
     statusErr = null;
   } catch (e) {
+    if (ep !== epoch) return;
     statusErr = e instanceof StudioError ? e : new StudioError('unknown');
     if (isVisible('studio')) showError(statusErr, 'status', () => void loadStatus(true));
   } finally {
-    statusLoading = false;
+    if (ep === epoch) statusLoading = false;
   }
   if (isVisible('studio')) {
     renderQuota();
@@ -1025,10 +1120,12 @@ const rateSelect = (id: string) => {
 };
 
 const counter = (el: HTMLInputElement | HTMLTextAreaElement, max: number) => {
-  const out = h('p', { class: 'xk-count', 'aria-live': 'polite' });
+  const out = h('p', { class: 'xk-count', 'aria-live': 'off' });
   const upd = () => {
     out.textContent = TEXT.chars(el.value.length, max);
     out.classList.toggle('is-full', el.value.length >= max);
+    // trình đọc màn hình chỉ đọc bộ đếm khi gần chạm giới hạn (≥ 90%), không đọc mỗi phím gõ
+    out.setAttribute('aria-live', el.value.length >= max * 0.9 ? 'polite' : 'off');
   };
   el.addEventListener('input', upd);
   upd();
@@ -1108,14 +1205,16 @@ const writeScript = async () => {
   scriptBusy = true;
   clearAlert();
   renderStage(false);
+  const ep = epoch;
   try {
     const d = await call('script', { topic: draft.topic.trim().slice(0, MAX.topic), source: draft.source.trim().slice(0, MAX.source), style: draft.style, lengthSec: draft.lengthSec });
+    if (ep !== epoch) return; // đã đổi tài khoản trong lúc chờ
     const script = parseScript(d.script);
     if (!script) throw new StudioError('upstream');
     // kịch bản mới: bỏ kết quả tìm hình / ảnh AI / video của kịch bản cũ
+    epoch += 1;
     searches.clear();
-    aiBlobs.clear();
-    aiClear();
+    releaseAi();
     dropOutput();
     draft.script = script;
     draft.postText = composePost(script);
@@ -1127,6 +1226,7 @@ const writeScript = async () => {
     renderStage(true);
     void loadStatus(true);
   } catch (e) {
+    if (ep !== epoch) return;
     scriptBusy = false;
     renderStage(false);
     showError(e, 'script', () => void writeScript());
@@ -1213,6 +1313,7 @@ const stepScript = () => {
           h('button', { type: 'button', class: 'btn btn-sm xk-icon-btn xk-del', 'aria-label': TEXT.del(n), title: TEXT.del(n), disabled: s.scenes.length <= 1, onclick: () => {
             s.scenes.splice(i, 1);
             searches.delete(sc.id);
+            if (sc.media?.origin === 'ai' && sc.media.src) URL.revokeObjectURL(sc.media.src);
             aiBlobs.delete(sc.id);
             aiDel(sc.id);
             saveNow();
@@ -1277,11 +1378,11 @@ const parseStock = (d: Obj): StockItem[] =>
     .map((x) => ({
       id: typeof x.id === 'number' || typeof x.id === 'string' ? String(x.id).slice(0, 60) : '',
       kind: (x.kind === 'video' ? 'video' : 'image') as StockItem['kind'],
-      src: safeUrl(x.src),
-      thumb: safeUrl(x.thumb) || safeUrl(x.src),
+      src: pexelsUrl(x.src),
+      thumb: pexelsUrl(x.thumb) || pexelsUrl(x.src),
       author: str(x.author, 80),
-      authorUrl: safeUrl(x.authorUrl),
-      pageUrl: safeUrl(x.pageUrl),
+      authorUrl: pexelsPage(x.authorUrl),
+      pageUrl: pexelsPage(x.pageUrl),
     }))
     .filter((x) => x.src && x.thumb);
 
@@ -1296,10 +1397,12 @@ const runSearch = async (sc: Scene, query: string, kind: 'photo' | 'video', page
   searches.set(sc.id, cur);
   redrawScene(sc.id);
   const cacheKey = `${kind}|${page}|${q.toLowerCase()}`;
+  const ep = epoch;
   try {
     let items = stockCache.get(cacheKey);
     if (!items) {
       items = parseStock(await call('stock', { query: q, kind, page }));
+      if (ep !== epoch) return;
       stockCache.set(cacheKey, items);
     }
     cur.items = items;
@@ -1308,6 +1411,7 @@ const runSearch = async (sc: Scene, query: string, kind: 'photo' | 'video', page
       saveNow();
     }
   } catch (e) {
+    if (ep !== epoch) return;
     cur.error = e instanceof StudioError ? e : new StudioError('unknown');
     if (cur.error.code !== 'busy' && cur.error.code !== 'upstream' && cur.error.code !== 'net' && cur.error.code !== 'timeout') showError(cur.error, 'stock');
   } finally {
@@ -1320,9 +1424,11 @@ let autoRunning = false;
 const autoSearch = async () => {
   if (autoRunning || (status && !status.ready.stock)) return;
   autoRunning = true;
+  const ep = epoch;
   try {
     // tuần tự, để không vượt giới hạn 20 yêu cầu/phút của trạm
     for (const sc of draft.script?.scenes ?? []) {
+      if (ep !== epoch) break;
       if (searches.has(sc.id)) continue;
       const q = sceneQuery(sc);
       if (!q) continue;
@@ -1456,9 +1562,12 @@ const makeAiImage = async (sc: Scene) => {
   if (aiBusy.has(sc.id)) return;
   aiBusy.add(sc.id);
   redrawScene(sc.id);
+  const ep = epoch;
   try {
     const prompt = (sc.imagePrompt || `${sc.keywords.join(', ')} ${sc.text}`).trim().slice(0, MAX.prompt);
     const d = await call('aiImage', { prompt });
+    // khách đã "Làm video mới" / viết kịch bản mới / đổi tài khoản, hoặc đã xóa cảnh này: bỏ ảnh về muộn
+    if (ep !== epoch || !draft.script?.scenes.includes(sc)) return;
     const mime = typeof d.mime === 'string' && /^image\/(png|jpeg|webp)$/.test(d.mime) ? d.mime : 'image/png';
     const blob = b64ToBlob(d.image, mime);
     if (!blob) throw new StudioError('upstream');
@@ -1470,11 +1579,11 @@ const makeAiImage = async (sc: Scene) => {
     sc.media = { kind: 'image', origin: 'ai', src: url, thumb: url, id: '', author: '', authorUrl: '', pageUrl: '' };
     saveNow();
   } catch (e) {
-    showError(e, 'aiImage', () => void makeAiImage(sc));
+    if (ep === epoch) showError(e, 'aiImage', () => void makeAiImage(sc));
   } finally {
     aiBusy.delete(sc.id);
   }
-  redrawScene(sc.id);
+  if (ep === epoch) redrawScene(sc.id);
 };
 
 /* ---- Giọng đọc ---- */
@@ -1486,7 +1595,7 @@ const getVoice = async (signal?: AbortSignal): Promise<Blob> => {
   const hit = ttsCache.get(key);
   if (hit) return hit;
   const text = narration(draft.script!);
-  if (text.length > MAX.tts) throw new StudioError('bad', TEXT.err.ttsLong);
+  if (text.length > MAX.tts) throw new StudioError('bad', '', TEXT.err.ttsLong);
   const d = await call('tts', { text, voice: draft.voice, rate: draft.rate }, signal);
   const blob = b64ToBlob(d.audio, 'audio/mpeg');
   if (!blob) throw new StudioError('upstream');
@@ -1504,14 +1613,17 @@ const listen = async () => {
   }
   ttsBusy = true;
   renderVoiceBox();
+  const ep = epoch;
   try {
     const blob = await getVoice();
+    if (ep !== epoch) return;
     const old = ttsAudioUrl;
     ttsAudioUrl = URL.createObjectURL(blob);
     ttsBusy = false;
     renderVoiceBox(true);
     if (old) URL.revokeObjectURL(old);
   } catch (e) {
+    if (ep !== epoch) return;
     ttsBusy = false;
     renderVoiceBox();
     showError(e, 'tts', () => void listen());
@@ -1562,9 +1674,46 @@ const stepMedia = () => {
 
 /* ================= Bước 4: Dựng video ================= */
 
+/** Máy yếu / điện thoại (RAM ≤ 4 GB hoặc màn cảm ứng là chính): mặc định dựng 720×1280 để không treo tab. */
+const weakDevice = () => {
+  const mem = (navigator as { deviceMemory?: number }).deviceMemory;
+  let coarse = false;
+  try {
+    coarse = window.matchMedia('(pointer: coarse)').matches;
+  } catch {
+    /* bỏ qua */
+  }
+  return (typeof mem === 'number' && mem <= 4) || coarse;
+};
+const resNow = (): 720 | 1080 => draft.res || (weakDevice() ? 720 : 1080);
+const sizeOf = (r: 720 | 1080) => (r === 720 ? { width: 720, height: 1280 } : { width: 1080, height: 1920 });
+
+/** Đường dựng của trình duyệt (để báo khi tiếng ra Opus). Hàm có ở bộ dựng thật; bản giả không có → bỏ qua. */
+type PathInfo = { audio?: string; audioCodec?: string } | null;
+const pathInfo = new Map<number, Promise<PathInfo>>();
+const detectPath = (r: 720 | 1080): Promise<PathInfo> => {
+  const fn = (renderer as unknown as { detectRenderPath?: (w: number, h: number) => Promise<PathInfo> }).detectRenderPath;
+  if (!fn) return Promise.resolve(null);
+  let p = pathInfo.get(r);
+  if (!p) {
+    const { width, height } = sizeOf(r);
+    p = fn(width, height).catch(() => null);
+    pathInfo.set(r, p);
+  }
+  return p;
+};
+const isOpus = (i: PathInfo) => Boolean(i && (i.audioCodec === 'opus' || /opus/i.test(i.audio ?? '')));
+
+/** Danh sách cảnh hỏng hình từ stats.failedScenes của bộ dựng (chỉ số 0-based) → số cảnh 1-based, đã lọc. */
+const failedFrom = (out: unknown, n: number): number[] => {
+  const f = (out as { stats?: { failedScenes?: unknown } })?.stats?.failedScenes;
+  if (!Array.isArray(f)) return [];
+  return [...new Set(f.filter((i): i is number => Number.isInteger(i) && i >= 0 && i < n))].sort((a, b) => a - b).map((i) => i + 1);
+};
+
 const renderKey = () =>
   draft.script
-    ? JSON.stringify([ttsKey(), draft.script.scenes.map((s) => [s.text, s.media?.src ?? '']), draft.script.hook, draft.script.cta, draft.brandName.trim(), draft.subtitle])
+    ? JSON.stringify([ttsKey(), draft.script.scenes.map((s) => [s.text, s.media?.src ?? '']), draft.script.hook, draft.script.cta, draft.brandName.trim(), draft.subtitle, resNow()])
     : '';
 
 const dropOutput = () => {
@@ -1597,11 +1746,23 @@ const doRender = async () => {
     return;
   }
   clearAlert();
+  // Tạo + resume() AudioContext NGAY trong cú bấm (trước mọi await): Safari/iOS chỉ cho phát/giải mã tiếng khi gắn với thao tác người dùng.
+  let audioContext: AudioContext | undefined;
+  try {
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (AC) {
+      audioContext = new AC();
+      void audioContext.resume().catch(() => undefined);
+    }
+  } catch {
+    audioContext = undefined;
+  }
   const ctl = new AbortController();
   renderCtl = ctl;
   renderProgress = 0;
   renderPhase = 'voice';
   renderStage(false);
+  const ep = epoch;
   try {
     const audio = await getVoice(ctl.signal);
     if (ctl.signal.aborted) throw new DOMException('aborted', 'AbortError');
@@ -1614,22 +1775,32 @@ const doRender = async () => {
       text: [i === 0 ? s.hook : '', sc.text, i === last ? s.cta : ''].map((x) => x.trim()).filter(Boolean).join(' '),
     }));
     const brandName = draft.brandName.trim();
-    const out = await renderer.renderVideo({
+    // audioContext: trường mới của hợp đồng bộ dựng (B); bản cũ bỏ qua trường lạ
+    const input: renderer.RenderInput & { audioContext?: AudioContext } = {
       scenes,
       audio,
+      ...sizeOf(resNow()),
       brand: brandName ? { name: brandName } : undefined,
       subtitle: draft.subtitle,
       onProgress: (p) => updateProgress(p),
       signal: ctl.signal,
-    });
+      audioContext,
+    };
+    const out = await renderer.renderVideo(input);
+    if (ep !== epoch) return; // đã đổi tài khoản
     dropOutput();
-    output = { url: URL.createObjectURL(out.blob), blob: out.blob, mime: out.mime, durationSec: Math.round(out.durationSec), key: renderKey() };
+    const failed = failedFrom(out, scenes.length);
+    output = { url: URL.createObjectURL(out.blob), blob: out.blob, mime: out.mime, durationSec: Math.round(out.durationSec), key: renderKey(), failed };
     renderProgress = -1;
     renderCtl = null;
     renderStage(false);
-    info(TEXT.rendered(output.durationSec), 'success');
+    if (failed.length) {
+      info(`${TEXT.rendered(output.durationSec)} ${TEXT.failedScenes(failed.join(', '))}`);
+      if (alertBox) alertBox.dataset.code = 'failed-scenes';
+    } else info(TEXT.rendered(output.durationSec), 'success');
     stage?.querySelector<HTMLElement>('#xk-download')?.focus();
   } catch (e) {
+    if (ep !== epoch) return;
     const aborted = ctl.signal.aborted || (e instanceof DOMException && e.name === 'AbortError');
     renderProgress = -1;
     renderCtl = null;
@@ -1640,6 +1811,9 @@ const doRender = async () => {
       info(TEXT.renderFailed);
       if (alertBox) alertBox.dataset.kind = 'error';
     }
+  } finally {
+    // bộ dựng có thể đã tự đóng; đóng lại lần nữa thì lỗi → bỏ qua
+    if (audioContext && audioContext.state !== 'closed') void audioContext.close().catch(() => undefined);
   }
 };
 
@@ -1665,6 +1839,24 @@ const stepRender = () => {
   const running = renderProgress >= 0;
   const miss = missingMedia();
   const offTts = Boolean(status && !status.ready.tts);
+  const resPick = radios('xk-res', TEXT.res, [720, 1080] as const, (r) => (r === 720 ? TEXT.res720 : TEXT.res1080), resNow(), (v) => {
+    draft.res = v;
+    saveNow();
+    markStale();
+    void showOpus();
+  });
+  const notes = h('ul', { class: 'xk-notes' },
+    h('li', { text: TEXT.aiLabelNote }),
+    !renderer.canRenderMp4() ? h('li', { text: TEXT.webmNote }) : null,
+    (renderer as unknown as { isStub?: boolean }).isStub === true ? h('li', { class: 'xk-stub', text: TEXT.stubNote }) : null,
+  );
+  const showOpus = async () => {
+    const opus = isOpus(await detectPath(resNow()));
+    const li = notes.querySelector('#xk-opus');
+    if (opus && !li) notes.append(h('li', { id: 'xk-opus', text: TEXT.opusNote }));
+    else if (!opus && li) li.remove();
+  };
+  void showOpus();
   const renderBtn = h('button', { type: 'button', class: output ? 'btn' : 'btn btn-primary', id: 'xk-render', disabled: running || offTts, onclick: () => void doRender() }, icon(output ? 'replay' : 'play'), output ? TEXT.rerender : TEXT.render);
   const pct = Math.round(Math.max(0, renderProgress) * 100);
   const progress = running
@@ -1679,6 +1871,7 @@ const stepRender = () => {
     ? h('div', { class: 'xk-result' },
         h('video', { class: 'xk-video', src: output.url, controls: true, playsinline: true, preload: 'metadata', 'aria-label': TEXT.preview }),
         h('div', { class: 'xk-result-side' },
+          output.failed.length ? h('p', { class: 'xk-note xk-note--warn', id: 'xk-failed', text: TEXT.failedScenes(output.failed.join(', ')) }) : null,
           stale ? h('p', { class: 'xk-note xk-note--warn', id: 'xk-stale', text: TEXT.stale }) : null,
           downloadLink('xk-download'),
         ),
@@ -1691,12 +1884,9 @@ const stepRender = () => {
     h('div', { class: 'xk-form' },
       field('xk-brand', TEXT.brand, brand),
       h('label', { class: 'xk-check', for: 'xk-sub' }, sub, h('span', { text: TEXT.subtitle })),
+      resPick,
     ),
-    h('ul', { class: 'xk-notes' },
-      h('li', { text: TEXT.aiLabelNote }),
-      !renderer.canRenderMp4() ? h('li', { text: TEXT.webmNote }) : null,
-      (renderer as unknown as { isStub?: boolean }).isStub === true ? h('li', { class: 'xk-stub', text: TEXT.stubNote }) : null,
-    ),
+    notes,
     miss.length ? h('p', { class: 'xk-note xk-note--warn', id: 'xk-missing', text: TEXT.needMedia(miss.join(', ')) }) : null,
     offTts ? h('p', { class: 'xk-note xk-note--warn', text: TEXT.offTts }) : null,
     progress,
@@ -1757,6 +1947,53 @@ const preparing = () => {
   );
 };
 
+/** Thu hồi URL blob của ảnh AI đang dùng + xóa ảnh AI khỏi bộ nhớ và IndexedDB. */
+const releaseAi = () => {
+  for (const sc of draft.script?.scenes ?? []) if (sc.media?.origin === 'ai' && sc.media.src.startsWith('blob:')) URL.revokeObjectURL(sc.media.src);
+  aiBlobs.clear();
+  aiBusy.clear();
+  aiClear();
+};
+const releaseTts = () => {
+  ttsCache.clear();
+  if (ttsAudioUrl) URL.revokeObjectURL(ttsAudioUrl);
+  ttsAudioUrl = '';
+  ttsBusy = false;
+};
+
+/**
+ * Đặt lại TOÀN BỘ trạng thái trong bộ nhớ (đổi tài khoản / đăng xuất): bản nháp, lượt, tìm hình, giọng, video, ảnh AI,
+ * thu hồi mọi URL blob, hủy dựng đang chạy, gỡ giao diện. Không đụng dữ liệu lưu của tài khoản kia (đã tách theo uid).
+ */
+const resetMemory = () => {
+  epoch += 1;
+  window.clearTimeout(saveTimer);
+  renderCtl?.abort();
+  renderCtl = null;
+  renderProgress = -1;
+  scriptBusy = false;
+  for (const sc of draft.script?.scenes ?? []) if (sc.media?.origin === 'ai' && sc.media.src.startsWith('blob:')) URL.revokeObjectURL(sc.media.src);
+  aiBlobs.clear();
+  aiBusy.clear();
+  releaseTts();
+  dropOutput();
+  searches.clear();
+  stockCache.clear();
+  status = null;
+  statusAt = 0;
+  statusErr = null;
+  statusLoading = false;
+  shownSig = '';
+  callTimes.length = 0;
+  draft = fresh();
+  loaded = false;
+  ownerUid = '';
+  closeDb();
+  if (stage) stopMedia(stage);
+  root?.remove();
+  root = alertBox = quotaEl = stepBar = stage = null;
+};
+
 const build = (host: HTMLElement) => {
   alertBox = h('div', { class: 'auth-alert xk-alert', role: 'alert', id: 'xk-alert' });
   quotaEl = h('p', { class: 'xk-quota', id: 'xk-quota', role: 'status' });
@@ -1767,10 +2004,11 @@ const build = (host: HTMLElement) => {
     const ok = await confirmDialog({ title: TEXT.newVideoAsk, body: [TEXT.newVideoBody], confirm: TEXT.newVideoOk, cancel: TEXT.cancel, danger: true });
     if (!ok.ok) return;
     clearDraft();
+    epoch += 1; // ảnh AI / kịch bản / tìm hình đang chờ của bản nháp cũ sẽ bị bỏ khi về
+    releaseAi();
+    releaseTts();
     draft = fresh();
     searches.clear();
-    aiBlobs.clear();
-    aiClear();
     dropOutput();
     clearAlert();
     renderStage(true);
@@ -1786,17 +2024,22 @@ const build = (host: HTMLElement) => {
   host.replaceChildren(root);
 };
 
-register('studio', {
-  enter() {
+const modulesEnter = () => studioModule.enter({ section: 'studio', sub: '' });
+const studioModule = {
+  enter(_r?: unknown) {
     const host = byId('xk-root');
     if (!host) return;
     if (!aiStudio.endpoint) {
       if (!host.querySelector('.xk-prep')) host.replaceChildren(preparing());
       return;
     }
+    const uid = uidNow();
+    if (!uid) return;
+    if (loaded && ownerUid !== uid) resetMemory(); // đổi tài khoản không tải lại trang
     let fresh0 = false;
     if (!loaded) {
-      loadDraft();
+      ownerUid = uid;
+      loadDraft(uid);
       loaded = true;
       fresh0 = true;
     }
@@ -1806,6 +2049,41 @@ register('studio', {
     if (fresh0) void restoreAi();
     void loadStatus();
   },
+};
+register('studio', studioModule);
+
+// Đăng xuất: xóa bản nháp + kho ảnh AI của tài khoản trên máy này (máy dùng chung). Bắt ở pha capture để chạy
+// TRƯỚC khi security.ts gọi signOut() và chuyển trang.
+document.addEventListener(
+  'click',
+  (e) => {
+    if (!(e.target as Element | null)?.closest?.('[data-signout]')) return;
+    const uid = ownerUid || uidNow();
+    resetMemory();
+    wipeUser(uid);
+  },
+  true,
+);
+let authUid = '';
+onAuthStateChanged(auth, (user) => {
+  const uid = user?.uid ?? '';
+  if (uid === authUid) return;
+  const prev = authUid;
+  authUid = uid;
+  if (!uid && prev) {
+    // đăng xuất (kể cả từ thẻ khác / hết phiên)
+    resetMemory();
+    wipeUser(prev);
+    return;
+  }
+  if (loaded && ownerUid && ownerUid !== uid) {
+    // đổi sang tài khoản khác mà không tải lại trang: dựng lại mục từ đầu cho người mới
+    resetMemory();
+    if (isVisible('studio')) {
+      byId('xk-root')?.replaceChildren();
+      queueMicrotask(() => document.querySelector('[data-view="studio"]') && modulesEnter());
+    }
+  }
 });
 
 // Rời trang khi đang dựng: báo trình duyệt hỏi lại (video sẽ mất)
