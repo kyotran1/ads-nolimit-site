@@ -8,7 +8,9 @@
  * aiStudio.endpoint rỗng → thẻ "Đang chuẩn bị", không gọi gì.
  *
  * Dữ liệu từ trạm KHÔNG tin tuyệt đối: cắt độ dài, bỏ phần tử sai kiểu, đường dẫn chỉ nhận https://, mọi chữ đặt bằng textContent.
- * Bản nháp (chủ đề, kịch bản, hình kho đã chọn, tùy chọn) giữ trong localStorage (try/catch; ảnh AI và video không lưu — chỉ trong bộ nhớ).
+ * Bản nháp (chủ đề, kịch bản, hình kho đã chọn, tùy chọn) giữ trong localStorage (try/catch). Ảnh AI (đã tốn lượt) giữ trong IndexedDB
+ * theo id cảnh (quá lớn cho localStorage); không mở được IndexedDB thì ảnh AI chỉ sống trong phiên. Video đã dựng chỉ trong bộ nhớ.
+ * Tìm hình tự động ở bước 3 tự giãn nhịp để không vượt giới hạn 20 yêu cầu/phút/người của trạm (xem waitSlot).
  * Bộ dựng video: ../studio/render-entry (đang trỏ bản giả render-stub.ts cho tới khi render.ts xong).
  */
 import { aiStudio, primaryChannel } from '../../config/site';
@@ -414,7 +416,10 @@ const newId = () => `s${Date.now().toString(36)}${(++seq).toString(36)}${Math.ra
 const cleanTag = (t: string) => t.replace(/^#+/, '').replace(/[\s#]+/g, '').slice(0, 60);
 
 const parseMedia = (x: unknown): Media | null => {
-  if (!isObj(x) || x.origin !== 'stock') return null; // ảnh AI (blob:) không giữ qua lần tải trang
+  if (!isObj(x)) return null;
+  // ảnh AI: bản nháp chỉ ghi dấu; tệp ảnh nằm trong IndexedDB, nạp lại bằng restoreAi() (src rỗng = đang nạp)
+  if (x.origin === 'ai') return { kind: 'image', origin: 'ai', src: '', thumb: '', id: '', author: '', authorUrl: '', pageUrl: '' };
+  if (x.origin !== 'stock') return null;
   const src = safeUrl(x.src);
   const thumb = safeUrl(x.thumb) || src;
   if (!src) return null;
@@ -508,10 +513,16 @@ let saveTimer = 0;
 const saveNow = () => {
   window.clearTimeout(saveTimer);
   try {
-    const copy: Draft = {
+    const copy = {
       ...draft,
       script: draft.script
-        ? { ...draft.script, scenes: draft.script.scenes.map((s) => ({ ...s, media: s.media?.origin === 'stock' ? s.media : null })) }
+        ? {
+            ...draft.script,
+            scenes: draft.script.scenes.map((s) => ({
+              ...s,
+              media: s.media?.origin === 'stock' ? s.media : s.media?.origin === 'ai' ? { origin: 'ai', kind: 'image' } : null,
+            })),
+          }
         : null,
     };
     localStorage.setItem(DRAFT_KEY, JSON.stringify(copy));
@@ -531,6 +542,69 @@ const clearDraft = () => {
   }
 };
 
+/* ---- Ảnh AI trong IndexedDB (khóa = id cảnh). Mọi lỗi đều bỏ qua: chỉ mất khả năng giữ ảnh qua lần tải trang. ---- */
+
+const IDB_NAME = 'adsnl-xkai';
+const IDB_STORE = 'ai';
+let dbP: Promise<IDBDatabase | null> | null = null;
+const openDb = (): Promise<IDBDatabase | null> =>
+  (dbP ??= new Promise((resolve) => {
+    try {
+      const r = indexedDB.open(IDB_NAME, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(IDB_STORE);
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => resolve(null);
+      r.onblocked = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  }));
+const idbDo = async <T,>(mode: IDBTransactionMode, fn: (st: IDBObjectStore) => IDBRequest<T>): Promise<T | null> => {
+  const db = await openDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const req = fn(db.transaction(IDB_STORE, mode).objectStore(IDB_STORE));
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+};
+const aiPut = (id: string, blob: Blob) => void idbDo('readwrite', (st) => st.put(blob, id));
+const aiDel = (id: string) => void idbDo('readwrite', (st) => st.delete(id));
+const aiClear = () => void idbDo('readwrite', (st) => st.clear());
+const aiGet = async (id: string): Promise<Blob | null> => {
+  const v = await idbDo<unknown>('readonly', (st) => st.get(id));
+  return v instanceof Blob && v.size > 0 ? v : null;
+};
+
+/** Sau khi đọc bản nháp: nạp lại ảnh AI từ IndexedDB; không còn ảnh thì bỏ chọn để cảnh tự tìm hình kho. */
+const restoreAi = async () => {
+  const scenes = draft.script?.scenes ?? [];
+  const pending = scenes.filter((s) => s.media?.origin === 'ai' && !s.media.src);
+  if (!pending.length) return;
+  for (const sc of pending) {
+    const blob = await aiGet(sc.id);
+    if (sc.media?.origin !== 'ai' || sc.media.src) continue; // khách đã đổi hình trong lúc chờ
+    if (blob) {
+      const url = URL.createObjectURL(blob);
+      aiBlobs.set(sc.id, blob);
+      sc.media = { kind: 'image', origin: 'ai', src: url, thumb: url, id: '', author: '', authorUrl: '', pageUrl: '' };
+    } else {
+      sc.media = null;
+      searches.delete(sc.id);
+    }
+  }
+  saveNow();
+  if (isVisible('studio') && stage) {
+    if (draft.step === 3) pending.forEach((sc) => redrawScene(sc.id));
+    else rerenderKeepFocus();
+    if (draft.step === 3) void autoSearch();
+  }
+};
+
 /* ================= Gọi trạm ================= */
 
 class StudioError extends Error {
@@ -544,6 +618,26 @@ class StudioError extends Error {
 
 const TIMEOUT: Record<string, number> = { status: 20000, script: 90000, tts: 60000, stock: 30000, aiImage: 90000 };
 
+/** Thời điểm các lời gọi trạm trong 60 giây gần nhất (để tìm hình tự động không vượt 20 yêu cầu/phút/người). */
+const RATE_WINDOW_MS = 60000;
+/** Tìm hình TỰ ĐỘNG chỉ gửi khi trong 60 giây gần nhất có < 16 lời gọi: chừa 4 chỗ cho thao tác của khách (nghe thử, ảnh AI…). */
+const AUTO_MAX_PER_WINDOW = 16;
+const callTimes: number[] = [];
+const recentCalls = () => {
+  const cut = Date.now() - RATE_WINDOW_MS;
+  while (callTimes.length && callTimes[0] <= cut) callTimes.shift();
+  return callTimes.length;
+};
+const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
+/** Chờ tới khi còn chỗ trong cửa sổ 60 giây; false = khách đã rời bước 3 / rời mục (thôi tìm). */
+const waitSlot = async (): Promise<boolean> => {
+  for (;;) {
+    if (draft.step !== 3 || !isVisible('studio')) return false;
+    if (recentCalls() < AUTO_MAX_PER_WINDOW) return true;
+    await sleep(Math.min(5000, Math.max(200, callTimes[0] + RATE_WINDOW_MS - Date.now() + 50)));
+  }
+};
+
 const call = async (action: string, params: Obj = {}, signal?: AbortSignal): Promise<Obj> => {
   const user = me();
   if (!user) throw new StudioError('auth');
@@ -556,6 +650,8 @@ const call = async (action: string, params: Obj = {}, signal?: AbortSignal): Pro
     }
     const ctl = new AbortController();
     const timer = window.setTimeout(() => ctl.abort(), TIMEOUT[action] ?? 45000);
+    recentCalls();
+    callTimes.push(Date.now());
     const onAbort = () => ctl.abort();
     signal?.addEventListener('abort', onAbort);
     try {
@@ -1019,6 +1115,7 @@ const writeScript = async () => {
     // kịch bản mới: bỏ kết quả tìm hình / ảnh AI / video của kịch bản cũ
     searches.clear();
     aiBlobs.clear();
+    aiClear();
     dropOutput();
     draft.script = script;
     draft.postText = composePost(script);
@@ -1117,6 +1214,7 @@ const stepScript = () => {
             s.scenes.splice(i, 1);
             searches.delete(sc.id);
             aiBlobs.delete(sc.id);
+            aiDel(sc.id);
             saveNow();
             renderStage(false);
             stage?.querySelector<HTMLElement>(`#xk-sc-${Math.min(i, s.scenes.length - 1)}`)?.focus();
@@ -1225,13 +1323,20 @@ const autoSearch = async () => {
   try {
     // tuần tự, để không vượt giới hạn 20 yêu cầu/phút của trạm
     for (const sc of draft.script?.scenes ?? []) {
-      if (draft.step !== 3 || !isVisible('studio')) break;
       if (searches.has(sc.id)) continue;
       const q = sceneQuery(sc);
       if (!q) continue;
+      if (!(await waitSlot())) break;
+      if (searches.has(sc.id)) continue; // khách tự tìm trong lúc chờ
       await runSearch(sc, q, sc.media?.kind === 'video' ? 'video' : 'photo', 1);
       const err = searches.get(sc.id)?.error;
-      if (err && (err.code === 'busy' || err.code === 'off' || err.code === 'nokey' || err.code === 'auth' || err.code === 'budget')) break;
+      if (err?.code === 'busy') {
+        // trạm báo quá nhanh (vd khách vừa thao tác nhiều): chờ 20 giây rồi tìm tiếp từ cảnh này
+        searches.delete(sc.id);
+        window.setTimeout(() => void autoSearch(), 20000);
+        break;
+      }
+      if (err && (err.code === 'off' || err.code === 'nokey' || err.code === 'auth' || err.code === 'budget')) break;
     }
   } finally {
     autoRunning = false;
@@ -1251,7 +1356,9 @@ const credit = (m: Media) => {
 const sceneMediaCard = (sc: Scene, i: number) => {
   const n = i + 1;
   const se = searches.get(sc.id);
-  const preview = sc.media
+  const preview: HTMLElement = sc.media && !sc.media.thumb
+    ? h('div', { class: 'xk-preview xk-preview--empty', 'aria-busy': 'true' }, spinner())
+    : sc.media
     ? h('div', { class: 'xk-preview' },
         h('img', { src: mediaUrl(sc), alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }),
         sc.media.kind === 'video' ? h('span', { class: 'xk-badge' }, icon('play'), TEXT.kinds.video) : null,
@@ -1281,8 +1388,10 @@ const sceneMediaCard = (sc: Scene, i: number) => {
           const on = sc.media?.origin === 'stock' && sc.media.src === it.src;
           return h('li', {},
             h('button', { type: 'button', class: 'xk-thumb', 'aria-pressed': on ? 'true' : 'false', 'aria-label': TEXT.pick(k + 1, it.author), onclick: () => {
+              if (sc.media?.origin === 'ai' && sc.media.src) URL.revokeObjectURL(sc.media.src);
               sc.media = toMedia(it);
               aiBlobs.delete(sc.id);
+              aiDel(sc.id);
               saveNow();
               redrawScene(sc.id);
               stage?.querySelector<HTMLElement>(`[data-scene="${sc.id}"] .xk-thumb[aria-pressed="true"]`)?.focus();
@@ -1357,6 +1466,7 @@ const makeAiImage = async (sc: Scene) => {
     if (old) URL.revokeObjectURL(old);
     const url = URL.createObjectURL(blob);
     aiBlobs.set(sc.id, blob);
+    aiPut(sc.id, blob);
     sc.media = { kind: 'image', origin: 'ai', src: url, thumb: url, id: '', author: '', authorUrl: '', pageUrl: '' };
     saveNow();
   } catch (e) {
@@ -1428,7 +1538,7 @@ const renderVoiceBox = (play = false) => {
   if (play && audio) void (audio as HTMLAudioElement).play().catch(() => undefined);
 };
 
-const missingMedia = () => (draft.script?.scenes ?? []).map((s, i) => (s.media ? 0 : i + 1)).filter(Boolean);
+const missingMedia = () => (draft.script?.scenes ?? []).map((s, i) => (s.media?.src ? 0 : i + 1)).filter(Boolean);
 
 const stepMedia = () => {
   const s = draft.script!;
@@ -1660,6 +1770,7 @@ const build = (host: HTMLElement) => {
     draft = fresh();
     searches.clear();
     aiBlobs.clear();
+    aiClear();
     dropOutput();
     clearAlert();
     renderStage(true);
@@ -1683,13 +1794,16 @@ register('studio', {
       if (!host.querySelector('.xk-prep')) host.replaceChildren(preparing());
       return;
     }
+    let fresh0 = false;
     if (!loaded) {
       loadDraft();
       loaded = true;
+      fresh0 = true;
     }
     if (!root || !host.contains(root)) build(host);
     renderQuota();
     renderStage(false);
+    if (fresh0) void restoreAi();
     void loadStatus();
   },
 });
