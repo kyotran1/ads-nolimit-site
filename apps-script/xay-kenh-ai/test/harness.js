@@ -65,14 +65,20 @@ export class FsFake {
       this.calls.runQuery++;
       const q = payload.structuredQuery;
       const coll = q.from[0].collectionId;
-      const ff = q.where.fieldFilter;
+      const filters = q.where.compositeFilter ? q.where.compositeFilter.filters.map((f) => f.fieldFilter) : [q.where.fieldFilter];
+      if (q.where.compositeFilter && q.where.compositeFilter.op !== 'AND') throw new Error('chi ho tro AND');
       const out = [];
       for (const [p, d] of this.docs) {
         if (!p.startsWith(coll + '/') || p.split('/').length !== 2) continue;
-        const v = d.fields[ff.field.fieldPath];
-        if (ff.op === 'EQUAL' && v && v.stringValue === ff.value.stringValue) {
-          out.push({ document: { name: `${DB}/${p}`, fields: structuredClone(d.fields), updateTime: d.updateTime }, readTime: 'x' });
-        }
+        const okAll = filters.every((ff) => {
+          const v = d.fields[ff.field.fieldPath];
+          return ff.op === 'EQUAL' && v && v.stringValue === ff.value.stringValue;
+        });
+        if (!okAll) continue;
+        let fields = structuredClone(d.fields);
+        if (q.select) fields = Object.fromEntries(q.select.fields.map((f) => [f.fieldPath, fields[f.fieldPath]]).filter(([, v]) => v));
+        out.push({ document: { name: `${DB}/${p}`, fields, updateTime: d.updateTime }, readTime: 'x' });
+        if (q.limit && out.length >= q.limit) break;
       }
       return { status: 200, body: out.length ? out : [{ readTime: 'x' }] };
     }

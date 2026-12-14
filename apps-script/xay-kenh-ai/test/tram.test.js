@@ -15,7 +15,7 @@ const ready = () => {
 };
 
 describe('xac minh nguoi dung', () => {
-  test('token gia (chu ky / khong co trong Google) bi tu choi: auth, khong doc Firestore', () => {
+  test('token gia (chu ky / khong co trong Google) bi tu choi: auth, khong doc key cua khach', () => {
     const env = ready();
     const fake = jwt({ uid: 'alice', exp: Math.floor(T0 / 1000) + 999 }); // dung dang nhung Google khong nhan
     const r = env.post({ action: 'status', idToken: fake });
@@ -23,7 +23,8 @@ describe('xac minh nguoi dung', () => {
     assert.equal(r.code, 'auth');
     assert.equal(typeof r.message, 'string');
     assert.equal(env.callsTo('https://identitytoolkit').length, 1);
-    assert.equal(env.fs.calls.runQuery, 0);
+    const keyQueries = env.callsTo('https://firestore.googleapis.com').filter((c) => c.url.endsWith(':runQuery') && c.payload.structuredQuery.where.fieldFilter);
+    assert.equal(keyQueries.length, 0, 'chi doc danh sach uid (1 lan), khong doc key theo uid');
   });
   test('token het han hoac sai du an: auth ngay, khong goi Google', () => {
     const env = ready();
@@ -97,6 +98,7 @@ describe('kiem key', () => {
       quota: { month: '2026-12', used: 2, limit: 50 },
       images: { used: 1, limit: 20 }, // key 1 khong ghi aiImageQuota = mac dinh 20 > 10
       ttsChars: { used: 300, limit: 300000 },
+      cost: { used: 0, limit: 60000 },
       ready: { script: true, tts: false, stock: true, aiImage: false },
     });
     assert.deepEqual(leaked(env, [raw]), []);
@@ -406,10 +408,10 @@ describe('gioi han toc do', () => {
     env.now += 60000;
     assert.equal(env.post({ action: 'status', idToken: A }).ok, true);
   });
-  test('token chua xac minh: toi da 30 lan goi Google / phut toan tram (sau kiem doc lap, Q1)', () => {
+  test('token mang sub khong co key: khong goi Google (loc bang danh sach uid, R1)', () => {
     const env = ready();
-    for (let i = 0; i < 120; i++) env.post({ action: 'status', idToken: jwt({ uid: 'u' + i }) });
-    assert.equal(env.callsTo('https://identitytoolkit').length, 30);
+    for (let i = 0; i < 120; i++) assert.equal(env.post({ action: 'status', idToken: jwt({ uid: 'u' + i }) }).code, 'nokey');
+    assert.equal(env.callsTo('https://identitytoolkit').length, 0);
   });
   test('yeu cau sai dang bi tu choi truoc khi dem / goi mang', () => {
     const env = ready();

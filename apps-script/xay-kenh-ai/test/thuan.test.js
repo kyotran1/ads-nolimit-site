@@ -188,7 +188,7 @@ describe('cong tru ngan sach / han muc', () => {
   });
   test('applyCounters: cong / hoan, khong am, so nguyen', () => {
     const n = G.applyCounters({ videos: 1, images: 0, ttsChars: 10, costVnd: 50 }, { spentVnd: 50 }, { videos: -1, costVnd: -80, ttsChars: -20 });
-    assert.deepEqual(plain(n), { usage: { videos: 0, images: 0, ttsChars: 0, costVnd: 0, fails: 0, imageOvers: 0 }, budget: { spentVnd: 0, overVnd: 0 } });
+    assert.deepEqual(plain(n), { usage: { videos: 0, images: 0, ttsChars: 0, costVnd: 0, fails: 0, imageOvers: 0, imageBusyUntil: 0 }, budget: { spentVnd: 0, overVnd: 0, overTotalVnd: 0 } });
     const m = G.applyCounters(U0, { spentVnd: 10 }, { images: 1, costVnd: 2600 });
     assert.equal(m.budget.spentVnd, 2610);
     assert.equal(m.usage.images, 1);
@@ -200,8 +200,8 @@ describe('cong tru ngan sach / han muc', () => {
     assert.deepEqual(w[0].currentDocument, { exists: false });
     assert.deepEqual(w[1].currentDocument, { updateTime: 'T1' });
     assert.ok(w[0].update.name.endsWith('/aiStudioUsage/alice_2026-12'));
-    assert.deepEqual(Object.keys(w[0].update.fields).sort(), ['costVnd', 'fails', 'imageOvers', 'images', 'month', 'ttsChars', 'uid', 'videos']);
-    assert.deepEqual(w[1].update.fields, { month: { stringValue: '2026-12' }, spentVnd: { integerValue: '5' }, overVnd: { integerValue: '0' }, capVnd: { integerValue: '500000' } });
+    assert.deepEqual(Object.keys(w[0].update.fields).sort(), ['costVnd', 'fails', 'imageBusyUntil', 'imageOvers', 'images', 'month', 'ttsChars', 'uid', 'videos']);
+    assert.deepEqual(w[1].update.fields, { month: { stringValue: '2026-12' }, spentVnd: { integerValue: '5' }, overVnd: { integerValue: '0' }, overTotalVnd: { integerValue: '0' }, capVnd: { integerValue: '500000' } });
     assert.deepEqual(w[0].updateTransforms, [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }]);
   });
   test('capVnd: thuoc tinh BUDGET_VND, trong thi 500.000, sai dinh dang thi 0 (Q5)', () => {

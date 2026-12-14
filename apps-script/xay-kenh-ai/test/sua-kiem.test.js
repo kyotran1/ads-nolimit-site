@@ -45,13 +45,13 @@ describe('N1 — anh AI: chi xin anh, khong hoan luot khi da 200, giu cho theo t
     const G = ready().ctx;
     const U = { videos: 0, images: 0, ttsChars: 0, costVnd: 0, fails: 0 };
     const n = JSON.parse(JSON.stringify(G.applyCounters(U, { spentVnd: 499000, overVnd: 0 }, { costVnd: 3000 }, 500000)));
-    assert.deepEqual(n.budget, { spentVnd: 500000, overVnd: 2000 });
+    assert.deepEqual(n.budget, { spentVnd: 500000, overVnd: 2000, overTotalVnd: 2000 });
     const o = JSON.parse(JSON.stringify(G.applyCounters(U, { spentVnd: 100, overVnd: 0 }, { costVnd: 0, overVnd: 700 }, 500000)));
-    assert.deepEqual(o.budget, { spentVnd: 100, overVnd: 700 }, 'overVnd ghi thang, khong vao spentVnd');
+    assert.deepEqual(o.budget, { spentVnd: 100, overVnd: 700, overTotalVnd: 700 }, 'overVnd ghi thang, khong vao spentVnd');
     assert.equal(o.usage.costVnd, 700);
     assert.equal(n.usage.costVnd, 3000);
     const m = JSON.parse(JSON.stringify(G.applyCounters(U, { spentVnd: 500000, overVnd: 2000 }, { costVnd: -2500 }, 500000)));
-    assert.deepEqual(m.budget, { spentVnd: 499500, overVnd: 0 });
+    assert.deepEqual(m.budget, { spentVnd: 497500, overVnd: 2000, overTotalVnd: 0 }, 'hoan tru vao spentVnd, giu dau vet vuot (R3)');
   });
   test('N1.3 da cham tran (spent + over >= cap): moi viec ton tien bi chan', () => {
     const env = ready();
@@ -95,19 +95,19 @@ describe('N1 — anh AI: chi xin anh, khong hoan luot khi da 200, giu cho theo t
 
 describe('N2 — tran chi phi theo key, aiImageQuota 20, dem that bai, boc chu de', () => {
   const scr = (tok = A, extra = {}) => ({ action: 'script', idToken: tok, topic: 'Mẹo', source: '', style: 'tips', lengthSec: 30, ...extra });
-  test('N2.1 tran chi phi mac dinh 40.000d / key / thang: usage.costVnd + tran giu cho > 40.000 -> quota', () => {
+  test('N2.1 tran chi phi mac dinh 60.000d / key / thang: usage.costVnd + tran giu cho > 60.000 -> quota', () => {
     const env = ready();
-    env.setUsage('alice', { costVnd: 39950 });
+    env.setUsage('alice', { costVnd: 59950 });
     assert.equal(env.post(scr()).code, 'quota');
     assert.equal(env.callsTo('https://api.anthropic.com').length, 0);
-    env.setUsage('alice', { costVnd: 39000 });
+    env.setUsage('alice', { costVnd: 59000 });
     assert.equal(env.post(scr()).ok, true);
   });
   test('N2.2 keys.aiCostVnd thay mac dinh (lay lon nhat); khong co thi thuoc tinh KEY_COST_VND', () => {
     const env = ready();
-    env.setUsage('alice', { costVnd: 39950 });
-    env.props.set('KEY_COST_VND', '45000');
-    assert.equal(env.post(scr()).ok, true, 'KEY_COST_VND 45000');
+    env.setUsage('alice', { costVnd: 59950 });
+    env.props.set('KEY_COST_VND', '65000');
+    assert.equal(env.post(scr()).ok, true, 'KEY_COST_VND 65000 (mac dinh 60.000 se tu choi)');
     env.setUsage('bob', { costVnd: 60000 });
     env.giveKey('AINO-BBBB-BBBB-3333', { uid: 'bob', aiCostVnd: 100000 });
     env.giveKey('AINO-BBBB-BBBB-4444', { uid: 'bob', aiCostVnd: 5000 });
@@ -172,36 +172,11 @@ describe('Q1 — dem tung nguoi truoc, toan tram sau; token chua xac minh co bo 
     assert.ok(env.callsTo('https://identitytoolkit').length <= 31, 'goi Google ' + env.callsTo('https://identitytoolkit').length);
     assert.equal(env.post({ action: 'status', idToken: A }).ok, true);
   });
-  test('Q1.3 token chua xac minh vuot 30/phut: busy (gioi han da biet: khach moi dang nhap trong phut bi ngap cung phai doi)', () => {
+  test('Q1.4 cung mot token gia (mang sub cua khach co key) lap lai: chi goi Google 1 lan (nho tu choi)', () => {
     const env = ready();
-    for (let i = 0; i < 30; i++) env.post({ action: 'status', idToken: jwt({ uid: 'x' + i }) });
-    assert.equal(env.post({ action: 'status', idToken: B }).code, 'busy');
-    env.now += 60000;
-    assert.equal(env.post({ action: 'status', idToken: B }).ok, true);
-  });
-  test('Q1.4 cung mot token gia lap lai: chi goi Google 1 lan (nho tu choi)', () => {
-    const env = ready();
-    const fake = jwt({ uid: 'mallory' });
+    const fake = jwt({ uid: 'alice', exp: Math.floor(T0 / 1000) + 777 });
     for (let i = 0; i < 10; i++) assert.equal(env.post({ action: 'status', idToken: fake }).code, 'auth');
     assert.equal(env.callsTo('https://identitytoolkit').length, 1);
-  });
-  test('Q1.5 tran goi identitytoolkit 3.000 lan / ngay -> busy; sang ngay moi thi het', () => {
-    const env = ready();
-    const far = (uid) => jwt({ uid, exp: Math.floor(T0 / 1000) + 2 * 86400 });
-    const B2 = far('bob');
-    env.users.set(B2, { localId: 'bob' });
-    for (let m = 0; m < 101; m++) {
-      env.now = T0 + 60000 * (m + 1);
-      for (let i = 0; i < 30; i++) env.post({ action: 'status', idToken: far(`m${m}x${i}`) });
-    }
-    assert.equal(env.callsTo('https://identitytoolkit').length, 3000);
-    env.now += 60000;
-    assert.equal(env.post({ action: 'status', idToken: B2 }).code, 'busy');
-    env.cache.clear(); // gia lap Google xoa cache: bo dem ngay van con (nam trong thuoc tinh tap lenh)
-    assert.equal(env.post({ action: 'status', idToken: B2 }).code, 'busy');
-    env.now = Date.parse('2026-12-14T17:00:00Z') + 1000; // sang ngay moi (gio Viet Nam)
-    assert.equal(env.post({ action: 'status', idToken: B2 }).ok, true);
-    assert.ok(Object.keys(Object.fromEntries(env.props)).filter((k) => k.startsWith('xkai:lk:')).length <= 1, 'don bo dem ngay cu');
   });
   test('Q1.6 toan tram 120 / phut (tinh sau khi dem tung nguoi)', () => {
     const env = ready();

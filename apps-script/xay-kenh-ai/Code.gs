@@ -12,15 +12,17 @@
  *    Kết quả xác minh nhớ tối đa 5 phút (không quá hạn token) theo mã băm SHA-256 của token, không lưu token thô.
  *  - Key: keys where uid == uid, rồi lọc product == 'xay-kenh' và status == 'active' (và expiresAt nếu có phải còn hạn).
  *    Hạn mức lấy từ key: aiQuota (mặc định 30 video/tháng), aiImageQuota (mặc định 20 ảnh/tháng), aiCostVnd (trần chi phí
- *    đồng/tháng; không có → thuộc tính KEY_COST_VND → 40.000đ); nhiều key → lấy lớn nhất. Lần thất bại có tốn tiền
+ *    đồng/tháng; không có → thuộc tính KEY_COST_VND → 60.000đ); nhiều key → lấy lớn nhất. Lần thất bại có tốn tiền
  *    (fails) tối đa aiQuota × 3 / tháng.
  *  - Tiền: trong LockService, TRỪ ngân sách chung tháng bằng ước tính TRẦN trước khi gọi API tốn tiền, nhả khóa,
  *    gọi API, rồi điều chỉnh về chi phí thật (token thật của Claude, số ký tự TTS, ảnh). Hai yêu cầu cùng lúc không
  *    vượt trần. Firestore: aiStudioUsage/{uid}_{YYYY-MM}, aiStudioBudget/{YYYY-MM} — chỉ trạm ghi (luật chặn web).
  *  - Khóa API chỉ nằm trong Thuộc tính tập lệnh; không bao giờ vào phản hồi, nhật ký, thông báo lỗi. Lời báo lỗi của
  *    API ngoài không được chép ra phản hồi; nhật ký chỉ ghi mã HTTP + mã trạng thái, qua bộ lọc che khóa.
- *  - Giới hạn tốc độ (CacheService, không khóa): đếm mỗi người 20/phút TRƯỚC, rồi toàn trạm 120/phút; token chưa xác minh
- *    có bộ đếm riêng 30/phút + trần gọi identitytoolkit 3.000/ngày (Thuộc tính tập lệnh); Pexels ≤ 180 lần gọi/giờ.
+ *  - Giới hạn tốc độ (CacheService, không khóa): đếm mỗi người 20/phút TRƯỚC, rồi toàn trạm 120/phút. Token chưa xác
+ *    minh chỉ được gọi Google khi claims.sub nằm trong danh sách uid có key Xây kênh (nhớ 5 phút); lần Google từ chối
+ *    ≤ 5/phút/uid, ≤ 60/phút toàn trạm. Pexels ≤ 40 lần gọi/giờ/người, ≤ 180/giờ toàn trạm. Ảnh AI ≤ 1 yêu cầu/người.
+ *  - Thuộc tính tập lệnh: chỉ đọc sau khi yêu cầu hợp lệ, một lần getProperties(); không ghi gì trên đường xử lý.
  *
  * Phần xử lý là hàm thuần handle(body, deps) — thử bằng Node: node --test apps-script/xay-kenh-ai/test/
  * doPost / doGet / realDeps_ chỉ là lớp mỏng nối handle với UrlFetchApp / CacheService / LockService / Utilities.
@@ -82,6 +84,7 @@ var PRICES = {
   // Nano Banana 2.1 (chỉ xin IMAGE nên thường không có chữ). Google trả nhiều hơn → phần vượt ghi overVnd, tính vào
   // usage.costVnd, +1 fails, +1 imageOvers; key vượt 2 lần trong tháng thì khóa ảnh AI tới hết tháng (Tổng giám đốc, 14/12).
   imageReserveOutputTokens: 4000,
+  imageMaxOutputTokens: 32768, // trần token ra của mô hình — giữ chỗ theo số này khi key đã vượt ≥ 1 lần trong tháng
   imageOversPerMonth: 2,
 };
 
@@ -115,9 +118,13 @@ var LIMITS = {
   bodyChars: 65536,
   globalPerMin: 120,
   userPerMin: 20,
-  unverifiedPerMin: 30, // token CHƯA có trong bộ nhớ xác minh: tối đa 30 lần gọi Google / phút toàn trạm
-  lookupsPerDay: 3000, // trần gọi identitytoolkit / ngày (giờ Việt Nam), đếm trong Thuộc tính tập lệnh
+  // Token chưa xác minh: chỉ gọi Google khi claims.sub nằm trong danh sách uid có key Xây kênh đang hoạt động.
+  holdersCacheSec: 300, // danh sách uid có key: 1 runQuery, nhớ 5 phút (key mới cấp dùng được sau ≤ 5 phút)
+  holdersChunkChars: 90000, // CacheService: tối đa 100KB / giá trị → chia nhiều khóa
+  lookupFailsPerUidMin: 5, // lần Google từ chối token mang sub của một uid / phút
+  lookupFailsPerMin: 60, // lần Google từ chối token / phút toàn trạm
   badTokenCacheSec: 300,
+  imageBusyMs: 120000, // dấu "đang tạo ảnh" của một người tự hết hạn sau 2 phút (lỗi / treo)
   topic: 300,
   source: 6000,
   ttsText: 5000,
@@ -140,7 +147,8 @@ var LIMITS = {
 };
 var DEFAULT_QUOTA = 30;
 var DEFAULT_IMAGE_QUOTA = 20;
-var DEFAULT_KEY_COST_VND = 40000; // trần chi phí mỗi key / tháng khi key không có aiCostVnd và không có KEY_COST_VND
+var DEFAULT_KEY_COST_VND = 60000; // trần chi phí mỗi key / tháng khi key không có aiCostVnd và không có KEY_COST_VND
+// (đủ 30 video giọng Neural2 ~ 30 × 600đ + 20 ảnh AI ~ 20 × 900đ, cộng chỗ giữ trần; Tổng giám đốc 14/12)
 var MAX_QUOTA = 10000;
 var MAX_KEY_COST_VND = 5000000;
 var FAILS_PER_VIDEO = 3; // trần lần thất bại có tốn tiền / tháng = aiQuota × số này
@@ -164,11 +172,13 @@ var MESSAGES = {
 
 function doPost(e) {
   var out;
+  var deps = null;
   try {
     var body = e && e.postData && typeof e.postData.contents === 'string' ? e.postData.contents : '';
-    out = handle(body, realDeps_());
+    deps = realDeps_(); // không đọc Thuộc tính tập lệnh ở đây (đọc lười, một lần, sau khi yêu cầu hợp lệ)
+    out = handle(body, deps);
   } catch (err) {
-    console.log(scrub('xkai: loi ngoai handle (' + errKind_(err) + ')', secretValues_()));
+    console.log(scrub('xkai: loi ngoai handle (' + errKind_(err) + ')', deps ? deps.secrets() : [WEB_API_KEY]));
     out = fail_('upstream');
   }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
@@ -188,21 +198,27 @@ function kiemTraCaiDat() {
   console.log('xkai: khoa da dan ' + JSON.stringify(readyFlags_(d)) + ', tran ngan sach ' + capVnd(d.prop('BUDGET_VND')) + 'd');
 }
 
-function secretValues_() {
-  try {
-    var props = PropertiesService.getScriptProperties();
-    return Object.keys(SECRET_PROPS).map(function (k) {
-      return String(props.getProperty(SECRET_PROPS[k]) || '');
-    });
-  } catch (err) {
-    return [];
-  }
-}
-
 function realDeps_() {
-  var props = PropertiesService.getScriptProperties();
   var cache = CacheService.getScriptCache();
-  var secrets = secretValues_().concat([WEB_API_KEY]);
+  var all = null; // ảnh chụp Thuộc tính tập lệnh: đọc MỘT lần bằng getProperties(), chỉ khi cần
+  var allProps = function () {
+    if (!all) {
+      try {
+        all = PropertiesService.getScriptProperties().getProperties() || {};
+      } catch (err) {
+        all = {};
+      }
+    }
+    return all;
+  };
+  var secrets = function () {
+    var a = allProps();
+    return Object.keys(SECRET_PROPS)
+      .map(function (k) {
+        return String(a[SECRET_PROPS[k]] || '');
+      })
+      .concat([WEB_API_KEY]);
+  };
   var fsCall = function (suffix, payload) {
     var r = UrlFetchApp.fetch(FS_BASE + suffix, {
       method: 'post',
@@ -229,8 +245,9 @@ function realDeps_() {
       return Date.now();
     },
     prop: function (name) {
-      return String(props.getProperty(name) || '').trim();
+      return String(allProps()[name] || '').trim();
     },
+    secrets: secrets,
     fetch: function (url, opt) {
       opt.muteHttpExceptions = true;
       var r = UrlFetchApp.fetch(url, opt);
@@ -253,19 +270,8 @@ function realDeps_() {
       cache.put(k, String(n + 1), sec);
       return true;
     },
-    // Bộ đếm theo ngày trong Thuộc tính tập lệnh (bền hơn CacheService); dọn ngày cũ khi sang ngày mới. Không khóa.
-    dayCount: function (name, day, max) {
-      var k = 'xkai:' + name + ':' + day;
-      var n = Number(props.getProperty(k) || 0);
-      if (n >= max) return false;
-      props.setProperty(k, String(n + 1));
-      if (n === 0) {
-        var all = props.getProperties();
-        Object.keys(all).forEach(function (x) {
-          if (x.indexOf('xkai:' + name + ':') === 0 && x !== k) props.deleteProperty(x);
-        });
-      }
-      return true;
+    peek: function (name) {
+      return Number(cache.get('xkai:c:' + name) || 0);
     },
     lock: function (fn, waitMs) {
       var l = LockService.getScriptLock();
@@ -311,6 +317,34 @@ function realDeps_() {
         });
         return out;
       },
+      // uid của mọi key product == 'xay-kenh' VÀ status == 'active' (chỉ lấy trường uid)
+      queryKeyHolders: function () {
+        var r = fsCall(':runQuery', {
+          structuredQuery: {
+            from: [{ collectionId: 'keys' }],
+            select: { fields: [{ fieldPath: 'uid' }] },
+            where: {
+              compositeFilter: {
+                op: 'AND',
+                filters: [
+                  { fieldFilter: { field: { fieldPath: 'product' }, op: 'EQUAL', value: { stringValue: 'xay-kenh' } } },
+                  { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: 'active' } } },
+                ],
+              },
+            },
+            limit: 20000,
+          },
+        });
+        if (r.code !== 200) throw fsError('runQuery', r);
+        var list = JSON.parse(r.text);
+        return (Array.isArray(list) ? list : [])
+          .map(function (it) {
+            return it && it.document ? strField((it.document.fields || {}).uid) : '';
+          })
+          .filter(function (u) {
+            return UID_RE.test(u);
+          });
+      },
       queryKeys: function (uid) {
         var r = fsCall(':runQuery', {
           structuredQuery: {
@@ -334,7 +368,7 @@ function realDeps_() {
       },
     },
     log: function (s) {
-      console.log(scrub(s, secrets));
+      console.log(scrub(s, secrets()));
     },
   };
 }
@@ -343,7 +377,8 @@ function realDeps_() {
 
 /**
  * body: chuỗi thân POST. deps: { now, prop, fetch(url, opt) → {code, text}, cache {get, put}, count(name, max, sec) → bool,
- *   dayCount(name, day, max) → bool,
+ *   peek(name) → số đếm hiện tại, secrets() → [giá trị khóa] (để che nhật ký),
+ *   fs.queryKeyHolders() → [uid có key xay-kenh đang hoạt động],
  *   lock(fn, waitMs) → {locked, value}, sha256, b64urlToString, b64decode, b64encode,
  *   fs { get(paths) → {path: doc|null}, queryKeys(uid) → [doc], commit(writes) }, log }.
  * Luôn trả về một đối tượng trả lời, không ném lỗi.
@@ -449,12 +484,21 @@ function verifyUser_(token, d) {
   var hit = d.cache.get(ck);
   if (hit === 'bad') return fail_('auth'); // token Google đã từ chối: không gọi lại
   if (hit && UID_RE.test(hit)) return { ok: true, uid: hit };
-  // token chưa xác minh: bộ đếm riêng + trần gọi Google mỗi ngày (chống làm cạn bằng token giả)
-  if (!d.count('nv:' + Math.floor(d.now() / 60000), LIMITS.unverifiedPerMin, 120)) return fail_('busy');
-  if (!d.dayCount('lk', dayOf(d.now()), LIMITS.lookupsPerDay)) {
-    d.log('xkai: het tran goi identitytoolkit trong ngay');
-    return fail_('busy');
-  }
+  // Token chưa xác minh: lọc TRƯỚC bằng claims.sub — uid không có key Xây kênh đang hoạt động thì trả nokey ngay,
+  // không đếm, không gọi Google (token giả mang sub bịa không tiêu được gì của khách thật).
+  var sub = claims.sub;
+  if (typeof sub !== 'string' || !UID_RE.test(sub)) return fail_('auth');
+  if (!keyHolders_(d)[sub]) return fail_('nokey');
+  // sub có key: chỉ giới hạn lần Google TỪ CHỐI (theo uid và toàn trạm); lần thành công không bị đếm
+  var minute = Math.floor(d.now() / 60000);
+  if (d.peek('lkf:' + sub + ':' + minute) >= LIMITS.lookupFailsPerUidMin) return fail_('busy');
+  if (d.peek('lkf:' + minute) >= LIMITS.lookupFailsPerMin) return fail_('busy');
+  var rejected = function () {
+    d.count('lkf:' + sub + ':' + minute, 1e9, 120);
+    d.count('lkf:' + minute, 1e9, 120);
+    d.cache.put(ck, 'bad', Math.max(1, Math.min(LIMITS.badTokenCacheSec, claims.exp - nowSec)));
+    return fail_('auth');
+  };
   var r;
   try {
     r = d.fetch(LOOKUP_URL, {
@@ -467,24 +511,63 @@ function verifyUser_(token, d) {
     d.log('xkai: identitytoolkit loi mang (' + errKind_(err) + ')');
     return fail_('upstream');
   }
-  if (r.code === 400) {
-    // INVALID_ID_TOKEN, TOKEN_EXPIRED, USER_NOT_FOUND, USER_DISABLED
-    d.cache.put(ck, 'bad', Math.max(1, Math.min(LIMITS.badTokenCacheSec, claims.exp - nowSec)));
-    return fail_('auth');
-  }
+  if (r.code === 400) return rejected(); // INVALID_ID_TOKEN, TOKEN_EXPIRED, USER_NOT_FOUND, USER_DISABLED
   if (r.code !== 200) {
     d.log('xkai: identitytoolkit HTTP ' + r.code);
     return fail_('upstream');
   }
   var data = safeJson(r.text);
   var u = data && Array.isArray(data.users) && data.users.length === 1 ? data.users[0] : null;
-  if (!u || typeof u.localId !== 'string' || !UID_RE.test(u.localId) || u.disabled === true) {
-    d.cache.put(ck, 'bad', Math.max(1, Math.min(LIMITS.badTokenCacheSec, claims.exp - nowSec)));
-    return fail_('auth');
-  }
+  if (!u || typeof u.localId !== 'string' || !UID_RE.test(u.localId) || u.disabled === true || u.localId !== sub) return rejected();
   var ttl = Math.min(LIMITS.tokenCacheSec, claims.exp - nowSec);
   if (ttl >= 1) d.cache.put(ck, u.localId, ttl);
   return { ok: true, uid: u.localId };
+}
+
+/**
+ * Tập uid có key product == 'xay-kenh' VÀ status == 'active' (đối tượng uid → true). Một runQuery, nhớ 5 phút trong
+ * CacheService, chia nhiều khóa khi danh sách > 90.000 ký tự (giới hạn 100KB / giá trị).
+ */
+function keyHolders_(d) {
+  var n = d.cache.get('al:n');
+  if (n !== null && n !== undefined && /^\d{1,4}$/.test(n)) {
+    var parts = [];
+    for (var i = 0; i < Number(n); i++) {
+      var p = d.cache.get('al:' + i);
+      if (p === null || p === undefined) {
+        parts = null;
+        break;
+      }
+      parts.push(p);
+    }
+    if (parts) return uidSet_(parts.join(','));
+  }
+  var uids = d.fs.queryKeyHolders();
+  var chunks = [];
+  var cur = '';
+  uids.forEach(function (u) {
+    if (cur && cur.length + 1 + u.length > LIMITS.holdersChunkChars) {
+      chunks.push(cur);
+      cur = '';
+    }
+    cur = cur ? cur + ',' + u : u;
+  });
+  if (cur) chunks.push(cur);
+  chunks.forEach(function (c, k) {
+    d.cache.put('al:' + k, c, LIMITS.holdersCacheSec);
+  });
+  d.cache.put('al:n', String(chunks.length), LIMITS.holdersCacheSec); // ghi số phần SAU CÙNG
+  return uidSet_(chunks.join(','));
+}
+
+function uidSet_(s) {
+  var set = {};
+  String(s || '')
+    .split(',')
+    .forEach(function (u) {
+      if (u) set[u] = true;
+    });
+  return set;
 }
 
 /** Đọc phần thân JWT (không kiểm chữ ký — chữ ký do accounts:lookup kiểm). Trả đối tượng hoặc null. */
@@ -564,10 +647,6 @@ function intField(v, def, max) {
 
 /* ---------- Hạn mức + ngân sách ---------- */
 
-function dayOf(ms) {
-  return new Date(ms + TZ_OFFSET_MS).toISOString().slice(0, 10);
-}
-
 function monthOf(ms) {
   return new Date(ms + TZ_OFFSET_MS).toISOString().slice(0, 7);
 }
@@ -579,11 +658,14 @@ function monthOf(ms) {
 function parseVnd(raw, def) {
   var s = String(raw === null || raw === undefined ? '' : raw).trim();
   if (!s) return { value: def, bad: false };
+  // chỉ nhận số nguyên, có thể nhóm 3 chữ số bằng MỘT loại dấu ('.', ',' hoặc khoảng trắng): "500.000", "1,000,000",
+  // "300 000". Có phần thập phân / trộn dấu ("500.000,00", "1.5") → sai định dạng.
+  var ok = /^\d{1,10}$/.test(s) || /^\d{1,3}(?:([.,\s])\d{3})(?:\1\d{3})*$/.test(s);
   var t = s.replace(/[.,\s]/g, '');
-  return /^\d{1,10}$/.test(t) ? { value: Number(t), bad: false } : { value: 0, bad: true };
+  return ok && /^\d{1,10}$/.test(t) ? { value: Number(t), bad: false } : { value: 0, bad: true };
 }
 
-/** Trần chi phí mỗi key khi key không có aiCostVnd: thuộc tính KEY_COST_VND, mặc định 40.000đ. */
+/** Trần chi phí mỗi key khi key không có aiCostVnd: thuộc tính KEY_COST_VND, mặc định 60.000đ. */
 function keyCostVnd_(d) {
   var r = parseVnd(d.prop('KEY_COST_VND'), DEFAULT_KEY_COST_VND);
   if (r.bad) d.log('xkai: KEY_COST_VND sai dinh dang -> 0 (dong viec ton tien)');
@@ -617,12 +699,13 @@ function readUsage(doc) {
     costVnd: counter_(f.costVnd),
     fails: counter_(f.fails),
     imageOvers: counter_(f.imageOvers),
+    imageBusyUntil: counter_(f.imageBusyUntil),
   };
 }
 
 function readBudget(doc) {
   var f = (doc && doc.fields) || {};
-  return { spentVnd: counter_(f.spentVnd), overVnd: counter_(f.overVnd) };
+  return { spentVnd: counter_(f.spentVnd), overVnd: counter_(f.overVnd), overTotalVnd: counter_(f.overTotalVnd) };
 }
 
 function counter_(v) {
@@ -634,9 +717,11 @@ function counter_(v) {
 
 /**
  * Kiểm trước khi giữ chỗ. delta: { videos?, images?, ttsChars?, costVnd? } (số dương = dùng thêm).
- * Trả '' (được) | 'quota' | 'budget'.
+ * Trả '' (được) | 'busy' | 'quota' | 'budget'.
  */
-function checkReserve(usage, budget, delta, limits, cap) {
+function checkReserve(usage, budget, delta, limits, cap, now) {
+  // mỗi người chỉ 1 yêu cầu ảnh AI đang chạy (dấu tự hết hạn sau LIMITS.imageBusyMs)
+  if ((delta.images || 0) > 0 && (usage.imageBusyUntil || 0) > (now || 0)) return 'busy';
   if ((delta.videos || 0) > 0 && usage.videos + delta.videos > limits.videos) return 'quota';
   if ((delta.images || 0) > 0 && usage.images + delta.images > limits.images) return 'quota';
   if ((delta.images || 0) > 0 && (usage.imageOvers || 0) >= PRICES.imageOversPerMonth) return 'quota';
@@ -651,28 +736,44 @@ function checkReserve(usage, budget, delta, limits, cap) {
 }
 
 /**
- * Cộng delta vào hai bộ đếm. Không âm, số nguyên. spentVnd KHÔNG vượt cap: phần vượt (chi phí thật lớn hơn phần
- * còn lại của trần) ghi vào overVnd để Tổng giám đốc thấy; hoàn tiền trừ overVnd trước. usage.costVnd ghi đủ số thật.
+ * Cộng delta vào hai bộ đếm. Không âm, số nguyên. usage.costVnd ghi đủ số thật.
+ *  - delta.costVnd dương: vào spentVnd tới cap, phần không vừa → overVnd.
+ *  - delta.costVnd âm (hoàn phần trần đã giữ): trừ vào spentVnd (chỗ đã giữ nằm ở đó); overVnd KHÔNG bị xóa.
+ *  - delta.overVnd: chi phí vượt phần đã giữ chỗ — ghi THẲNG vào overVnd để Tổng giám đốc thấy.
+ *  - overTotalVnd: tổng mọi phần đã từng vào overVnd trong tháng (chỉ tăng).
+ *  - delta.imageBusyUntil: đặt (ms) / xóa (0) dấu "đang tạo ảnh".
  */
 function applyCounters(usage, budget, delta, cap) {
   var add = function (a, b) {
     return Math.max(0, Math.round((a || 0) + (b || 0)));
   };
-  var total = add((budget.spentVnd || 0) + (budget.overVnd || 0), delta.costVnd);
   var limit = typeof cap === 'number' && cap >= 0 ? cap : Infinity;
-  var spent = Math.min(total, Math.max(limit, Math.min(budget.spentVnd || 0, total)));
-  // delta.overVnd: chi phí vượt phần đã giữ chỗ — ghi THẲNG vào overVnd (không vào spentVnd) để Tổng giám đốc thấy
+  var spent0 = budget.spentVnd || 0;
+  var over0 = budget.overVnd || 0;
+  var dc = Math.round(delta.costVnd || 0);
+  var spent = spent0;
+  var toOver = 0;
+  if (dc >= 0) {
+    var toSpent = Math.min(dc, Math.max(0, limit - spent0));
+    spent = spent0 + toSpent;
+    toOver = dc - toSpent;
+  } else {
+    spent = spent0 + dc;
+    if (spent < 0) spent = 0; // hoàn nhiều hơn chỗ đang giữ (không xảy ra khi đúng luồng)
+  }
   var extra = Math.max(0, Math.round(delta.overVnd || 0));
+  var busy = delta.imageBusyUntil === undefined ? usage.imageBusyUntil || 0 : Math.max(0, Math.round(delta.imageBusyUntil));
   return {
     usage: {
       videos: add(usage.videos, delta.videos),
       images: add(usage.images, delta.images),
       ttsChars: add(usage.ttsChars, delta.ttsChars),
-      costVnd: add(usage.costVnd, (delta.costVnd || 0) + extra),
+      costVnd: add(usage.costVnd, dc + extra),
       fails: add(usage.fails, delta.fails),
       imageOvers: add(usage.imageOvers, delta.imageOvers),
+      imageBusyUntil: busy,
     },
-    budget: { spentVnd: spent, overVnd: total - spent + extra },
+    budget: { spentVnd: spent, overVnd: over0 + toOver + extra, overTotalVnd: (budget.overTotalVnd || 0) + toOver + extra },
   };
 }
 
@@ -702,6 +803,7 @@ function counterWrites(ctx, docs, next, cap) {
           costVnd: I(next.usage.costVnd),
           fails: I(next.usage.fails),
           imageOvers: I(next.usage.imageOvers),
+          imageBusyUntil: I(next.usage.imageBusyUntil || 0),
         },
       },
       updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
@@ -710,7 +812,13 @@ function counterWrites(ctx, docs, next, cap) {
     {
       update: {
         name: DB + '/' + bp,
-        fields: { month: S(ctx.month), spentVnd: I(next.budget.spentVnd), overVnd: I(next.budget.overVnd), capVnd: I(cap) },
+        fields: {
+          month: S(ctx.month),
+          spentVnd: I(next.budget.spentVnd),
+          overVnd: I(next.budget.overVnd),
+          overTotalVnd: I(next.budget.overTotalVnd || 0),
+          capVnd: I(cap),
+        },
       },
       updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
       currentDocument: cond(docs[bp]),
@@ -718,21 +826,25 @@ function counterWrites(ctx, docs, next, cap) {
   ];
 }
 
-/** Đọc → (kiểm) → ghi bộ đếm. Gọi BÊN TRONG khóa. check = true khi giữ chỗ. */
-function applyDelta_(ctx, delta, d, check) {
+/**
+ * Đọc → (kiểm) → ghi bộ đếm. Gọi BÊN TRONG khóa. check = true khi giữ chỗ. delta có thể là hàm (usage) → delta
+ * (vd trần ảnh phụ thuộc imageOvers). Trả { ok: true, delta } hoặc fail_.
+ */
+function applyDelta_(ctx, deltaIn, d, check) {
   var paths = [usagePath(ctx), budgetPath(ctx)];
   for (var attempt = 0; attempt < 2; attempt++) {
     var docs = d.fs.get(paths);
     var usage = readUsage(docs[paths[0]]);
     var budget = readBudget(docs[paths[1]]);
     var cap = budgetCap_(d);
+    var delta = typeof deltaIn === 'function' ? deltaIn(usage) : deltaIn;
     if (check) {
-      var code = checkReserve(usage, budget, delta, ctx.limits, cap);
+      var code = checkReserve(usage, budget, delta, ctx.limits, cap, d.now());
       if (code) return fail_(code);
     }
     try {
       d.fs.commit(counterWrites(ctx, docs, applyCounters(usage, budget, delta, cap), cap));
-      return { ok: true };
+      return { ok: true, delta: delta };
     } catch (err) {
       if (!err || !err.precondition || attempt) throw err;
     }
@@ -750,7 +862,7 @@ function reserve_(ctx, delta, d) {
 
 /** Điều chỉnh sau khi gọi API: delta thường âm (hoàn phần thừa / hoàn lượt). Lỗi thì giữ nguyên phần đã trừ (an toàn). */
 function settle_(ctx, delta, d) {
-  if (!delta.videos && !delta.images && !delta.ttsChars && !delta.costVnd && !delta.fails && !delta.overVnd && !delta.imageOvers) return;
+  if (!delta.videos && !delta.images && !delta.ttsChars && !delta.costVnd && !delta.fails && !delta.overVnd && !delta.imageOvers && delta.imageBusyUntil === undefined) return;
   try {
     var r = d.lock(function () {
       return applyDelta_(ctx, delta, d, false);
@@ -810,10 +922,11 @@ function imagePrice(model) {
   return PRICES.image.hasOwnProperty(model) ? PRICES.image[model] : PRICES.imageUnknown;
 }
 
-function imageCeilingVnd(model, prompt) {
+function imageCeilingVnd(model, prompt, outTokens) {
   var p = imagePrice(model);
   var outRate = Math.max(p.output, p.outputText || 0);
-  return usdToVnd(((utf8Bytes(prompt) + 300) * p.input + PRICES.imageReserveOutputTokens * outRate) / 1e6);
+  var out = typeof outTokens === 'number' ? outTokens : PRICES.imageReserveOutputTokens;
+  return usdToVnd(((utf8Bytes(prompt) + 300) * p.input + out * outRate) / 1e6);
 }
 
 function tokenNum_(x) {
@@ -884,6 +997,7 @@ function doStatus_(ctx, d) {
     quota: { month: ctx.month, used: u.videos, limit: ctx.limits.videos },
     images: { used: u.images, limit: ctx.limits.images },
     ttsChars: { used: u.ttsChars, limit: ctx.limits.ttsChars },
+    cost: { used: u.costVnd, limit: ctx.limits.costVnd },
     ready: readyFlags_(d),
   };
 }
@@ -1335,9 +1449,19 @@ function doAiImage_(req, ctx, d) {
   var apiKey = d.prop(SECRET_PROPS.aiImage);
   if (!apiKey) return fail_('off');
   var model = imageModel_(d);
-  var ceiling = imageCeilingVnd(model, req.prompt);
-  var held = reserve_(ctx, { images: 1, costVnd: ceiling }, d);
+  var small = imageCeilingVnd(model, req.prompt);
+  var large = imageCeilingVnd(model, req.prompt, PRICES.imageMaxOutputTokens);
+  var busyUntil = d.now() + LIMITS.imageBusyMs;
+  // key đã vượt 4.000 token ra ≥ 1 lần trong tháng → giữ chỗ theo trần mô hình (32.768); đặt dấu "đang tạo ảnh"
+  var held = reserve_(
+    ctx,
+    function (u) {
+      return { images: 1, costVnd: (u.imageOvers || 0) >= 1 ? large : small, imageBusyUntil: busyUntil };
+    },
+    d
+  );
   if (!held.ok) return held;
+  var ceiling = held.delta.costVnd;
   var r = null;
   try {
     r = d.fetch(GEMINI_BASE + model + ':generateContent', {
@@ -1370,6 +1494,7 @@ function doAiImage_(req, ctx, d) {
       imageOvers: overTok ? 1 : 0,
       costVnd: Math.min(actual, ceiling) - ceiling,
       overVnd: extra,
+      imageBusyUntil: 0,
     },
     d
   );

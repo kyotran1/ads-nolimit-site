@@ -2,3 +2,4 @@
 import './thuan.test.js';
 import './tram.test.js';
 import './sua-kiem.test.js';
+import './sua-kiem2.test.js';
