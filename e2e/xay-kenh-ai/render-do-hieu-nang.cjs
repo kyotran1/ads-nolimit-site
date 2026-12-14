@@ -89,7 +89,7 @@ function chromeRss() {
     console.log(`12 cảnh TOÀN clip, 90 giây: ${rm.ok ? `${SEC(rm.ms)} giây, tệp ${MB(rm.size)} MB` : rm.message} | 4 clip nguồn ${rm.clipMB.toFixed(1)} MB | heap trước ${MB(rm.base)} MB, đỉnh khi dựng ${MB(rm.peakHeap)} MB`);
     if (rm.ok) console.log('   ' + phases(rm.stats));
     check('12 cảnh toàn clip: dựng xong, không cảnh nào hỏng', rm.ok && rm.stats.failedScenes.length === 0, rm.ok ? JSON.stringify(rm.stats.failedScenes) : rm.message);
-    check('12 cảnh toàn clip: heap đỉnh khi dựng < 200 MB', rm.ok && rm.peakHeap < 200 * 1048576, `${MB(rm.peakHeap)} MB`);
+    check('12 cảnh toàn clip: heap đỉnh khi dựng < 150 MB', rm.ok && rm.peakHeap < 150 * 1048576, `${MB(rm.peakHeap)} MB`);
     if (rows.length >= 2 && rows.every((r) => r.heapAfterGc)) {
       const growth = rows[rows.length - 1].heapAfterGc - rows[0].heapAfterGc;
       check('bộ nhớ JS không tăng mãi (lượt cuối − lượt đầu sau gc < 10 MB)', growth < 10 * 1048576, `${MB(growth)} MB`);

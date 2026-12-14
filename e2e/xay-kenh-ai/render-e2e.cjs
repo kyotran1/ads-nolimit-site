@@ -175,6 +175,85 @@ const TOL = 0.3;
       await ctx.close();
     }
 
+    // ───── Ca 9 + 10: clip Pexels tải CHẬM (page.route trễ) — không được mất clip âm thầm, không rò URL blob ─────
+    // 9 (slowrec): đường MediaRecorder (thời gian thực, như Safari/iPhone), 8 cảnh × 1 giây, mỗi clip tải mất 4 giây.
+    // 10 (slowwc): đường WebCodecs, 8 cảnh × 0,5 giây, mỗi clip tải mất 1,5 giây.
+    // Mỗi cảnh: hoặc clip CÓ trên khung, hoặc chỉ số cảnh nằm trong stats.failedScenes. Sau khi dựng xong + 7 giây:
+    // không còn URL blob nào do lượt dựng tạo ra.
+    for (const [tag, sim, delayMs, sec, wantInfo] of [['9 slowrec', 'no-webcodecs', 4000, 1, 'mediarecorder'], ['10 slowwc', 'none', 1500, 0.5, 'webcodecs']]) {
+      const { page, ctx, errors } = await openPage(browser, sim);
+      const clip = await page.evaluate(() => window.studioTest.clipBase64(2));
+      const body = Buffer.from(clip.b64, 'base64');
+      let hits = 0;
+      await page.route('https://videos.pexels.com/**', async (route) => {
+        hits++;
+        await new Promise((r) => setTimeout(r, delayMs));
+        await route.fulfill({ status: 200, body, headers: { 'content-type': clip.type, 'access-control-allow-origin': '*', 'content-length': String(body.length) } }).catch(() => {});
+      });
+      const r = await page.evaluate(async ({ n, sec }) => {
+        const T = window.studioTest;
+        const audio = await T.makeAudio(n * sec);
+        const scenes = [];
+        for (let i = 0; i < n; i++) scenes.push({ media: { kind: 'video', src: `https://videos.pexels.com/video-files/${i}/clip-${i}.webm` }, text: 'Cảnh ' + (i + 1) });
+        const ac = new AudioContext();
+        await ac.resume().catch(() => {});
+        window.__before = new Set(window.__liveBlobs.keys());
+        const t0 = performance.now();
+        try {
+          const res = await T.renderVideo({ scenes, audio, width: 540, height: 960, fps: 30, audioContext: ac, aiLabel: '', subtitle: false });
+          window.__lastResult = res;
+          const presence = await T.clipPresence(res.blob, scenes.map((_, i) => (i + 0.5) * sec));
+          return { ok: true, ms: performance.now() - t0, failed: res.stats.failedScenes, engine: res.stats.engine, presence };
+        } catch (e) {
+          return { ok: false, message: e.message };
+        }
+      }, { n: 8, sec });
+      const T = `[${tag}]`;
+      check(`${T} dựng xong, đúng đường ${wantInfo}`, r.ok && r.engine === wantInfo, r.ok ? `${r.engine}, ${(r.ms / 1000).toFixed(1)} giây, ${hits} lượt tải clip` : r.message);
+      if (r.ok) {
+        const has = r.presence.map((f) => f > 0.5);
+        const silent = has.map((h, i) => (!h && !r.failed.includes(i) ? i : -1)).filter((i) => i >= 0);
+        console.log(`      ${T} clip có trên khung theo cảnh: ${has.map((h) => (h ? 'C' : '-')).join('')} | failedScenes=${JSON.stringify(r.failed)}`);
+        check(`${T} không cảnh nào mất clip âm thầm (mỗi cảnh: có clip hoặc nằm trong failedScenes)`, silent.length === 0, silent.length ? `mất âm thầm: ${JSON.stringify(silent)}` : `có clip ${has.filter(Boolean).length}/8`);
+        check(`${T} failedScenes chỉ gồm cảnh thật sự thiếu clip`, r.failed.every((i) => !has[i]), JSON.stringify(r.failed));
+      }
+      await page.waitForTimeout(7000);
+      const leaked = await page.evaluate(() => [...window.__liveBlobs.entries()].filter(([u]) => !window.__before.has(u)).map(([, v]) => `${v.type}/${v.size}B`));
+      check(`${T} không rò URL blob (dựng xong + 7 giây)`, leaked.length === 0, leaked.length ? leaked.join(', ') : '0');
+      check(`${T} không lỗi JS`, errors.length === 0, errors.join(' | '));
+      await ctx.close();
+    }
+
+    // ───── Ca 11: hủy giữa chừng khi clip đang tải nền → AbortError, không còn URL blob nào (sau 3 giây) ─────
+    {
+      const { page, ctx } = await openPage(browser, 'none');
+      const clip = await page.evaluate(() => window.studioTest.clipBase64(2));
+      const body = Buffer.from(clip.b64, 'base64');
+      await page.route('https://videos.pexels.com/**', async (route) => {
+        await new Promise((r) => setTimeout(r, 300));
+        await route.fulfill({ status: 200, body, headers: { 'content-type': clip.type, 'access-control-allow-origin': '*' } }).catch(() => {});
+      });
+      const r = await page.evaluate(async () => {
+        const T = window.studioTest;
+        const audio = await T.makeAudio(10);
+        const scenes = [];
+        for (let i = 0; i < 10; i++) scenes.push({ media: { kind: 'video', src: `https://videos.pexels.com/v/${i}.webm` }, text: 'Cảnh ' + i });
+        window.__before = new Set(window.__liveBlobs.keys());
+        const ctrl = new AbortController();
+        try {
+          await T.renderVideo({ scenes, audio, width: 540, height: 960, signal: ctrl.signal, onProgress: (x) => { if (x > 0.4) ctrl.abort(); } });
+          return { ok: true };
+        } catch (e) {
+          return { ok: false, name: e.name };
+        }
+      });
+      await page.waitForTimeout(3000);
+      const leaked = await page.evaluate(() => [...window.__liveBlobs.keys()].filter((u) => !window.__before.has(u)).length);
+      check('[11] hủy khi clip đang tải nền → AbortError', !r.ok && r.name === 'AbortError', JSON.stringify(r));
+      check('[11] hủy: không còn URL blob nào của lượt dựng (sau 3 giây)', leaked === 0, String(leaked));
+      await ctx.close();
+    }
+
     // ───── Ca 5 + 6: đường dự phòng MediaRecorder (trình duyệt thiếu WebCodecs) — MP4 rồi WebM ─────
     for (const [tag, sim, want] of [['5', 'no-webcodecs', 'video/mp4'], ['6', 'webm-only', 'video/webm']]) {
       const { page, errors, ctx } = await openPage(browser, sim);

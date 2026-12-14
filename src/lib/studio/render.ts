@@ -165,6 +165,16 @@ class EncoderFailure extends Error {
 }
 
 /** Chờ promise nhưng bỏ ngay khi bị hủy. */
+/** AbortController bị hủy theo `parent` (nếu có); `dispose()` gỡ trình nghe khỏi `parent`. */
+function linkedController(parent?: AbortSignal): { ctrl: AbortController; dispose: () => void } {
+  const ctrl = new AbortController();
+  if (!parent) return { ctrl, dispose: () => {} };
+  const onAbort = () => ctrl.abort();
+  if (parent.aborted) ctrl.abort();
+  else parent.addEventListener('abort', onAbort, { once: true });
+  return { ctrl, dispose: () => parent.removeEventListener('abort', onAbort) };
+}
+
 function abortable<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return p;
   if (signal.aborted) return Promise.reject(abortError());
@@ -588,6 +598,14 @@ interface VideoMedia {
   playFails: number;
   /** Đang phát tới khung này (mediaTime) thì dừng; null = không. */
   stopAt: number | null;
+  /** Byte clip đã tải sẵn (đường MediaRecorder tải trước toàn bộ trước khi ghi; xem prefetchClipBytes). */
+  blob: Blob | null;
+  /** Đếm lượt nạp/thả: lượt nạp cũ thấy số này đổi thì bỏ, không tạo URL / không gán src. */
+  gen: number;
+  /** Hủy lượt nạp đang chạy (gộp với tín hiệu của lượt dựng). */
+  ctrl: AbortController | null;
+  /** Đường thời gian thực: tới lượt cảnh mà clip chưa sẵn sàng → cảnh đó (ít nhất một phần) vẽ nền thay thế. */
+  missed: boolean;
 }
 interface NoMedia {
   kind: 'none';
@@ -669,6 +687,10 @@ async function loadMedia(
         waiters: [],
         playFails: 0,
         stopAt: null,
+        blob: null,
+        gen: 0,
+        ctrl: null,
+        missed: false,
       };
     }
     const blob = await fetchBlob(m.src, signal);
@@ -1004,41 +1026,73 @@ function ensureBitmap(st: Stage, i: number): Promise<void> {
   return m.pending;
 }
 
-/** Tải + mở clip của một cảnh (nếu chưa). Lỗi (không phải hủy) → cảnh đó dùng nền thay thế (failed). */
+/**
+ * Tải + mở clip của một cảnh (nếu chưa). `signal` = tín hiệu của LƯỢT DỰNG (bị hủy khi khách hủy hoặc khi lượt dựng kết
+ * thúc), nên lượt tải nền không bao giờ sống quá lượt dựng. Lỗi thật → cảnh đó dùng nền thay thế (failed).
+ * Clip bị thả (releaseClip) giữa chừng → lượt nạp đó tự bỏ: không tạo URL blob, không gán src, không treo.
+ */
 function ensureClip(m: VideoMedia, signal?: AbortSignal): Promise<void> {
   if (m.ready || m.failed) return Promise.resolve();
-  if (!m.loading) {
-    m.loading = (async () => {
-      const blob = await fetchBlob(m.src, signal);
-      m.url = URL.createObjectURL(blob);
-      const el = m.el;
-      el.src = m.url;
-      if (el.readyState < 2) await waitEvent(el, ['loadeddata'], ['error'], MEDIA_TIMEOUT_MS, signal, 'Không mở được clip.');
-      if (!el.videoWidth || !el.videoHeight) throw new Error('Clip không có hình.');
-      assertNotTainted(el);
-      m.duration = Number.isFinite(el.duration) ? el.duration : 0;
-      m.ready = true;
-    })()
-      .catch((e) => {
-        releaseClip(m);
-        if (isAbort(e)) throw e;
-        console.warn('[studio] Không tải được clip của cảnh, dùng nền thương hiệu + chữ.', e);
-        m.failed = true;
-      })
-      .finally(() => {
-        m.loading = null;
-      });
-  }
-  return m.loading;
+  if (m.loading) return m.loading;
+  const gen = ++m.gen;
+  const link = linkedController(signal);
+  m.ctrl = link.ctrl;
+  const s = link.ctrl.signal;
+  const stale = () => s.aborted || m.gen !== gen;
+  const p: Promise<void> = (async () => {
+    const blob = m.blob ?? (await fetchBlob(m.src, s));
+    if (stale()) throw abortError();
+    const url = URL.createObjectURL(blob);
+    if (stale()) {
+      URL.revokeObjectURL(url);
+      throw abortError();
+    }
+    m.url = url;
+    const el = m.el;
+    el.src = url;
+    if (el.readyState < 2)
+      await waitEvent(el, ['loadeddata'], ['error'], MEDIA_TIMEOUT_MS, s, 'Không mở được clip.');
+    if (stale()) throw abortError();
+    if (!el.videoWidth || !el.videoHeight) throw new Error('Clip không có hình.');
+    assertNotTainted(el);
+    m.duration = Number.isFinite(el.duration) ? el.duration : 0;
+    m.ready = true;
+  })()
+    .catch((e) => {
+      // Xét "bị hủy" TRƯỚC khi thả (releaseClip hủy chính bộ điều khiển của lượt nạp này).
+      const aborted = isAbort(e) || s.aborted;
+      if (m.gen === gen) releaseClip(m, false);
+      if (aborted) {
+        // Lượt dựng bị hủy → báo tiếp; clip bị thả (cảnh đã qua) → im lặng.
+        if (signal?.aborted) throw abortError();
+        return;
+      }
+      console.warn('[studio] Không tải được clip của cảnh, dùng nền thương hiệu + chữ.', e);
+      m.failed = true;
+    })
+    .finally(() => {
+      link.dispose();
+      if (m.loading === p) m.loading = null;
+    });
+  m.loading = p;
+  return p;
 }
 
-/** Thả clip: dừng, bỏ src (trình duyệt giải phóng bộ giải mã + đệm), thu hồi URL blob. Nạp lại được nếu cần. */
-function releaseClip(m: VideoMedia) {
+/**
+ * Thả clip: hủy lượt nạp đang chạy, dừng, bỏ src (trình duyệt giải phóng bộ giải mã + đệm), thu hồi URL blob.
+ * `dropBytes` = bỏ cả byte đã tải sẵn (cảnh đã qua hẳn). Nạp lại được nếu cần.
+ */
+function releaseClip(m: VideoMedia, dropBytes = true) {
+  m.gen++;
+  m.ctrl?.abort();
+  m.ctrl = null;
+  m.loading = null;
   m.rvfc = false;
   m.waiters = [];
   m.stopAt = null;
   m.presented = -1;
   m.ready = false;
+  if (dropBytes) m.blob = null;
   try {
     m.el.pause();
     if (m.el.getAttribute('src')) {
@@ -1058,9 +1112,37 @@ function manageClips(st: Stage, t: number, signal?: AbortSignal) {
   st.media.forEach((m, i) => {
     if (m.kind !== 'video') return;
     if (t > st.spans[i].end + XFADE) {
-      if (m.ready || m.url) releaseClip(m);
+      if (m.ready || m.url || m.loading || m.blob) releaseClip(m);
     } else if (i >= cur && i <= cur + 2 && !m.ready && !m.failed && !m.loading) {
       ensureClip(m, signal).catch(() => {});
+    }
+  });
+}
+
+/** Giới hạn tổng byte clip tải sẵn ở đường MediaRecorder (Blob nằm ngoài heap JS; clip Pexels ~720p vài MB/clip). */
+const PREFETCH_CLIP_BYTES = 400 * 1024 * 1024;
+
+/**
+ * Đường MediaRecorder ghi theo THỜI GIAN THỰC, không chờ được mạng: tải sẵn byte của MỌI clip trước khi bắt đầu ghi
+ * (như bản đầu), nhưng chỉ mở <video> cho cảnh hiện tại + 2 cảnh kế (manageClips) và bỏ byte khi cảnh đã qua.
+ * Vượt PREFETCH_CLIP_BYTES thì các clip còn lại tải lúc chạy; cảnh nào tới lượt mà chưa có clip → ghi vào failedScenes.
+ */
+async function prefetchClipBytes(st: Stage, signal: AbortSignal, onEach?: () => void) {
+  let total = 0;
+  const vids = st.media.filter((m): m is VideoMedia => m.kind === 'video' && !m.failed && !m.blob);
+  await mapLimit(vids, 3, async (m) => {
+    if (total >= PREFETCH_CLIP_BYTES) return;
+    try {
+      const b = await fetchBlob(m.src, signal);
+      if (total + b.size > PREFETCH_CLIP_BYTES) return;
+      total += b.size;
+      m.blob = b;
+    } catch (e) {
+      if (isAbort(e) || signal.aborted) throw abortError();
+      console.warn('[studio] Không tải được clip của cảnh, dùng nền thương hiệu + chữ.', e);
+      m.failed = true;
+    } finally {
+      onEach?.();
     }
   });
 }
@@ -1540,7 +1622,8 @@ async function renderRecorder(
       if ((ac.state as AudioContextState) !== 'running')
         throw new Error('Trình duyệt đang chặn âm thanh nên chưa dựng được. Hãy bấm nút dựng video một lần nữa.');
     }
-    // Chuẩn bị 2 cảnh đầu (ảnh) + clip của 3 cảnh đầu trước khi bấm giờ.
+    // Tải sẵn byte mọi clip (ghi thời gian thực không chờ mạng được), rồi mở ảnh 2 cảnh đầu + clip 3 cảnh đầu.
+    if (signal) await prefetchClipBytes(st, signal);
     await Promise.all([
       ensureBitmap(st, 0),
       ensureBitmap(st, 1),
@@ -1602,6 +1685,11 @@ async function renderRecorder(
           prefetchNext(st, cur, t);
           const a = performance.now();
           manageClips(st, t, signal);
+          // Cảnh đang lên khung mà clip chưa mở xong → cảnh đó vẽ nền thay thế: KHÔNG được im lặng.
+          for (const [i] of layersAt(st.spans, t)) {
+            const mv = st.media[i];
+            if (mv.kind === 'video' && !mv.ready && !mv.failed) mv.missed = true;
+          }
           syncRealtimeVideos(st, t);
           const b = performance.now();
           stats.mediaMs += b - a;
@@ -1809,8 +1897,7 @@ function slowWatch(stats: RenderStats) {
 export async function renderVideo(input: RenderInput): Promise<RenderOutput> {
   if (typeof window === 'undefined' || typeof document === 'undefined')
     throw new Error('Bộ dựng video chỉ chạy trong trình duyệt.');
-  const { signal } = input;
-  throwIfAborted(signal);
+  throwIfAborted(input.signal);
   const scenes = Array.isArray(input?.scenes) ? input.scenes : [];
   if (!scenes.length) throw new Error('Chưa có cảnh nào để dựng video.');
   if (scenes.length > MAX_SCENES) throw new Error(`Video có quá nhiều cảnh (tối đa ${MAX_SCENES}).`);
@@ -1836,7 +1923,7 @@ export async function renderVideo(input: RenderInput): Promise<RenderOutput> {
   };
   progress(0);
 
-  const plan = await abortable(getPlan(w, h, fps), signal);
+  const plan = await abortable(getPlan(w, h, fps), input.signal);
   if (!plan)
     throw new Error('Trình duyệt này không dựng được video. Hãy dùng Chrome hoặc Edge bản mới trên máy tính, hoặc Safari bản mới.');
 
@@ -1846,6 +1933,10 @@ export async function renderVideo(input: RenderInput): Promise<RenderOutput> {
   const objectUrls: string[] = [];
   const media: Media[] = [];
   let logo: ImageBitmap | null = null;
+  // Mỗi lượt dựng một AbortController riêng (gộp với signal của khách), hủy trong finally: mọi lượt tải/mở clip
+  // chạy nền đều dừng khi lượt dựng kết thúc (xong, lỗi hay hủy) → không rò URL blob / thẻ video.
+  const run = linkedController(input.signal);
+  const signal = run.ctrl.signal;
   try {
     const sample = Array.from(new Set((texts.join(' ') + aiLabel + brandName).split(''))).join('');
     const [audio, loaded, logoBmp] = await Promise.all([
@@ -1951,7 +2042,10 @@ export async function renderVideo(input: RenderInput): Promise<RenderOutput> {
       .map((sc, i) => {
         const m = media[i];
         const hadSrc = !!sc?.media?.src;
-        const bad = m.kind === 'none' || ((m.kind === 'image' || m.kind === 'video') && m.failed);
+        const bad =
+          m.kind === 'none' ||
+          (m.kind === 'image' && m.failed) ||
+          (m.kind === 'video' && (m.failed || m.missed));
         return hadSrc && bad ? i : -1;
       })
       .filter((i) => i >= 0);
@@ -1964,6 +2058,8 @@ export async function renderVideo(input: RenderInput): Promise<RenderOutput> {
     if (e instanceof Error) throw e;
     throw new Error('Dựng video không thành công: ' + String(e));
   } finally {
+    run.ctrl.abort();
+    run.dispose();
     for (const m of media) {
       if (m.kind === 'image') {
         m.bitmap?.close();

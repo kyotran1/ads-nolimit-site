@@ -423,7 +423,46 @@ export async function compareClipModes(seconds = 4) {
   };
 }
 
-window.studioTest = { run, inspect, compareClipModes, labelBands, makeHdClip, makeAudio, makeImage, makeClip, makeLogo, canRenderMp4, detectRenderPath, renderVideo };
+/**
+ * Clip mẫu (nền #0E0F14) có thật trên khung ở các thời điểm `times`? Trả mảng tỉ lệ điểm ảnh gần màu nền clip
+ * ở dải giữa khung (30–60% chiều cao). Nền thay thế (gradient thương hiệu) cho tỉ lệ ~0.
+ */
+export async function clipPresence(blob, times) {
+  const url = URL.createObjectURL(blob);
+  const v = document.createElement('video');
+  v.muted = true;
+  v.src = url;
+  await new Promise((r) => { v.onloadeddata = r; v.onerror = r; });
+  const c = document.createElement('canvas');
+  c.width = Math.max(2, Math.round(v.videoWidth / 4));
+  c.height = Math.max(2, Math.round(v.videoHeight / 4));
+  const x = c.getContext('2d', { willReadFrequently: true });
+  const out = [];
+  for (const t of times) {
+    v.currentTime = t;
+    await new Promise((r) => { v.onseeked = r; setTimeout(r, 3000); });
+    x.drawImage(v, 0, 0, c.width, c.height);
+    const y0 = Math.round(c.height * 0.3), y1 = Math.round(c.height * 0.6);
+    const d = x.getImageData(0, y0, c.width, y1 - y0).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 14) < 14 && Math.abs(d[i + 1] - 15) < 14 && Math.abs(d[i + 2] - 20) < 14) n++;
+    out.push(n / (d.length / 4));
+  }
+  v.removeAttribute('src'); v.load();
+  URL.revokeObjectURL(url);
+  return out;
+}
+
+/** Clip mẫu dưới dạng base64 (để bài thử phục vụ qua page.route như clip Pexels). */
+export async function clipBase64(seconds = 2) {
+  const b = await makeClip(seconds);
+  const u = new Uint8Array(await b.arrayBuffer());
+  let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return { b64: btoa(s), type: b.type };
+}
+
+window.studioTest = { run, inspect, compareClipModes, clipPresence, clipBase64, labelBands, makeHdClip, makeAudio, makeImage, makeClip, makeLogo, canRenderMp4, detectRenderPath, renderVideo };
 
 // ───── Giao diện tay ─────
 const $ = (id) => document.getElementById(id);

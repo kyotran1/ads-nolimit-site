@@ -71,6 +71,22 @@ async function launch() {
  */
 async function openPage(browser, simulate = 'none') {
   const ctx = await browser.newContext({ viewport: { width: 900, height: 1000 } });
+  // Đếm URL blob còn sống (tạo mà chưa thu hồi) để bắt rò rỉ: window.__liveBlobs (Map url → {type,size}).
+  await ctx.addInitScript(() => {
+    const live = new Map();
+    const c = URL.createObjectURL.bind(URL);
+    const r = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = (o) => {
+      const u = c(o);
+      live.set(u, { type: o && o.type, size: o && o.size });
+      return u;
+    };
+    URL.revokeObjectURL = (u) => {
+      live.delete(u);
+      return r(u);
+    };
+    window.__liveBlobs = live;
+  });
   if (simulate !== 'none') {
     await ctx.addInitScript((mode) => {
       delete window.VideoEncoder;
