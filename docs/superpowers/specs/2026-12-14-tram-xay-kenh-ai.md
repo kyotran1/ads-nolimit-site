@@ -7,29 +7,33 @@ Mã: `apps-script/xay-kenh-ai/` (Code.gs, appsscript.json, README.md, test/). H�
 ```
 web (POST text/plain, {action, idToken, ...})
  → kiểm dạng (sai → bad; chưa đếm, chưa gọi mạng)
- → đếm toàn trạm 120/phút (CacheService, trong khóa ngắn) → busy
- → xác minh idToken: đọc aud/exp trong JWT (sai dự án / hết hạn → auth ngay),
-   rồi identitytoolkit accounts:lookup (web API key công khai) → localId = uid; nhớ 5 phút theo SHA-256 của token
- → đếm mỗi người 20/phút → busy
+ → xác minh idToken: đọc aud/exp trong JWT (sai dự án / hết hạn → auth ngay); token đã nhớ (SHA-256, ≤ 5 phút) → uid;
+   token Google đã từ chối → auth (nhớ, không gọi lại); token mới: bộ đếm riêng 30/phút + trần 3.000 lần gọi/ngày → busy;
+   rồi identitytoolkit accounts:lookup (web API key công khai) → localId = uid
+ → đếm mỗi người 20/phút → busy, RỒI toàn trạm 120/phút → busy (CacheService, không khóa)
  → key: Firestore runQuery keys where uid == uid → lọc product == 'xay-kenh', status == 'active', expiresAt (nếu có) còn hạn;
-   hạn mức = max aiQuota (mặc định 30), max aiImageQuota (mặc định 60); nhớ 60 giây (không có key: 30 giây) → nokey
+   hạn mức = max aiQuota (mặc định 30), max aiImageQuota (mặc định 20), max aiCostVnd (không có → KEY_COST_VND → 40.000đ);
+   nhớ 60 giây (không có key: 30 giây) → nokey
  → action:
    status : đọc aiStudioUsage/{uid}_{tháng} → quota + ready (từng dịch vụ có khóa chưa)
-   stock  : Pexels (không tốn ngân sách), nhớ kết quả 6 giờ, ≤ 180 lần gọi Pexels/giờ toàn trạm
+   stock  : Pexels (không tốn ngân sách), nhớ kết quả 6 giờ, ≤ 40 lần gọi Pexels/giờ mỗi người, ≤ 180/giờ toàn trạm
    script / tts / aiImage (tốn tiền):
      1. thiếu khóa → off
-     2. KHÓA (LockService) → đọc usage + budget → kiểm hạn mức (quota) và spent + TRẦN ≤ cap (budget)
+     2. KHÓA (LockService) → đọc usage + budget → kiểm hạn mức (quota: lượt, ký tự, fails < aiQuota×3,
+        costVnd + TRẦN ≤ trần key) và spent + over + TRẦN ≤ cap (budget)
         → ghi usage (+1 video / +1 ảnh / +ký tự) và budget (+TRẦN), ghi có điều kiện updateTime → NHẢ KHÓA
      3. gọi API ngoài (KHÔNG giữ khóa)
-     4. KHÓA → ghi điều chỉnh: budget += (thật − trần), usage hoàn lượt nếu lỗi → NHẢ KHÓA
+     4. KHÓA → ghi điều chỉnh: budget += (thật − trần) nhưng spentVnd kẹp ở cap (phần vượt → overVnd),
+        usage hoàn lượt nếu lỗi, fails +1 nếu thất bại có tốn tiền → NHẢ KHÓA
+   "thật" khi lỗi: 4xx rõ ràng → 0; lỗi mạng / hết giờ / 5xx → giữ trần (Claude: trần một lần gọi; TTS: đoạn đã gửi)
 ```
 
 Vì bước 2 cộng TRẦN vào `spentVnd` trước khi nhả khóa, yêu cầu thứ hai chạy song song luôn thấy phần đã giữ của yêu cầu thứ nhất → tổng không vượt `capVnd` (bài thử "hai yêu cầu cùng lúc sát trần"). Điều chỉnh lỗi → giữ nguyên phần trần (tính dư, an toàn).
 
 Trần từng loại (VND, làm tròn lên):
-- `script`: 2 lần gọi × (số byte UTF-8 của lời nhắc + 300 token × $0.10/MTok + 4.000 token ra × $0.50/MTok). Số token luôn ≤ số byte nên trần không thể thấp hơn thật. Thực tế ≈ 120–170đ / lần.
+- `script`: 2 lần gọi × (số byte UTF-8 của lời nhắc + 300 token × $0.10/MTok + 8.000 token ra × $0.50/MTok). Số token luôn ≤ số byte nên trần không thể thấp hơn thật. Trần ≈ 225–275đ / lần (thật ~20–30đ). Claude gửi `thinking: {type: 'disabled'}` (Haiku 5.5 mặc định bật suy nghĩ); `stop_reason: 'max_tokens'` → không gọi lại, `upstream`.
 - `tts`: số ký tự gửi × giá loại giọng (biết trước chính xác).
-- `aiImage`: (byte lời nhắc + 300) × giá vào + 4.000 token ra × giá ra của mô hình (≈ 3.100đ với Nano Banana 2.1); thật = theo `usageMetadata`, không dưới giá một ảnh.
+- `aiImage`: (byte lời nhắc + 300) × giá vào + **32.768 token ra** (trần của mô hình) × giá ra (≈ 25.600đ với Nano Banana 2.1); thật = theo `usageMetadata` (token ảnh $30/MTok, chữ + suy nghĩ $7,50/MTok khi tách được theo modality, không thì giá ảnh), không dưới giá một ảnh. Chỉ xin `responseModalities: ['IMAGE']`. Đã nhận HTTP 200 thì không hoàn lượt ảnh (trừ bị chặn từ lời nhắc với ≤ 50 token ra).
 
 ## Giá dùng (USD, tra 14/12/2026; tỉ giá hằng `VND_PER_USD` = 26.000)
 
@@ -56,18 +60,20 @@ Ngân sách 500.000đ/tháng ≈ 1.400 video dùng hình kho, hoặc ≈ 68 vide
 
 ## Giới hạn
 
-- Mỗi người 20 yêu cầu/phút, toàn trạm 120/phút; Pexels ≤ 180 lần gọi/giờ (kết quả nhớ 6 giờ).
-- Mỗi key / tháng (giờ Việt Nam): `aiQuota` video (mặc định 30), `aiImageQuota` ảnh AI (mặc định 60), và **trần ký tự giọng đọc = aiQuota × 6.000** (thêm so với kế hoạch — xem dưới). Chi phí tối đa một key mặc định/tháng: kịch bản < 5.000đ + giọng ≤ 74.880đ (Neural2) + ảnh ≤ ~52.600đ ≈ **132.000đ** → 4 khách dùng hết mức có thể làm cạn 500.000đ; khi đó trạm trả `budget` cho mọi người tới hết tháng. Muốn chặt hơn: giảm `aiQuota` / `aiImageQuota` từng key hoặc tăng `BUDGET_VND`.
+- Mỗi người 20 yêu cầu/phút (đếm trước), toàn trạm 120/phút (đếm sau); token chưa xác minh 30/phút + 3.000 lần gọi Google/ngày; Pexels ≤ 40 lần gọi/giờ mỗi người, ≤ 180/giờ toàn trạm (kết quả nhớ 6 giờ). Apps Script: ≤ 30 lần chạy đồng thời chung cả tài khoản Google.
+- Mỗi key / tháng (giờ Việt Nam): `aiQuota` video (mặc định 30), `aiImageQuota` ảnh AI (mặc định 20), trần ký tự giọng đọc = aiQuota × 6.000, **trần chi phí** `aiCostVnd` (mặc định 40.000đ, đổi bằng `KEY_COST_VND`), **trần lần thất bại có tốn tiền** = aiQuota × 3. Chi phí tối đa một key mặc định/tháng: **40.000đ** (chi phí thật không vượt trần đã giữ chỗ) → ngân sách 500.000đ chịu được ≥ 12 khách dùng hết mức. Giữ chỗ ảnh AI ≈ 25.600đ, nên key đã tiêu > ~14.400đ sẽ nhận `quota` khi xin ảnh AI kế tiếp.
+- `BUDGET_VND` / `KEY_COST_VND`: bỏ `.`, `,`, khoảng trắng; sai định dạng → 0 (đóng việc tốn tiền) + nhật ký.
 - Đầu vào: chủ đề ≤ 300, tư liệu ≤ 6.000, văn bản đọc ≤ 5.000, từ khóa kho ≤ 100, mô tả ảnh ≤ 1.000 ký tự; thân yêu cầu ≤ 64 KB.
 - Văn bản đọc > 4.500 byte UTF-8 (giới hạn Google 5.000 byte/lần) được chia theo câu (rồi dấu phẩy / khoảng trắng / ký tự) và nối byte MP3.
 - Kịch bản kiểm khuôn: 3–12 cảnh; mỗi cảnh có `text`, 1–5 `keywords` ASCII (tiếng Anh), `imagePrompt`; `title`, `hook`, `cta`, `caption`, `hashtags` (thêm `#`, bỏ dấu cách). Sai khuôn → gọi lại 1 lần → vẫn sai thì `upstream` và hoàn lượt (chi phí token thật vẫn tính).
-- Lời nhắc: tiếng Việt tự nhiên, không bịa số liệu, không cam kết kết quả, không nội dung vi phạm chính sách 5 nền tảng; tư liệu của khách bọc trong `<tu_lieu>` và được dặn là dữ liệu, không phải lệnh.
-- Khóa API chỉ trong Thuộc tính tập lệnh; gửi bằng header (`x-api-key`, `X-Goog-Api-Key`, `x-goog-api-key`, `Authorization`), không nằm trong URL. Phản hồi không bao giờ chép lời báo lỗi của API ngoài; nhật ký chỉ ghi mã HTTP + mã trạng thái dạng HẰNG_SỐ, qua bộ lọc che khóa.
+- Lời nhắc: tiếng Việt tự nhiên, không bịa số liệu, không cam kết kết quả, không nội dung vi phạm chính sách 5 nền tảng; chủ đề bọc trong `<chu_de>`, tư liệu trong `<tu_lieu>` (thẻ trong nội dung khách bị gỡ) và được dặn là dữ liệu, không phải lệnh.
+- Khóa API chỉ trong Thuộc tính tập lệnh; gửi bằng header (`x-api-key`, `X-Goog-Api-Key`, `x-goog-api-key`, `Authorization`), không nằm trong URL. Phản hồi không bao giờ chép lời báo lỗi của API ngoài; nhật ký chỉ ghi mã HTTP + mã trạng thái dạng HẰNG_SỐ, qua bộ lọc che khóa và bỏ phần truy vấn của URL (từ khóa khách). `doGet` công khai chỉ trả `{"ok":true}`.
 
 ## Khác kế hoạch
 
 1. **Ảnh AI không dùng Imagen** (đã ngừng trên Gemini API) → `gemini-nano-banana-2.1` qua `generateContent`. Hợp đồng web không đổi (`image`, `mime`).
 2. **Trần ký tự giọng đọc mỗi key** (`aiQuota × 6.000`/tháng, trả `quota`): kế hoạch để `tts` không tính lượt, nhưng không có trần thì một tài khoản gọi 20 lần/phút × 5.000 ký tự Neural2 làm cạn 500.000đ trong ~12 phút.
 3. `status` trả thêm `images {used, limit}` và `ttsChars {used, limit}` (trường thêm, không đổi trường cũ).
-4. Ảnh bị bộ lọc an toàn của Google chặn → `bad` kèm lời nhắn đổi mô tả (không phải `upstream`), hoàn lượt ảnh.
+4. Ảnh bị bộ lọc an toàn của Google chặn → `bad` kèm lời nhắn đổi mô tả (không phải `upstream`); chỉ hoàn lượt ảnh khi bị chặn từ lời nhắc với rất ít token, vẫn tính tiền thật và tính `fails`.
 5. Key có trường `expiresAt` (hiện chưa có trên web) mà đã qua → coi như không có key (chuẩn bị sẵn cho key có hạn).
+6. **Sau kiểm độc lập (14/12):** trường mới `aiStudioUsage.fails`, `aiStudioBudget.overVnd`, `keys.aiCostVnd`; mặc định `aiImageQuota` 20; thuộc tính mới `KEY_COST_VND`. Trường thêm, hợp đồng web cũ không đổi.

@@ -32,7 +32,7 @@ Sao lưu trước khi sửa bất cứ thứ gì đang chạy. Không gửi khó
 3. **GEMINI_API_KEY** — ảnh AI:
    - Mở https://aistudio.google.com → **Get API key** → tạo khóa trong dự án có bật thanh toán (mô hình ảnh **không có** gói miễn phí).
    - Trên Google Cloud Console, bấm vào khóa đó → **Hạn chế API** → chỉ chọn **Generative Language API** → **Lưu**.
-4. **PEXELS_API_KEY** — ảnh / clip kho miễn phí: đăng ký tài khoản Pexels của ADS-Nolimit → https://www.pexels.com/api/ → **Your API Key** → điền mô tả ngắn ("Tạo video ngắn cho khách trên ads-nolimit.agency") → chép khóa. Pexels giới hạn mặc định 200 lần gọi/giờ, 20.000/tháng (trạm tự giữ dưới 180/giờ và nhớ kết quả 6 giờ). Web phải ghi nguồn tác giả (trạm trả `author`, `authorUrl`, `pageUrl`).
+4. **PEXELS_API_KEY** — ảnh / clip kho miễn phí: đăng ký tài khoản Pexels của ADS-Nolimit → https://www.pexels.com/api/ → **Your API Key** → điền mô tả ngắn ("Tạo video ngắn cho khách trên ads-nolimit.agency") → chép khóa. Pexels giới hạn mặc định 200 lần gọi/giờ, 20.000/tháng (trạm tự giữ dưới 180/giờ toàn trạm, 40/giờ mỗi người, và nhớ kết quả 6 giờ). Web phải ghi nguồn tác giả (trạm trả `author`, `authorUrl`, `pageUrl`).
 
 ## Bước 2 — Tạo dự án Apps Script
 
@@ -48,7 +48,8 @@ Sao lưu trước khi sửa bất cứ thứ gì đang chạy. Không gửi khó
    | `GOOGLE_TTS_API_KEY` | khóa Google TTS |
    | `PEXELS_API_KEY` | khóa Pexels |
    | `GEMINI_API_KEY` | khóa Gemini |
-   | `BUDGET_VND` | `500000` (trần ngân sách chung / tháng, đồng; bỏ trống = 500000; `0` = tạm khóa mọi việc tốn tiền) |
+   | `BUDGET_VND` | `500000` (trần ngân sách chung / tháng, đồng; viết `500.000` cũng được; bỏ trống = 500000; `0` = tạm khóa mọi việc tốn tiền; **sai định dạng (vd `500k`) = 0** và nhật ký ghi `BUDGET_VND sai dinh dang`) |
+   | `KEY_COST_VND` | (tùy chọn) trần chi phí mỗi key / tháng khi key không có `aiCostVnd`; bỏ trống = `40000`; sai định dạng = 0 (khóa việc tốn tiền của mọi key không có `aiCostVnd`) |
    | `IMAGE_MODEL` | (tùy chọn) tên mô hình ảnh; bỏ trống = `gemini-nano-banana-2.1` |
 
    Thiếu khóa nào thì chỉ dịch vụ đó báo "đang chuẩn bị" (`off`); các dịch vụ khác vẫn chạy.
@@ -68,7 +69,7 @@ Sao lưu trước khi sửa bất cứ thứ gì đang chạy. Không gửi khó
 
 ## Thử sau khi triển khai
 
-1. Mở URL `/exec` trên trình duyệt → `{"ok":true,"tram":"xay-kenh-ai","v":1,"ready":{...}}` (chỉ có đúng / sai, không có khóa).
+1. Mở URL `/exec` trên trình duyệt → `{"ok":true}` (trang công khai không liệt kê dịch vụ; muốn xem khóa nào đã dán thì chạy `kiemTraCaiDat`).
 2. Yêu cầu sai dạng (không tốn tiền) — PowerShell:
    ```powershell
    Invoke-RestMethod -Method Post -ContentType 'text/plain;charset=utf-8' -Body '{"action":"status"}' -Uri '<URL>'
@@ -84,7 +85,9 @@ Sao lưu bản đang chạy. Dán mã mới → **Lưu** → **Triển khai → 
 ## Vận hành
 
 - **Đổi trần ngân sách**: sửa thuộc tính `BUDGET_VND` (có hiệu lực ngay ở yêu cầu kế tiếp). Hết ngân sách → web báo "Hệ thống tạm hết lượt tháng này, liên hệ ADS-Nolimit". Sang tháng mới (giờ Việt Nam) tự đếm lại từ 0.
-- **Đổi hạn mức một khách**: trên Firebase Console sửa (luật đã cho quản trị viên sửa 2 trường này; trang `/quan-tri/` hiện chưa có ô nhập) `keys/{kid}.aiQuota` (video/tháng) / `aiImageQuota` (ảnh/tháng), số nguyên 0–10000. Trạm nhớ hạn mức tối đa 60 giây.
+- **Đổi hạn mức một khách**: trên Firebase Console sửa (luật đã cho quản trị viên sửa các trường này; trang `/quan-tri/` hiện chưa có ô nhập) `keys/{kid}.aiQuota` (video/tháng, mặc định 30) / `aiImageQuota` (ảnh AI/tháng, mặc định 20), số nguyên 0–10000; `aiCostVnd` (trần chi phí đồng/tháng của key, 0–5.000.000; không có = `KEY_COST_VND` hoặc 40.000đ). Trạm nhớ hạn mức tối đa 60 giây.
+- **Các chốt chi tiêu mỗi key / tháng**: số video, số ảnh AI, ký tự giọng đọc (aiQuota × 6.000), **chi phí** (`aiCostVnd`), và **số lần thất bại có tốn tiền** (aiQuota × 3 — kịch bản sai khuôn, bị cắt, ảnh bị lọc, lỗi mạng sau khi đã gửi). Chạm chốt nào → `quota`.
+- **Theo dõi vượt trần**: `aiStudioBudget/{tháng}.spentVnd` không bao giờ vượt `capVnd`; nếu chi phí thật của một yêu cầu lớn hơn phần còn lại (hiếm), phần vượt ghi vào `overVnd` và trạm chặn mọi việc tốn tiền tới khi nâng `BUDGET_VND` lớn hơn `spentVnd + overVnd`.
 - **Thu hồi key**: `status = revoked` → tối đa 60 giây sau trạm từ chối (`nokey`).
 - **Tắt hẳn một dịch vụ**: xóa khóa tương ứng trong Thuộc tính tập lệnh → dịch vụ đó trả `off`.
 - **Tắt trạm**: Quản lý các bản triển khai → Lưu trữ.
@@ -92,9 +95,14 @@ Sao lưu bản đang chạy. Dán mã mới → **Lưu** → **Triển khai → 
 
 ## Giới hạn đã biết
 
+- **Q3 — cần MỘT lần gọi thật sau khi có khóa (Tổng giám đốc AI làm, trước khi mở cho khách):** bài thử Node dùng dịch vụ giả. Sau khi dán khóa: tạo 1 kịch bản 30 giây, 1 đoạn giọng ngắn, 1 tìm kiếm Pexels, 1 ảnh AI bằng tài khoản thử có key Xây kênh; đối chiếu (a) mô hình ảnh trả ảnh với `responseModalities: ['IMAGE']`, khung 9:16, và `usageMetadata` có `candidatesTokensDetails`; (b) Claude nhận `thinking: {type: 'disabled'}` (không lỗi 400) và `stop_reason` là `end_turn`; (c) `spentVnd` trong `aiStudioBudget` khớp gần đúng với bảng chi phí trên Anthropic Console / Google Cloud Billing ngày hôm đó.
+- **Q6 — Apps Script giới hạn 30 lần chạy đồng thời chung cho cả tài khoản Google** (mọi web app / trigger của cùng tài khoản, gồm trạm Trợ lý AI, trạm Xây kênh, bot 3). Lúc đông (kịch bản / ảnh AI mất 5–30 giây mỗi lần) yêu cầu thứ 31 trở đi bị Google từ chối trước khi vào mã trạm — web nhận lỗi mạng, không phải `busy`. Muốn nhiều hơn: tách trạm sang tài khoản Google khác hoặc chuyển lên Cloud Run.
+- Token chưa xác minh (khách mới đăng nhập, hoặc token vừa làm mới) dùng chung bộ đếm 30 lần / phút và trần 3.000 lần gọi Google / ngày: khi bị ngập token giả, khách mới trong phút đó nhận `busy` (khách đã xác minh trong 5 phút trước vẫn dùng được).
+- Giữ chỗ ảnh AI theo trần thật của mô hình (32.768 token ra ≈ 25.600đ với Nano Banana 2.1) dù ảnh thật chỉ ≈ 900đ: với trần chi phí key mặc định 40.000đ, khi key đã tiêu > ~14.400đ thì yêu cầu ảnh AI kế tiếp nhận `quota` dù tiền thật còn đủ. Nâng `aiCostVnd` của key nếu khách cần nhiều ảnh.
+
 - Chưa chạy trên Apps Script thật: quyền `datastore`, chuyển hướng 302 của web app, tên mô hình ảnh `gemini-nano-banana-2.1` và địa chỉ `v1/models/...:generateContent` (lấy theo tài liệu Google tra ngày 14/12/2026 — Imagen 4 trên Gemini API đã ngừng 17/8/2026), cách Google tính token ảnh 9:16 cỡ 1K. Bài thử Node dùng dịch vụ giả đúng dạng tài liệu.
 - Nếu web API key Firebase bị giới hạn theo trang web (HTTP referrer), trạm gửi kèm `Referer: https://www.ads-nolimit.agency/`; nếu vẫn bị từ chối, mọi yêu cầu trả `upstream` — khi đó thêm giới hạn "Không" cho identitytoolkit hoặc tạo khóa riêng.
-- Bộ đếm tốc độ dùng CacheService (Google có thể xóa sớm) → giới hạn tốc độ lỏng hơn trong cửa sổ đó; **ngân sách và hạn mức thì không** (nằm trong Firestore, ghi có điều kiện trong khóa).
+- Bộ đếm tốc độ dùng CacheService, không khóa (Google có thể xóa sớm; hai yêu cầu trùng thời điểm có thể cùng lọt) → giới hạn tốc độ gần đúng; **ngân sách và hạn mức thì chính xác** (nằm trong Firestore, ghi có điều kiện trong khóa). Trần gọi identitytoolkit theo ngày nằm trong Thuộc tính tập lệnh.
 - Mỗi lần giữ / điều chỉnh ngân sách giữ `LockService` (đọc + ghi Firestore, không gọi API ngoài trong khóa). Rất đông người cùng lúc có thể nhận `busy`.
 - Điều chỉnh sau khi gọi API mà lỗi (Firestore tạm hỏng) → phần trần đã trừ được giữ nguyên (tính dư, an toàn cho ngân sách).
 - Nối MP3 bằng cách nối byte (văn bản > 4.500 byte được chia theo câu); trình duyệt phát / giải mã được, nhưng tệp nối không có thời lượng chuẩn trong đầu tệp.
