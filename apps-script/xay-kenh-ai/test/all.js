@@ -4,3 +4,4 @@ import './tram.test.js';
 import './sua-kiem.test.js';
 import './sua-kiem2.test.js';
 import './tieng-anh.test.js';
+import './do-dai.test.js';

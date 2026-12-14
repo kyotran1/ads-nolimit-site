@@ -164,7 +164,10 @@ describe('kich ban (Claude)', () => {
     assert.equal(env.post(scriptReq()).code, 'upstream');
     assert.equal(env.callsTo('https://api.anthropic.com').length, 3);
     const G = env.ctx;
-    assert.equal(env.spent(), G.scriptCeilingVnd(G.scriptSystemPrompt(), G.scriptUserPrompt({ topic: 'Mẹo pha cà phê', source: '', style: 'tips', lengthSec: 60 })));
+    // 14/12: tran giu cho tinh them cho cau "rut gon" -> lan loi giu tran MOT lan goi (loi nhac goc) x 2, van <= tran giu cho
+    const sys = G.scriptSystemPrompt(), usr = G.scriptUserPrompt({ topic: 'Mẹo pha cà phê', source: '', style: 'tips', lengthSec: 60 });
+    assert.equal(env.spent(), G.usdToVnd(2 * G.scriptAttemptCeilingUsd(sys, usr)));
+    assert.ok(env.spent() <= G.scriptCeilingVnd(sys, usr));
     assert.equal(env.fs.int(env.usage(), 'videos'), 0);
   });
   test('het han muc thang: quota, khong goi Claude', () => {

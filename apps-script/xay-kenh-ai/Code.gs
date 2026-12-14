@@ -941,9 +941,13 @@ function scriptAttemptCeilingUsd(system, user) {
   return (inTok * p.input + LIMITS.scriptMaxTokens * p.output) / 1e6;
 }
 
-/** Trần chi phí (VND) cho action script = trần một lần gọi × số lần thử. */
+/**
+ * Trần chi phí (VND) cho action script = trần một lần gọi × số lần thử. Mỗi lần tính theo lời nhắc DÀI NHẤT có thể
+ * (lời nhắc gốc + câu yêu cầu rút gọn với số lớn nhất — shortenNote(99999, 99999)): lần gọi thứ 2 có thể là lần
+ * "rút gọn" (lời nhắc dài hơn vài trăm byte), tổng chi phí thật vẫn ≤ trần đã giữ chỗ.
+ */
 function scriptCeilingVnd(system, user) {
-  return usdToVnd(scriptAttemptCeilingUsd(system, user) * LIMITS.scriptAttempts);
+  return usdToVnd(scriptAttemptCeilingUsd(system, user + shortenNote(99999, 99999)) * LIMITS.scriptAttempts);
 }
 
 /**
@@ -1087,10 +1091,50 @@ function scriptUserPrompt(req) {
     'Kiểu video: ' + STYLES[req.style],
     'Độ dài: ' + req.lengthSec + ' giây → ' + L.scenes[0] + '–' + L.scenes[1] + ' cảnh; tổng số từ đọc (hook + các cảnh + cta) khoảng ' +
       W[0] + '–' + W[1] + ' từ' + (SL.words ? ' ' + SL.name : '') + ' (' + SL.rateText + ').',
+    'Giới hạn cứng: tổng số từ đọc TỐI ĐA ' + W[1] + ' từ — vượt thì video dài hơn ' + req.lengthSec + ' giây. Đếm lại trước khi trả lời.',
   ];
   if (SL.words) lines.splice(1, 0, 'Ngôn ngữ video: ' + SL.name + ' — viết toàn bộ phần đọc, tiêu đề, chú thích, hashtag bằng ' + SL.name + '.');
   if (req.source) lines.push('', '<tu_lieu>', clean(req.source), '</tu_lieu>');
   return lines.join('\n');
+}
+
+/* ---- Độ dài kịch bản bám độ dài video (bổ sung 14/12: chọn 30 giây mà giọng đọc ra 48,9 giây) ---- */
+
+/** Số từ đọc TỐI ĐA theo độ dài + ngôn ngữ (cận trên của khoảng trong lời nhắc). */
+function scriptMaxWords(req) {
+  var SL = SCRIPT_LANGS[req.lang === 'en' ? 'en' : 'vi'];
+  return (SL.words ? SL.words[req.lengthSec] : LENGTHS[req.lengthSec].words)[1];
+}
+
+/** Tổng số từ đọc thành tiếng (hook + text các cảnh + cta), đếm theo khoảng trắng — tiếng Việt mỗi âm tiết là một từ. */
+function spokenWords(script) {
+  var parts = [script.hook].concat(
+    script.scenes.map(function (x) {
+      return x.text;
+    }),
+    [script.cta]
+  );
+  return parts.join(' ').split(/\s+/).filter(Boolean).length;
+}
+
+/** Cho phép vượt số từ tối đa 15 % (giọng đọc có nhịp riêng); quá nữa thì xin rút gọn / cắt cảnh. */
+var LENGTH_TOLERANCE = 0.15;
+
+/** Câu thêm vào cuối lời nhắc khi xin model rút gọn (số từ lần trước + số từ tối đa). */
+function shortenNote(prevWords, maxWords) {
+  return (
+    '\n\nLần viết trước có ' + prevWords + ' từ đọc, quá dài so với độ dài video. Viết lại kịch bản NGẮN HƠN: tổng số từ đọc ' +
+    '(hook + các cảnh + cta) TỐI ĐA ' + maxWords + ' từ — bớt cảnh hoặc rút gọn câu, giữ đúng khuôn JSON và các quy tắc.'
+  );
+}
+
+/** Bỏ cảnh cuối tới khi tổng số từ ≤ maxWords (giữ tối thiểu 3 cảnh, giữ hook + cta). Trả bản sao. */
+function trimScript(script, maxWords) {
+  var out = {};
+  for (var k in script) if (script.hasOwnProperty(k)) out[k] = script[k];
+  out.scenes = script.scenes.slice();
+  while (out.scenes.length > 3 && spokenWords(out) > maxWords) out.scenes.pop();
+  return out;
 }
 
 /** Lấy JSON từ chữ trả về của Claude rồi kiểm khuôn. Trả kịch bản đã làm gọn hoặc null. */
@@ -1201,14 +1245,27 @@ function doScript_(req, ctx, d) {
   if (!held.ok) return held;
   var usd = 0;
   var script = null;
+  var maxWords = scriptMaxWords(req);
+  var allowed = Math.floor(maxWords * (1 + LENGTH_TOLERANCE));
+  var longest = null; // kịch bản đúng khuôn nhưng quá dài (giữ bản ngắn nhất)
+  // Tối đa LIMITS.scriptAttempts lần gọi (đã giữ chỗ đủ tiền cho chừng ấy lần, kể cả lời nhắc rút gọn — scriptCeilingVnd).
+  // Lần sau: sai khuôn → gọi lại y nguyên; quá dài → gọi lại kèm câu rút gọn.
   for (var attempt = 0; attempt < LIMITS.scriptAttempts && !script; attempt++) {
-    var r = callClaude_(apiKey, system, user, d, scriptAttemptCeilingUsd(system, user));
+    var u = longest ? user + shortenNote(spokenWords(longest), maxWords) : user;
+    var r = callClaude_(apiKey, system, u, d, scriptAttemptCeilingUsd(system, u));
     usd += r.usd;
     if (r.ok) {
-      script = parseScript(r.text);
-      if (!script) d.log('xkai: claude tra sai khuon (lan ' + (attempt + 1) + ')');
+      var got = parseScript(r.text);
+      if (!got) d.log('xkai: claude tra sai khuon (lan ' + (attempt + 1) + ')');
+      else if (spokenWords(got) <= allowed) script = got;
+      else {
+        d.log('xkai: kich ban dai ' + spokenWords(got) + '/' + maxWords + ' tu (lan ' + (attempt + 1) + ')');
+        if (!longest || spokenWords(got) < spokenWords(longest)) longest = got;
+      }
     } else if (!r.retry) break;
   }
+  // hết lượt gọi mà vẫn dài: lấy bản ngắn nhất, bỏ cảnh cuối cho vừa (vẫn là kịch bản dùng được → tính 1 video)
+  if (!script && longest) script = trimScript(longest, allowed);
   var actual = usdToVnd(usd);
   settle_(ctx, { videos: script ? 0 : -1, fails: !script && actual > 0 ? 1 : 0, costVnd: actual - ceiling }, d);
   if (!script) return fail_('upstream');

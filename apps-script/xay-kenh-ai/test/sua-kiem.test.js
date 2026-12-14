@@ -245,7 +245,10 @@ describe('Q4 — loi mang / het gio / 5xx sau khi da gui: giu chi phi tran; chi 
     env.claude = () => ({ throw: 'Timeout: request took too long' });
     assert.equal(env.post(scr).code, 'upstream');
     assert.equal(env.callsTo('https://api.anthropic.com').length, 2);
-    assert.equal(env.spent(), ceil(env));
+    // 14/12: tran giu cho co them phan cho cau "rut gon"; 2 lan loi mang = 2 x tran mot lan goi (loi nhac goc) <= tran
+    const G = env.ctx, sys = G.scriptSystemPrompt(), usr = G.scriptUserPrompt({ topic: 'Mẹo pha cà phê', source: '', style: 'tips', lengthSec: 60 });
+    assert.equal(env.spent(), G.usdToVnd(2 * G.scriptAttemptCeilingUsd(sys, usr)));
+    assert.ok(env.spent() <= ceil(env));
     assert.equal(env.fs.int(env.usage(), 'videos'), 0);
     assert.equal(env.fs.int(env.usage(), 'fails'), 1);
   });
