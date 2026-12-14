@@ -21,8 +21,11 @@ rules_version = '2';
 //   guides/{id}          Hướng dẫn sử dụng (khách đã đăng nhập đọc bài đã đăng).
 //   keys/{key}           Key bản quyền (quản trị viên cấp, khách chỉ đọc). product: 'ai-office' | 'xay-kenh'
 //                        (tùy chọn; không có = 'ai-office', key cũ); không ai đổi được product sau khi cấp.
+//                        aiQuota / aiImageQuota (tùy chọn, số nguyên 0–10000): hạn mức Xây kênh AI, quản trị viên sửa.
 //   channelBoards/{key}  Bảng điều khiển phần mềm xây kênh: CHỈ trạm (Apps Script, vượt luật) ghi;
 //                        chủ bảng (uid) và quản trị viên đọc; web (kể cả quản trị) không ghi được.
+//   aiStudioUsage/{uid}_{YYYY-MM}  Lượt Xây kênh AI trong tháng: CHỈ trạm Xây kênh AI ghi; khách đọc của mình, quản trị đọc hết.
+//   aiStudioBudget/{YYYY-MM}       Ngân sách API Xây kênh AI trong tháng: CHỈ trạm ghi; chỉ quản trị viên đọc.
 //   keyRequests/{id}     Yêu cầu đổi máy của khách.
 //   settings/payment     Thông tin nhận chuyển khoản (khách đã đăng nhập đọc, quản trị viên ghi).
 //   settings/adTopup     Mức nạp ngân sách TKQC, tối thiểu/tối đa, % phí (khách đọc, quản trị viên ghi).
@@ -699,9 +702,17 @@ service cloud.firestore {
         && d.issuedBy == request.auth.uid;
     }
 
+    // Hạn mức Xây kênh AI (14/12/2026): aiQuota (video/tháng), aiImageQuota (ảnh AI/tháng) — tùy chọn, số nguyên 0–10000.
+    // Không có trường = trạm dùng mặc định (30 / 60). Chỉ quản trị viên sửa (qua validKeyUpdate); khách không ghi được key.
+    function aiQuotaOk(d, f) {
+      return !(f in d) || (d[f] is int && d[f] >= 0 && d[f] <= 10000);
+    }
+
     // 'product' KHÔNG nằm trong danh sách trường được sửa: không đổi / thêm / xóa được sản phẩm của key đã cấp.
     function validKeyUpdate() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plan', 'maxMachines', 'machines', 'status', 'note', 'updatedAt'])
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plan', 'maxMachines', 'machines', 'status', 'note', 'updatedAt', 'aiQuota', 'aiImageQuota'])
+        && aiQuotaOk(request.resource.data, 'aiQuota')
+        && aiQuotaOk(request.resource.data, 'aiImageQuota')
         && reqString(request.resource.data, 'plan', 1, 60)
         && request.resource.data.maxMachines is int
         && request.resource.data.maxMachines >= 1
@@ -755,6 +766,24 @@ service cloud.firestore {
     // Web đọc bằng truy vấn where('uid', '==', mình); bảng chưa có → truy vấn rỗng (get thẳng thì bị chặn).
     match /channelBoards/{kid} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
+    // ======================================================================
+    // Xây kênh AI (14/12/2026) — bộ đếm lượt và ngân sách API
+    // ======================================================================
+    // Trạm "Xây kênh AI" (Apps Script, OAuth của chủ, vượt luật) là nơi DUY NHẤT ghi. Web không ghi được (kể cả quản trị),
+    // nên khách không tự cộng lượt / trừ ngân sách được.
+    // aiStudioUsage/{uid}_{YYYY-MM}: { uid, month, videos, images, ttsChars, costVnd, updatedAt } — khách đọc của mình
+    //   (get thẳng; tài liệu chưa có → get bị chặn, web coi như 0), quản trị viên đọc hết.
+    match /aiStudioUsage/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
+    // aiStudioBudget/{YYYY-MM}: { month, spentVnd, capVnd, updatedAt } — chỉ quản trị viên đọc.
+    match /aiStudioBudget/{month} {
+      allow read: if isAdmin();
       allow write: if false;
     }
 
