@@ -164,7 +164,6 @@ class EncoderFailure extends Error {
   }
 }
 
-/** Chờ promise nhưng bỏ ngay khi bị hủy. */
 /** AbortController bị hủy theo `parent` (nếu có); `dispose()` gỡ trình nghe khỏi `parent`. */
 function linkedController(parent?: AbortSignal): { ctrl: AbortController; dispose: () => void } {
   const ctrl = new AbortController();
@@ -175,6 +174,7 @@ function linkedController(parent?: AbortSignal): { ctrl: AbortController; dispos
   return { ctrl, dispose: () => parent.removeEventListener('abort', onAbort) };
 }
 
+/** Chờ promise nhưng bỏ ngay khi bị hủy. */
 function abortable<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return p;
   if (signal.aborted) return Promise.reject(abortError());
@@ -613,21 +613,40 @@ interface NoMedia {
 type Media = ImageMedia | VideoMedia | NoMedia;
 
 /** Tải nguồn ngoài (Pexels…) chế độ CORS ẩn danh: có byte trong tay nên canvas không bao giờ bị "tainted". */
-async function fetchBlob(src: Blob | string, signal?: AbortSignal): Promise<Blob> {
+/** Tệp lớn hơn giới hạn người gọi đưa vào (không phải lỗi nguồn: tải sẵn bỏ qua, lúc chạy tải lại). */
+class TooBigError extends Error {
+  constructor() {
+    super('Tệp quá lớn');
+    this.name = 'TooBigError';
+  }
+}
+
+async function fetchBlob(src: Blob | string, signal?: AbortSignal, maxBytes = MAX_MEDIA_BYTES): Promise<Blob> {
   if (src instanceof Blob) return src;
   if (typeof src !== 'string' || !src) throw new Error('Thiếu nguồn hình.');
   const ctrl = new AbortController();
   const onAbort = () => ctrl.abort();
   signal?.addEventListener('abort', onAbort, { once: true });
-  const timer = setTimeout(() => ctrl.abort(), MEDIA_TIMEOUT_MS);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    ctrl.abort();
+  }, MEDIA_TIMEOUT_MS);
   try {
     const res = await fetch(src, { mode: 'cors', credentials: 'omit', signal: ctrl.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const len = Number(res.headers.get('content-length') || 0);
-    if (len > MAX_MEDIA_BYTES) throw new Error('Tệp quá lớn');
+    if (len > maxBytes) {
+      ctrl.abort(); // bỏ phần thân chưa tải
+      throw new TooBigError();
+    }
     const b = await res.blob();
-    if (b.size > MAX_MEDIA_BYTES) throw new Error('Tệp quá lớn');
+    if (b.size > maxBytes) throw new TooBigError();
     return b;
+  } catch (e) {
+    // Hết giờ tải KHÔNG phải khách hủy: ném lỗi thường để cảnh được đánh dấu hỏng (failedScenes), không thành "Đã hủy".
+    if (timedOut && !signal?.aborted && isAbort(e)) throw new Error('Hết thời gian tải hình/clip.');
+    throw e;
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', onAbort);
@@ -1133,12 +1152,14 @@ async function prefetchClipBytes(st: Stage, signal: AbortSignal, onEach?: () => 
   await mapLimit(vids, 3, async (m) => {
     if (total >= PREFETCH_CLIP_BYTES) return;
     try {
-      const b = await fetchBlob(m.src, signal);
+      // Báo trước dung lượng (content-length) vượt phần còn lại → bỏ ngay, không tải trọn rồi vứt.
+      const b = await fetchBlob(m.src, signal, PREFETCH_CLIP_BYTES - total);
       if (total + b.size > PREFETCH_CLIP_BYTES) return;
       total += b.size;
       m.blob = b;
     } catch (e) {
-      if (isAbort(e) || signal.aborted) throw abortError();
+      if (e instanceof TooBigError) return; // để dành tải lúc chạy (lưới an toàn missed → failedScenes)
+      if (signal.aborted) throw abortError();
       console.warn('[studio] Không tải được clip của cảnh, dùng nền thương hiệu + chữ.', e);
       m.failed = true;
     } finally {
@@ -1612,6 +1633,7 @@ async function renderRecorder(
   const ownAc = !givenAc || givenAc.state === 'closed';
   const ac = ownAc ? new AC() : givenAc!;
   let dest: MediaStreamAudioDestinationNode | null = null;
+  let base = 0.08; // đầu đoạn ghi trên thanh tiến độ (0.2 nếu có bước tải sẵn clip)
   let stopTicker: (() => void) | null = null;
   let rec: MediaRecorder | null = null;
   let src: AudioBufferSourceNode | null = null;
@@ -1623,7 +1645,13 @@ async function renderRecorder(
         throw new Error('Trình duyệt đang chặn âm thanh nên chưa dựng được. Hãy bấm nút dựng video một lần nữa.');
     }
     // Tải sẵn byte mọi clip (ghi thời gian thực không chờ mạng được), rồi mở ảnh 2 cảnh đầu + clip 3 cảnh đầu.
-    if (signal) await prefetchClipBytes(st, signal);
+    // Thanh tiến độ chạy 8% → 20% trong lúc tải sẵn (mạng chậm có thể vài phút; không để khách tưởng treo).
+    const nClips = st.media.filter((m) => m.kind === 'video' && !m.failed && !m.blob).length;
+    if (signal && nClips) {
+      let done = 0;
+      await prefetchClipBytes(st, signal, () => progress(0.08 + 0.12 * (++done / nClips)));
+      base = 0.2;
+    }
     await Promise.all([
       ensureBitmap(st, 0),
       ensureBitmap(st, 1),
@@ -1700,7 +1728,7 @@ async function renderRecorder(
           stats.frameMs += performance.now() - c;
           stats.frames++;
           releaseFar(st, t);
-          progress(0.08 + 0.9 * (t / duration));
+          progress(base + (0.98 - base) * (t / duration));
           if (t >= duration) finish();
         } catch (e) {
           finish(e);
