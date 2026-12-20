@@ -4,25 +4,35 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHero from '../components/PageHero.astro';
 import CtaBand from '../components/CtaBand.astro';
 import PartnerStrip from '../components/PartnerStrip.astro';
+import { site } from '../config/site';
+import { localize } from '../config/i18n';
 import type { Lang } from '../config/i18n';
 
 interface Props {
   lang: Lang;
 }
 const { lang } = Astro.props;
+const founderPath = localize('/tran-van-nhat/', lang);
 
 const copy = {
   vi: {
-    title: 'Về ADS-Nolimit | Làm quảng cáo từ 2016, nay thêm AI Agent',
+    title: 'Về ADS-Nolimit và người sáng lập Trần Văn Nhất',
     description:
-      'ADS-Nolimit làm quảng cáo từ 2016, đã phục vụ hơn 800 khách hàng. Nay mở rộng sang AI Agent, tự động hóa quy trình và phần mềm AI cho cá nhân, doanh nghiệp nhỏ Việt Nam.',
+      'Tìm hiểu về ADS-Nolimit, dịch vụ quảng cáo, phần mềm và AI Agent. Nhà sáng lập Trần Văn Nhất cũng sở hữu THM AVENUE ADS NOLIMIT LLC tại Mỹ.',
     h1: 'Về ADS-Nolimit',
-    lead: 'Từ một đội chạy quảng cáo năm 2016 đến đội dựng nhân viên AI cho cá nhân và doanh nghiệp nhỏ Việt Nam.',
+    lead: 'ADS-Nolimit do Trần Văn Nhất sáng lập và điều hành. Chúng tôi giúp doanh nghiệp tìm khách hàng qua quảng cáo và phát triển phần mềm, AI Agent phục vụ bán hàng và chăm sóc khách hàng.',
+    founderTitle: 'Người sáng lập ADS-Nolimit',
+    founderName: 'Trần Văn Nhất',
+    founderBio: 'là nhà sáng lập và Giám đốc điều hành (CEO) của ADS-Nolimit. Anh sáng lập ứng dụng ADS-Nolimit, nơi chủ cửa hàng có thể theo dõi chi tiêu quảng cáo trên Meta, nhận cảnh báo ngân sách và trò chuyện với trợ lý AI.',
+    companyBio: 'Tại Mỹ, anh là nhà sáng lập, chủ sở hữu duy nhất và CEO của THM AVENUE ADS NOLIMIT LLC. Công ty đăng ký tại bang Montana ngày 27/11/2026 và vận hành cửa hàng trực tuyến THM Avenue.',
+    profileLink: 'Xem hồ sơ và các dự án của Trần Văn Nhất',
+    registryLink: 'Tra cứu tại bang Montana',
+    registryCode: 'Mã doanh nghiệp C1699923',
     storyTitle: 'Câu chuyện',
     story: [
-      'ADS-Nolimit bắt đầu làm quảng cáo từ năm 2016. Mười năm qua, chúng tôi đã phục vụ hơn 800 khách hàng: chạy và tối ưu quảng cáo trên Facebook, Google, TikTok, cung cấp tài khoản quảng cáo Agency doanh nghiệp, làm website và phần mềm hỗ trợ bán hàng online.',
-      'Làm quảng cáo đủ lâu, ai cũng thấy một chuyện lặp lại: doanh nghiệp bỏ tiền để có tin nhắn, rồi tin nhắn nguội đi vì không ai trả lời kịp; báo cáo làm tay ngốn cả buổi sáng. Quảng cáo tốt thôi là chưa đủ, phần việc phía sau cũng phải chạy được.',
-      'Vì vậy ADS-Nolimit mở rộng sang AI. Chúng tôi dùng cho chính mình trước: một bot Telegram tự nhập báo cáo quảng cáo Meta vào bảng tính mỗi ngày. Giờ chúng tôi mang cách làm đó đến cho cá nhân và doanh nghiệp, để họ làm được nhiều việc hơn với ít người hơn.',
+      'Trần Văn Nhất bắt đầu làm quảng cáo trực tuyến năm 2016. Đến nay, đội ngũ ADS-Nolimit đã phục vụ hơn 800 khách hàng. Chúng tôi quản lý chiến dịch trên Facebook, Google và TikTok, cung cấp tài khoản quảng cáo Agency, thiết kế website và lập trình phần mềm bán hàng.',
+      'Khi chạy quảng cáo cho các cửa hàng, chúng tôi thấy nhiều khách phải chờ lâu mới được trả lời. Trong lúc đó, nhân viên lại mất cả buổi sáng để tổng hợp số liệu từ nhiều chiến dịch.',
+      'Chúng tôi bắt đầu bằng việc tự động hóa báo cáo của chính mình. Mỗi ngày, một bot Telegram chuyển số liệu quảng cáo Meta vào bảng tính. Với các cửa hàng, chúng tôi xây dựng AI Agent để trả lời câu hỏi thường gặp và chuyển những yêu cầu cần tư vấn riêng cho nhân viên.',
     ],
     facts: [
       { label: 'Bắt đầu làm quảng cáo', value: '2016' },
@@ -68,16 +78,23 @@ const copy = {
     ],
   },
   en: {
-    title: 'About ADS-Nolimit | Running ads since 2016, now building AI agents',
+    title: 'About ADS-Nolimit and its founder, Tran Van Nhat',
     description:
-      'ADS-Nolimit has run ads since 2016 and served more than 800 clients. We are now expanding into AI agents, workflow automation and AI software for individuals and small businesses in Vietnam.',
+      'Explore ADS-Nolimit’s advertising services, software and AI agents. Founder Tran Van Nhat also owns THM AVENUE ADS NOLIMIT LLC in Montana, USA.',
     h1: 'About ADS-Nolimit',
-    lead: 'From an ad team in 2016 to a team that builds AI staff for individuals and small businesses in Vietnam.',
+    lead: 'Tran Van Nhat founded ADS-Nolimit to help businesses reach customers through advertising. Today, the team also develops software and AI agents for sales and customer support.',
+    founderTitle: 'Meet the founder of ADS-Nolimit',
+    founderName: 'Tran Van Nhat (Trần Văn Nhất)',
+    founderBio: 'is the founder and CEO of ADS-Nolimit. He created the ADS-Nolimit app so store owners can track Meta ad spend, receive budget alerts and chat with an AI assistant.',
+    companyBio: 'In the United States, he is the founder, sole owner and CEO of THM AVENUE ADS NOLIMIT LLC. Registered in Montana on November 27, 2026, the company operates the THM Avenue online store.',
+    profileLink: 'Explore Tran Van Nhat’s profile and projects',
+    registryLink: 'Search Montana business records',
+    registryCode: 'Entity number C1699923',
     storyTitle: 'Our story',
     story: [
-      'ADS-Nolimit started running ads in 2016. Over the past ten years we have served more than 800 clients: running and optimising ads on Facebook, Google and TikTok, providing agency business ad accounts, and building websites and software that helps people sell online.',
-      'Work in advertising long enough and you see the same thing again and again: businesses pay for messages, then those messages go cold because nobody replies in time, and manual reports eat whole mornings. Good ads are not enough; the work behind them has to keep up too.',
-      'That is why ADS-Nolimit expanded into AI. We used it on ourselves first: a Telegram bot that enters our Meta ad report into a spreadsheet every day. Now we bring the same approach to individuals and businesses, so they can do more with fewer people.',
+      'Tran Van Nhat began working in online advertising in 2016. The ADS-Nolimit team has since served more than 800 clients. We manage Facebook, Google and TikTok campaigns, provide agency ad accounts, and build websites and sales software.',
+      'While running campaigns for stores, we saw customers waiting for replies while staff spent their mornings compiling reports from multiple campaigns.',
+      'We started by automating our own reporting. A Telegram bot now sends our Meta advertising figures to a spreadsheet every day. For stores, we build AI agents that answer common questions and pass requests for personal advice to a team member.',
     ],
     facts: [
       { label: 'Running ads since', value: '2016' },
@@ -123,9 +140,39 @@ const copy = {
     ],
   },
 }[lang];
+
+// Reuse the same identifiers as Seo.astro and FounderPage.astro in both languages.
+const founder = {
+  '@type': 'Person',
+  '@id': new URL('/tran-van-nhat/#person', site.url).href,
+  name: 'Trần Văn Nhất',
+  alternateName: 'Tran Van Nhat',
+  url: new URL(founderPath, site.url).href,
+};
+const about = {
+  '@context': 'https://schema.org',
+  '@type': 'AboutPage',
+  url: new URL(Astro.url.pathname, site.url).href,
+  name: copy.title,
+  description: copy.description,
+  inLanguage: lang,
+  mainEntity: { '@id': new URL('/#organization', site.url).href },
+  mentions: [
+    founder,
+    {
+      '@type': 'Organization',
+      '@id': 'https://thmavenue.com/#organization',
+      name: 'THM Avenue',
+      legalName: 'THM AVENUE ADS NOLIMIT LLC',
+      url: 'https://thmavenue.com/',
+      founder: { '@id': founder['@id'] },
+    },
+  ],
+};
 ---
 
 <BaseLayout title={copy.title} description={copy.description} lang={lang}>
+  <script is:inline type="application/ld+json" set:html={JSON.stringify(about)}></script>
   <PageHero title={copy.h1} lead={copy.lead} />
 
   <PartnerStrip band lang={lang} />
@@ -135,10 +182,6 @@ const copy = {
       <div class="prose">
         <h2 id="story-title">{copy.storyTitle}</h2>
         {copy.story.map((p) => <p>{p}</p>)}
-        <p class="founder-link">
-          {lang === 'vi' ? 'Người sáng lập & Giám đốc điều hành: ' : 'Founder & CEO: '}
-          <a href={lang === 'vi' ? '/tran-van-nhat/' : '/en/tran-van-nhat/'}>Trần Văn Nhất →</a>
-        </p>
       </div>
 
       <dl class="facts">
@@ -151,6 +194,16 @@ const copy = {
           ))
         }
       </dl>
+
+      <section class="founder card" aria-labelledby="founder-title" id="founder">
+        <h2 id="founder-title">{copy.founderTitle}</h2>
+        <div class="prose">
+          <p><a href={founderPath}>{copy.founderName}</a> {copy.founderBio}</p>
+          <p>{copy.companyBio}</p>
+          <p class="registry">{copy.registryCode} · <a href="https://biz.sosmt.gov/search/business">{copy.registryLink}</a></p>
+          <p><a href={founderPath}>{copy.profileLink} <span aria-hidden="true">→</span></a></p>
+        </div>
+      </section>
     </div>
   </section>
 
@@ -212,6 +265,32 @@ const copy = {
   .story .prose p {
     color: var(--text-2);
     font-size: var(--step-1);
+  }
+  .founder {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 1rem;
+    padding: clamp(1.25rem, 4vw, 2.5rem);
+    background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--grad) border-box;
+    border-color: transparent;
+  }
+  .founder h2 {
+    font-size: var(--step-2);
+    text-wrap: balance;
+  }
+  .founder a {
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .founder .prose .registry {
+    font-size: 0.9375rem;
+  }
+  @media (min-width: 960px) {
+    .founder {
+      grid-template-columns: 1fr 2.5fr;
+      gap: 2rem;
+    }
   }
 
   .facts {
