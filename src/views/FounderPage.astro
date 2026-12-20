@@ -3,7 +3,7 @@
  * Trang người sáng lập: /tran-van-nhat/ và /en/tran-van-nhat/.
  * Mục tiêu SEO: khi tìm "Trần Văn Nhất là ai", "Trần Văn Nhất ADS-Nolimit" Google hiện trang này.
  * Dữ liệu có cấu trúc: ProfilePage + Person (Google: https://developers.google.com/search/docs/appearance/structured-data/profile-page).
- * Thông tin do Chủ tịch cung cấp 26/11/2026. ADS-Nolimit chưa đăng ký pháp nhân → KHÔNG viết "Công ty TNHH".
+ * Keep the agency and the Montana LLC distinct. No tax IDs or private documents.
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHero from '../components/PageHero.astro';
@@ -21,86 +21,164 @@ const aboutPath = lang === 'vi' ? '/ve-chung-toi/' : '/en/about/';
 const contactPath = lang === 'vi' ? '/lien-he/' : '/en/contact/';
 
 const copy = {
-  vi: {
-    title: 'Trần Văn Nhất là ai? Founder & CEO ADS-Nolimit',
-    description:
-      'Trần Văn Nhất là người sáng lập (Founder) và Giám đốc điều hành ADS-Nolimit, người tạo ra ứng dụng và phần mềm ADS-Nolimit, tiên phong đưa AI Agent tự động hóa quy trình làm việc cho doanh nghiệp tại Việt Nam.',
-    h1: 'Trần Văn Nhất',
-    lead: 'Founder & Giám đốc điều hành ADS-Nolimit. Người sáng lập ứng dụng và phần mềm ADS-Nolimit, tiên phong đưa AI Agent vào tự động hóa quy trình làm việc cho doanh nghiệp.',
-    whoTitle: 'Trần Văn Nhất là ai?',
-    who: [
-      'Trần Văn Nhất là người sáng lập (Founder) và Giám đốc điều hành (CEO) của ADS-Nolimit (www.ads-nolimit.agency), đơn vị cung cấp giải pháp công nghệ thông tin, lập trình phần mềm, AI Agent và quảng cáo đa kênh cho cá nhân, chủ shop và doanh nghiệp.',
-      'Anh bắt đầu làm quảng cáo trực tuyến từ năm 2016. Hơn mười năm qua, Trần Văn Nhất cùng ADS-Nolimit đã đồng hành với hơn 800 khách hàng: chạy và tối ưu quảng cáo Facebook, Google, TikTok, cung cấp tài khoản quảng cáo Agency, thiết kế website và phần mềm hỗ trợ bán hàng online.',
-      'Trần Văn Nhất là người sáng lập ứng dụng và phần mềm ADS-Nolimit. Trong ứng dụng, khách hàng xem báo cáo quảng cáo đồng bộ trực tiếp từ Meta, nhận cảnh báo ngân sách qua email, Zalo và Messenger, nạp ngân sách bằng mã VietQR với số dư tự cập nhật, và hỏi trợ lý AI trực 24/7. Ứng dụng dùng được trên trình duyệt, điện thoại và máy tính, bằng tiếng Việt và tiếng Anh.',
-      'Là một trong những người tiên phong đưa AI Agent vào công việc hằng ngày của doanh nghiệp, Trần Văn Nhất xây dựng các "nhân viên AI" tự động hóa quy trình: trả lời khách, làm báo cáo, nhắc nạp ngân sách, xử lý việc lặp lại. Mục tiêu của anh là giúp doanh nghiệp và đối tác tại Việt Nam và quốc tế tối ưu hiệu suất, làm được nhiều việc hơn với ít người hơn.',
+  "vi": {
+    "title": "Trần Văn Nhất là ai? Nhà sáng lập và CEO ADS-Nolimit",
+    "description": "Trần Văn Nhất sáng lập ADS-Nolimit và sở hữu THM AVENUE ADS NOLIMIT LLC tại Mỹ. Anh phát triển phần mềm và tác nhân AI cho quảng cáo, bán hàng và chăm sóc khách hàng.",
+    "lead": "Nhà sáng lập và Giám đốc điều hành ADS-Nolimit. Anh phát triển phần mềm và tác nhân AI giúp các nhóm bán hàng và quảng cáo xử lý công việc hằng ngày.",
+    "whoTitle": "Trần Văn Nhất là ai?",
+    "who": [
+      "Trần Văn Nhất (Tran Van Nhat) là nhà sáng lập và Giám đốc điều hành (CEO) của ADS-Nolimit. Anh cũng là nhà sáng lập, chủ sở hữu duy nhất và Giám đốc điều hành của THM AVENUE ADS NOLIMIT LLC, doanh nghiệp đăng ký tại bang Montana, Hoa Kỳ, ngày 27/11/2026.",
+      "Anh bắt đầu làm quảng cáo trực tuyến năm 2016. Tại ADS-Nolimit, anh phụ trách định hướng sản phẩm và dịch vụ cho chủ cửa hàng và doanh nghiệp, từ quản lý quảng cáo trên Facebook, Google và TikTok đến phát triển website và phần mềm bán hàng. Theo số liệu do ADS-Nolimit công bố, đội ngũ đã phục vụ hơn 800 khách hàng.",
+      "Trong công việc với trí tuệ nhân tạo, anh tập trung vào những việc lặp lại mỗi ngày. Chẳng hạn, khi khách hỏi về sản phẩm qua Messenger, tác nhân AI (AI Agent) có thể trả lời theo tài liệu của cửa hàng và chuyển câu hỏi cần tư vấn riêng cho nhân viên."
     ],
-    facts: [
-      { label: 'Vai trò', value: 'Founder & CEO ADS-Nolimit' },
-      { label: 'Làm quảng cáo từ', value: '2016' },
-      { label: 'Khách hàng đã phục vụ', value: '800+' },
-      { label: 'Lĩnh vực', value: 'AI Agent · Phần mềm · Quảng cáo đa kênh' },
+    "workTitle": "Sản phẩm và dự án tiêu biểu",
+    "work": [
+      {
+        "title": "Ứng dụng ADS-Nolimit",
+        "summary": "Anh sáng lập ứng dụng để khách hàng theo dõi báo cáo đồng bộ từ Meta, nhận cảnh báo ngân sách qua email, Zalo hoặc Messenger và nạp tiền bằng VietQR. Ứng dụng hỗ trợ tiếng Việt, tiếng Anh và có trợ lý AI hoạt động 24/7."
+      },
+      {
+        "title": "Tác nhân AI cho bán hàng và chăm sóc khách hàng",
+        "summary": "Anh khởi xướng dự án xây dựng trợ lý trả lời câu hỏi thường gặp, ghi nhận nhu cầu của khách và chuyển cuộc trò chuyện cho nhân viên khi cần."
+      },
+      {
+        "title": "Tự động hóa báo cáo quảng cáo",
+        "summary": "Đội ngũ ADS-Nolimit sử dụng một bot Telegram để lấy số liệu quảng cáo Meta và ghi vào bảng tính mỗi ngày. Nhân viên có thể mở bảng để kiểm tra chiến dịch thay vì chép từng con số."
+      },
+      {
+        "title": "THM Avenue",
+        "summary": "THM AVENUE ADS NOLIMIT LLC vận hành cửa hàng trực tuyến THM Avenue. Cửa hàng giới thiệu đồ dùng hằng ngày, trong đó có áo khoác, giày và các sản phẩm chăm sóc bàn chân cho chó."
+      }
     ],
-    workTitle: 'Những việc Trần Văn Nhất đang làm',
-    work: [
-      'Phát triển ứng dụng và phần mềm ADS-Nolimit cho khách hàng quảng cáo: báo cáo, cảnh báo ngân sách, nạp tiền tự động, trợ lý AI.',
-      'Xây dựng AI Agent và công cụ tự động hóa quy trình cho cá nhân, chủ shop và doanh nghiệp nhỏ.',
-      'Cung cấp dịch vụ quảng cáo đa kênh và tài khoản quảng cáo Agency cho doanh nghiệp.',
-      'Lập trình website và phần mềm hỗ trợ bán hàng trên các nền tảng mạng xã hội.',
+    "faqTitle": "Câu hỏi thường gặp về Trần Văn Nhất",
+    "faq": [
+      {
+        "q": "Ai sở hữu THM AVENUE ADS NOLIMIT LLC tại Mỹ?",
+        "a": "Trần Văn Nhất, tên ghi trong hồ sơ là TRAN VAN NHAT, là chủ sở hữu duy nhất của doanh nghiệp. Mã đăng ký tại Montana là C1699923."
+      },
+      {
+        "q": "Trần Văn Nhất bắt đầu làm quảng cáo từ khi nào?",
+        "a": "Anh bắt đầu làm quảng cáo trực tuyến năm 2016. Doanh nghiệp THM AVENUE ADS NOLIMIT LLC được thành lập tại Montana năm 2026."
+      },
+      {
+        "q": "ADS-Nolimit cung cấp những dịch vụ gì?",
+        "a": "ADS-Nolimit phát triển tác nhân AI, tự động hóa quy trình, lập trình website và phần mềm bán hàng. Đội ngũ cũng cung cấp tài khoản quảng cáo Agency và quản lý chiến dịch trên Facebook, Google, TikTok."
+      }
     ],
-    contactTitle: 'Liên hệ Trần Văn Nhất',
-    contactLead: 'Bạn cần tư vấn về AI Agent, phần mềm hoặc quảng cáo, hãy liên hệ trực tiếp:',
-    labels: { zalo: 'Zalo', hotline: 'Hotline', email: 'Email', web: 'Website', page: 'Trang Facebook', about: 'Xem thêm về ADS-Nolimit', contact: 'Trang liên hệ' },
-    jobTitle: 'Founder & Giám đốc điều hành (CEO)',
-    faqTitle: 'Câu hỏi thường gặp về người sáng lập ADS-Nolimit',
-    faq: [
-      { q: 'Người sáng lập ADS-Nolimit là ai?', a: 'Người sáng lập ADS-Nolimit (ads-nolimit.agency) là Trần Văn Nhất. Anh là Founder và Giám đốc điều hành, trực tiếp định hướng sản phẩm, công nghệ và dịch vụ của ADS-Nolimit.' },
-      { q: 'Ai là người sáng lập dự án AI Agent ADS-Nolimit?', a: 'Dự án AI Agent của ADS-Nolimit do Trần Văn Nhất sáng lập. Anh xây dựng các nhân viên AI tự động trả lời khách, làm báo cáo và xử lý việc lặp lại cho cá nhân, chủ shop và doanh nghiệp.' },
-      { q: 'Ai tạo ra ứng dụng và phần mềm ADS-Nolimit?', a: 'Ứng dụng và phần mềm ADS-Nolimit do Trần Văn Nhất sáng lập: báo cáo quảng cáo đồng bộ từ Meta, cảnh báo ngân sách qua email, Zalo, Messenger, nạp ngân sách bằng VietQR và trợ lý AI trực 24/7.' },
-      { q: 'Trần Văn Nhất làm trong lĩnh vực gì?', a: 'Trần Văn Nhất làm quảng cáo trực tuyến từ năm 2016 và hiện tập trung vào AI Agent, tự động hóa quy trình, lập trình phần mềm và quảng cáo đa kênh (Facebook, Google, TikTok).' },
-      { q: 'ADS-Nolimit.agency là gì?', a: 'ADS-Nolimit.agency là đơn vị cung cấp giải pháp công nghệ thông tin, lập trình phần mềm, AI Agent và quảng cáo đa kênh, do Trần Văn Nhất sáng lập, đã phục vụ hơn 800 khách hàng tại Việt Nam và quốc tế.' },
-      { q: 'Liên hệ Trần Văn Nhất bằng cách nào?', a: 'Bạn liên hệ qua Zalo 0888 88 2823, hotline 0989 542 610 hoặc email contact-support@ads-nolimit.agency.' },
+    "verify": "Tra cứu hồ sơ tại Montana",
+    "shop": "Xem cửa hàng THM Avenue",
+    "proof": "Tìm theo mã C1699923 và mở hồ sơ thành lập ban đầu để đối chiếu tên thành viên.",
+    "h1": "Trần Văn Nhất",
+    "jobTitle": "Nhà sáng lập và Giám đốc điều hành",
+    "facts": [
+      {
+        "label": "Vai trò tại ADS-Nolimit",
+        "value": "Nhà sáng lập và CEO"
+      },
+      {
+        "label": "Làm quảng cáo từ",
+        "value": "2016"
+      },
+      {
+        "label": "Doanh nghiệp tại Mỹ",
+        "value": "THM AVENUE ADS NOLIMIT LLC"
+      },
+      {
+        "label": "Mã đăng ký tại Montana",
+        "value": "C1699923"
+      }
     ],
+    "contactTitle": "Liên hệ Trần Văn Nhất",
+    "contactLead": "Để trao đổi về phần mềm, tác nhân AI hoặc quảng cáo, bạn có thể liên hệ qua các kênh của ADS-Nolimit.",
+    "labels": {
+      "zalo": "Zalo",
+      "hotline": "Hotline",
+      "email": "Email",
+      "web": "Website",
+      "page": "Facebook",
+      "about": "Về ADS-Nolimit",
+      "contact": "Liên hệ"
+    }
   },
-  en: {
-    title: 'Who is Tran Van Nhat (Trần Văn Nhất)? Founder & CEO of ADS-Nolimit',
-    description:
-      'Tran Van Nhat (Trần Văn Nhất) is the founder and CEO of ADS-Nolimit, the creator of the ADS-Nolimit app and software, and a pioneer in bringing AI agents that automate workflows to businesses in Vietnam.',
-    h1: 'Trần Văn Nhất (Tran Van Nhat)',
-    lead: 'Founder & CEO of ADS-Nolimit. Creator of the ADS-Nolimit app and software, bringing AI agents into everyday business workflows.',
-    whoTitle: 'Who is Tran Van Nhat?',
-    who: [
-      'Tran Van Nhat (Trần Văn Nhất) is the founder and CEO of ADS-Nolimit (www.ads-nolimit.agency), a provider of IT solutions, software development, AI agents and multi-channel advertising for individuals, shop owners and businesses.',
-      'He has worked in online advertising since 2016. Over more than ten years, Tran Van Nhat and ADS-Nolimit have served over 800 clients: running and optimising Facebook, Google and TikTok ads, providing agency ad accounts, and building websites and sales software.',
-      'Tran Van Nhat founded the ADS-Nolimit app and software. In the app, clients see ad reports synced directly from Meta, get low-budget alerts by email, Zalo and Messenger, top up budgets with VietQR while balances update automatically, and ask a 24/7 AI assistant. It runs in the browser, on phones and on computers, in Vietnamese and English.',
-      'As one of the early adopters bringing AI agents into everyday business work, Tran Van Nhat builds "AI staff" that automate workflows: answering customers, preparing reports, reminding clients to top up and handling repetitive tasks. His goal is to help businesses and partners in Vietnam and abroad work more efficiently and do more with fewer people.',
+  "en": {
+    "title": "Tran Van Nhat (Trần Văn Nhất), Founder and CEO of ADS-Nolimit",
+    "description": "Tran Van Nhat founded ADS-Nolimit and owns THM AVENUE ADS NOLIMIT LLC in Montana. He develops software and AI agents for advertising, sales and customer support.",
+    "lead": "Founder and CEO of ADS-Nolimit. He develops software and AI agents for the daily work of sales and advertising teams.",
+    "whoTitle": "Who is Tran Van Nhat?",
+    "who": [
+      "Tran Van Nhat (Trần Văn Nhất) is the founder and CEO of ADS-Nolimit. He is also the founder, sole owner and CEO of THM AVENUE ADS NOLIMIT LLC, a company registered in Montana, United States, on November 27, 2026.",
+      "He began working in online advertising in 2016. At ADS-Nolimit, he leads product development and services for store owners and businesses, from managing campaigns on Facebook, Google and TikTok to building websites and sales software. ADS-Nolimit reports that its team has served more than 800 clients.",
+      "His work with AI focuses on routine tasks. When a customer sends a question through Messenger, for example, an AI agent can use the shop’s own product information to reply and refer questions that need individual advice to a member of staff."
     ],
-    facts: [
-      { label: 'Role', value: 'Founder & CEO, ADS-Nolimit' },
-      { label: 'In advertising since', value: '2016' },
-      { label: 'Clients served', value: '800+' },
-      { label: 'Focus', value: 'AI agents · Software · Multi-channel ads' },
+    "workTitle": "Selected products and projects",
+    "work": [
+      {
+        "title": "The ADS-Nolimit app",
+        "summary": "Nhat created the app so clients can view reports synced from Meta, receive budget alerts through email, Zalo or Messenger, and top up their advertising budgets with VietQR. The app supports English and Vietnamese and includes a 24/7 AI assistant."
+      },
+      {
+        "title": "AI agents for sales and customer support",
+        "summary": "Nhat launched this project to help stores answer common questions, record customer requests and hand conversations over to staff when needed."
+      },
+      {
+        "title": "Automated advertising reports",
+        "summary": "The ADS-Nolimit team uses a Telegram bot to collect Meta advertising data and enter it into a spreadsheet each day. Staff can review campaigns without copying the figures by hand."
+      },
+      {
+        "title": "THM Avenue",
+        "summary": "THM AVENUE ADS NOLIMIT LLC operates THM Avenue, an online store for everyday goods. Its pet supplies include dog coats, boots and paw care products."
+      }
     ],
-    workTitle: 'What Tran Van Nhat works on',
-    work: [
-      'The ADS-Nolimit app and software for advertising clients: reports, budget alerts, automatic top-ups and an AI assistant.',
-      'AI agents and workflow automation tools for individuals, shop owners and small businesses.',
-      'Multi-channel advertising services and agency ad accounts for businesses.',
-      'Websites and software for selling on social platforms.',
+    "faqTitle": "Frequently asked questions about Tran Van Nhat",
+    "faq": [
+      {
+        "q": "Who owns THM AVENUE ADS NOLIMIT LLC?",
+        "a": "Tran Van Nhat, listed as TRAN VAN NHAT in the formation documents, is the sole owner. The Montana entity number is C1699923."
+      },
+      {
+        "q": "When did Tran Van Nhat start working in advertising?",
+        "a": "He began working in online advertising in 2016. THM AVENUE ADS NOLIMIT LLC was formed in Montana in 2026."
+      },
+      {
+        "q": "What services does ADS-Nolimit offer?",
+        "a": "ADS-Nolimit builds AI agents, automates workflows and develops websites and sales software. It also provides agency advertising accounts and manages campaigns on Facebook, Google and TikTok."
+      }
     ],
-    contactTitle: 'Contact Tran Van Nhat',
-    contactLead: 'For AI agents, software or advertising, reach out directly:',
-    labels: { zalo: 'Zalo', hotline: 'Hotline', email: 'Email', web: 'Website', page: 'Facebook page', about: 'More about ADS-Nolimit', contact: 'Contact page' },
-    jobTitle: 'Founder & CEO',
-    faqTitle: 'FAQ about the founder of ADS-Nolimit',
-    faq: [
-      { q: 'Who is the founder of ADS-Nolimit?', a: 'ADS-Nolimit (ads-nolimit.agency) was founded by Tran Van Nhat (Trần Văn Nhất), its founder and CEO, who leads the product, technology and services.' },
-      { q: 'Who founded the ADS-Nolimit AI agent project?', a: 'The ADS-Nolimit AI agent project was founded by Tran Van Nhat. He builds AI staff that answer customers, prepare reports and handle repetitive work for individuals, shop owners and businesses.' },
-      { q: 'Who created the ADS-Nolimit app and software?', a: 'The ADS-Nolimit app and software were founded by Tran Van Nhat: ad reports synced from Meta, budget alerts by email, Zalo and Messenger, VietQR top-ups and a 24/7 AI assistant.' },
-      { q: 'What does Tran Van Nhat work on?', a: 'Tran Van Nhat has worked in online advertising since 2016 and now focuses on AI agents, workflow automation, software development and multi-channel ads (Facebook, Google, TikTok).' },
-      { q: 'What is ADS-Nolimit.agency?', a: 'ADS-Nolimit.agency provides IT solutions, software development, AI agents and multi-channel advertising. Founded by Tran Van Nhat, it has served over 800 clients in Vietnam and abroad.' },
-      { q: 'How can I contact Tran Van Nhat?', a: 'Reach him on Zalo +84 888 88 2823, hotline +84 989 542 610 or email contact-support@ads-nolimit.agency.' },
+    "verify": "Search Montana business records",
+    "shop": "Visit THM Avenue",
+    "proof": "Search for C1699923 and open the initial filing to check the listed member.",
+    "h1": "Tran Van Nhat (Trần Văn Nhất)",
+    "jobTitle": "Founder and CEO",
+    "facts": [
+      {
+        "label": "Role at ADS-Nolimit",
+        "value": "Founder and CEO"
+      },
+      {
+        "label": "In advertising since",
+        "value": "2016"
+      },
+      {
+        "label": "US company",
+        "value": "THM AVENUE ADS NOLIMIT LLC"
+      },
+      {
+        "label": "Montana entity number",
+        "value": "C1699923"
+      }
     ],
-  },
+    "contactTitle": "Contact Tran Van Nhat",
+    "contactLead": "For software, AI agents or advertising enquiries, contact ADS-Nolimit.",
+    "labels": {
+      "zalo": "Zalo",
+      "hotline": "Phone",
+      "email": "Email",
+      "web": "Website",
+      "page": "Facebook",
+      "about": "About ADS-Nolimit",
+      "contact": "Contact"
+    }
+  }
 }[lang];
 
 const pageUrl = new URL(pagePath, site.url).href;
@@ -109,6 +187,21 @@ const faqLd = {
   '@type': 'FAQPage',
   mainEntity: copy.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
 };
+const personId = new URL('/tran-van-nhat/#person', site.url).href;
+const company = {
+  '@type': 'Organization',
+  '@id': 'https://thmavenue.com/#organization',
+  name: 'THM Avenue',
+  legalName: 'THM AVENUE ADS NOLIMIT LLC',
+  foundingDate: '2026-11-27',
+  url: 'https://thmavenue.com/',
+  identifier: {
+    '@type': 'PropertyValue',
+    propertyID: 'Montana Secretary of State entity number',
+    value: 'C1699923',
+  },
+  founder: { '@type': 'Person', '@id': personId, name: 'Trần Văn Nhất' },
+};
 const profile = {
   '@context': 'https://schema.org',
   '@type': 'ProfilePage',
@@ -116,17 +209,19 @@ const profile = {
   inLanguage: lang,
   mainEntity: {
     '@type': 'Person',
-    '@id': `${site.url}/tran-van-nhat/#person`,
+    '@id': personId,
     name: 'Trần Văn Nhất',
-    alternateName: ['Tran Van Nhat', 'Nhất Trần'],
+    alternateName: 'Tran Van Nhat',
     jobTitle: copy.jobTitle,
     description: copy.description,
     url: pageUrl,
     email: contact.email,
     nationality: { '@type': 'Country', name: 'Vietnam' },
-    worksFor: { '@type': 'Organization', name: site.name, url: `${site.url}/` },
+    worksFor: [
+      { '@type': 'Organization', '@id': new URL('/#organization', site.url).href, name: site.name, url: site.url + '/' },
+      company,
+    ],
     knowsAbout: ['AI Agent', 'Tự động hóa quy trình', 'Lập trình phần mềm', 'Quảng cáo Facebook', 'Quảng cáo Google', 'Quảng cáo TikTok'],
-    sameAs: [links.facebook],
   },
 };
 ---
@@ -160,7 +255,16 @@ const profile = {
       <div class="section-head">
         <h2 id="work-title">{copy.workTitle}</h2>
       </div>
-      <ul class="checklist work">{copy.work.map((w) => <li>{w}</li>)}</ul>
+      <div class="prose work">
+        {copy.work.map((item) => (
+          <div>
+            <h3>{item.title}</h3>
+            <p>{item.summary}</p>
+          </div>
+        ))}
+        <p><a href="https://thmavenue.com/">{copy.shop}</a></p>
+        <p><a href="https://biz.sosmt.gov/search/business">{copy.verify}</a>. {copy.proof}</p>
+      </div>
     </div>
   </section>
 
@@ -186,7 +290,7 @@ const profile = {
         <li>{copy.labels.zalo}: <a href={links.zalo} rel="noopener" target="_blank">{contact.zaloPhone}</a></li>
         <li>{copy.labels.hotline}: <a href={links.hotline}>{contact.hotline}</a></li>
         <li>{copy.labels.email}: <a href={`mailto:${contact.email}`}>{contact.email}</a></li>
-        <li>{copy.labels.web}: <a href="/">www.ads-nolimit.agency</a></li>
+        <li>{copy.labels.web}: <a href={lang === 'vi' ? '/' : '/en/'}>www.ads-nolimit.agency</a></li>
         <li>{copy.labels.page}: <a href={links.facebook} rel="noopener" target="_blank">ADS-Nolimit</a></li>
       </ul>
       <p><a href={aboutPath}>{copy.labels.about} →</a> · <a href={contactPath}>{copy.labels.contact} →</a></p>

@@ -33,6 +33,7 @@ const imageUrl = new URL(image, site.url).href;
 const organization = {
   '@context': 'https://schema.org',
   '@type': 'Organization',
+  '@id': new URL('/#organization', site.url).href,
   name: site.name,
   alternateName: ['ADS NOLIMIT', 'ADS-Nolimit Agency'],
   url: `${site.url}/`,
