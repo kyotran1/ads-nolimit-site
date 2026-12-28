@@ -181,7 +181,7 @@ describe('requests/{id} — yêu cầu dịch vụ', () => {
     await assertSucceeds(send(as(ALICE), rest));
   });
   test('mọi id gói trong pricing.ts đều tạo được', async () => {
-    for (const planId of ['ai-starter', 'ai-sales', 'ads', 'agency-account', 'automation', 'web', 'training', 'other', 'khoa-ai-agent', 'khoa-me-bim-tiktok']) {
+    for (const planId of ['ai-starter', 'ai-sales', 'ads', 'agency-account', 'automation', 'web', 'training', 'other', 'khoa-ai-agent', 'khoa-me-bim-tiktok', 'agency-bm10000']) {
       await assertSucceeds(send(as(ALICE), newRequest(ALICE, { planId })));
     }
   });

@@ -837,8 +837,9 @@ service cloud.firestore {
 
     function planIds() {
       // V4.9: 'khoa-ai-agent', 'khoa-me-bim-tiktok' = đăng ký trước 2 khóa học (chưa thu tiền)
+      // 28/12/2026: 'agency-bm10000' = Thuê TKQC AGENCY FB ADS (BM10.000), chỉ gửi yêu cầu
       return ['ai-starter', 'ai-sales', 'ads', 'agency-account', 'automation', 'web', 'training', 'other',
-              'khoa-ai-agent', 'khoa-me-bim-tiktok'];
+              'khoa-ai-agent', 'khoa-me-bim-tiktok', 'agency-bm10000'];
     }
 
     function validNewRequest(d) {

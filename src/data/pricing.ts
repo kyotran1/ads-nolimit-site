@@ -301,6 +301,32 @@ const specs: PlanSpec[] = [
     showOnHome: false,
   },
   {
+    // 28/12/2026: Chủ tịch giao thêm dịch vụ thuê TKQC Agency FB hạn mức BM10.000 (chưa có giá → chỉ gửi yêu cầu).
+    id: 'agency-bm10000',
+    name: {
+      vi: 'Thuê Tài Khoản Quảng Cáo AGENCY FB ADS (BM10.000)',
+      en: 'Rent an AGENCY FB Ads account (BM10,000)',
+    },
+    group: { vi: 'Quảng cáo', en: 'Advertising' },
+    summary: {
+      vi: 'Thuê tài khoản quảng cáo Facebook Agency BM10.000, phù hợp chạy ngân sách lớn và ổn định.',
+      en: 'Rent a Facebook Agency ad account (BM10,000), suited to large, steady ad budgets.',
+    },
+    prices: [{ label: { vi: 'Giá', en: 'Price' }, text: { vi: 'Liên hệ báo giá', en: 'Quote on request' }, bare: true }],
+    features: [
+      {
+        vi: 'Tài khoản Agency Facebook Ads hạn mức BM10.000',
+        en: 'Facebook Ads Agency account, BM10,000 tier',
+      },
+      {
+        vi: 'Sản phẩm, nội dung và trang đích tuân thủ chính sách của nền tảng',
+        en: 'Products, ad content and landing pages must follow platform policies',
+      },
+    ],
+    href: '/quang-cao/#tai-khoan-agency',
+    showOnHome: false,
+  },
+  {
     id: 'automation',
     name: { vi: 'Tự động hóa quy trình theo yêu cầu', en: 'Custom workflow automation' },
     group: customGroup,

@@ -71,6 +71,7 @@ const cards: CardSpec[] = [
   },
   { id: 'ads', group: 'ads', icon: 'chart' },
   { id: 'agency-account', group: 'ads', icon: 'shield' },
+  { id: 'agency-bm10000', group: 'ads', icon: 'shield' },
   { id: 'ad-budget', group: 'ads', icon: 'ads' },
   { id: 'automation', group: 'automation', icon: 'refresh' },
   { id: 'web', group: 'web', icon: 'code' },
