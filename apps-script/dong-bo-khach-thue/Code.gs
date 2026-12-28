@@ -26,9 +26,14 @@ function cauHinh_() {
   return { nguon: nguon, khach: khach };
 }
 
-function so_(v) { return v === '' || v === null || v === undefined ? null : Math.round(Number(v)) || 0; }
+/** Số trong ô: null = ô trống; NaN = ô có chữ không đọc được (không chép, ghi nhật ký). */
+function so_(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  const n = Number(v);
+  return isFinite(n) ? Math.round(n) : NaN;
+}
 
-/** Tab tháng ym của khách: "BÁO CÁO T12-2026 1604 (TK1)" (4 số TKQC đứng riêng sau phần tháng-năm). */
+/** Tab tháng ym của khách: "BÁO CÁO T12-2026 1234 (TK1)" (4 số TKQC đứng riêng sau phần tháng-năm). */
 function tabKhach_(ss, so, ym) {
   const re = new RegExp('^\\s*BÁO CÁO T0?' + Number(ym.slice(5, 7)) + '-' + ym.slice(0, 4) + '\\s+(.*\\s)?' + so + '(\\s|$)');
   return ss.getSheets().filter(function (sh) { return re.test(sh.getName().normalize('NFC')); })[0] || null;
@@ -45,11 +50,16 @@ function taoThangKhach_(ss, so, ym) {
   }
   if (!truoc) return null;
   const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7));
-  const ten = truoc.getName().replace(/BÁO CÁO T0?\d{1,2}-\d{4}/, 'BÁO CÁO T' + m + '-' + y);
+  const ten = truoc.getName().normalize('NFC').replace(/BÁO CÁO T0?\d{1,2}-\d{4}/, 'BÁO CÁO T' + m + '-' + y);
+  if (ten === truoc.getName().normalize('NFC')) throw new Error('khong doi duoc ten tab thang: ' + truoc.getName());
   if (ss.getSheetByName(ten)) return ss.getSheetByName(ten);
   const tz = ss.getSpreadsheetTimeZone();
-  const sh = truoc.copyTo(ss).setName('~dang tao ' + ten);
+  const tenTam = '~dang tao ' + ten;
+  const cu = ss.getSheetByName(tenTam);
+  if (cu) ss.deleteSheet(cu); // tab tạm sót lại từ lượt trước bị ngắt
+  let sh = null;
   try {
+    sh = truoc.copyTo(ss).setName(tenTam);
     const soNgay = new Date(y, m, 0).getDate(), n = CUOI - DAU + 1;
     // định dạng dòng ngày: chép riêng khối B:C và E:F (không đi qua cột D / G đang gộp)
     sh.getRange(DAU, 2, 1, 2).copyFormatToRange(sh, 2, 3, DAU, DAU + soNgay - 1);
@@ -66,13 +76,12 @@ function taoThangKhach_(ss, so, ym) {
     sh.getRange('C5').setFormula("='" + truoc.getName().replace(/'/g, "''") + "'!I5");
     SpreadsheetApp.flush();
     sh.setName(ten);
-    ss.setActiveSheet(sh);
-    ss.moveActiveSheet(1);
-    return sh;
   } catch (err) {
-    try { ss.deleteSheet(sh); } catch (e2) { /* để lại tab tạm "~dang tao…" cho người xem */ }
+    if (sh) { try { ss.deleteSheet(sh); } catch (e2) { /* lượt sau xóa tab tạm "~dang tao…" */ } }
     throw err;
   }
+  try { ss.setActiveSheet(sh); ss.moveActiveSheet(1); } catch (e3) { /* chỉ là vị trí tab, bỏ qua */ }
+  return sh;
 }
 
 /** Đọc một tab: map ngày → { dong, gt } cho cột ngày nạp (B) / nạp, cột ngày chi (E) / chi. */
@@ -99,8 +108,11 @@ function baoVe_(sh) {
 /** Chép một cột theo ngày từ bot 3 sang khách; trả về số ô đổi. */
 function chepCot_(nhan, a, b, dst, cot, thu, log) {
   let doi = 0;
+  // ngày chỉ có bên khách: bot 3 coi như trống
+  Object.keys(b).forEach(function (d) { if (!a[d]) a[d] = { dong: 0, gt: null, chiKhach: true }; });
   Object.keys(a).forEach(function (d) {
     if (!b[d]) { if (a[d].gt !== null) log.push('BO QUA ' + dst.getName() + ' ' + nhan + ' ' + d + ': trang khach khong co dong ngay nay (bot 3 = ' + a[d].gt + ')'); return; }
+    if (Number.isNaN(a[d].gt)) { log.push('BO QUA ' + dst.getName() + ' ' + nhan + ' ' + d + ': o ben bot 3 khong phai so'); return; }
     const s = a[d].gt, o = b[d];
     if (s === o.gt) return;
     if (o.gt !== null && s !== null) log.push('DOI ' + dst.getName() + ' ' + nhan + o.dong + ' ' + d + ': ' + o.gt + ' -> ' + s + ' (theo bot 3)');
@@ -151,6 +163,9 @@ function dongBo(thu) {
     lock.releaseLock();
   }
   console.log((thu ? '[THU] ' : '') + (log.length ? log.join('\n') : 'khong co gi doi'));
+  // Có lỗi thì ném ra SAU KHI đã chạy hết các khách: lượt chạy theo lịch hiện "Không thành công" và Google gửi email báo lỗi.
+  const loi = log.filter(function (x) { return /^LOI /.test(x); });
+  if (loi.length && !thu) throw new Error(loi.join(' | ').slice(0, 900));
   return log;
 }
 
