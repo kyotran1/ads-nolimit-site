@@ -117,6 +117,14 @@ const T = {
 }[lang];
 
 const cfg = () => state.adTopupSettings ?? AD_TOPUP_DEFAULTS;
+/** Cài đặt nạp cho một TKQC: phí / tối thiểu / mức gợi ý riêng (khách thuê TKQC, vd phí 5%) ghi đè cài đặt chung. */
+const cfgOf = (a: AdAccount) => {
+  const c = cfg();
+  const fee = a.topupFee ?? c.feePercent;
+  const min = a.topupMin ?? c.min;
+  const presets = (a.topupPresets.length ? a.topupPresets : c.presets).filter((v) => v >= min && v <= c.max);
+  return { ...c, feePercent: fee, min, presets: presets.length ? presets : [min] };
+};
 const parseVnd = (v: string) => Number(v.replace(/\D/g, '').slice(0, 12) || 'NaN');
 const statusText = (t: AdBudgetTopup) => (t.status === 'approved' && t.written ? T.status.written : T.status[t.status]);
 
@@ -287,7 +295,7 @@ export const openAdTopup = async (a: AdAccount, show?: AdBudgetTopup) => {
   };
 
   const showForm = () => {
-    const c = cfg();
+    const c = cfgOf(a);
     let picked = 0;
     const err = h('p', { class: 'field-error', id: 'at-err' });
     const sum = h('strong', { text: '—' });

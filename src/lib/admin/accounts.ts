@@ -51,6 +51,34 @@ export const renderAdAccounts = async (root: HTMLElement) => {
         hint: 'Ví dụ tab "BC ADS T12 ( Master Eva Truong - K-Aura )" thì nhập "( Master Eva Truong - K-Aura )". Sang tháng mới, tạo tab T<tháng> cùng chữ này là web tự nhận.',
         wide: true,
       },
+      {
+        name: 'reportKind',
+        label: 'Kiểu báo cáo cho khách',
+        type: 'select',
+        value: 'full',
+        options: [
+          { value: 'full', label: 'Đầy đủ (chi tiêu + comment, inbox, data)' },
+          { value: 'rent', label: 'Khách thuê TKQC (chỉ nạp, chi tiêu, số dư)' },
+        ],
+        required: true,
+      },
+      {
+        name: 'sheetId',
+        label: 'Trang tính riêng của khách (để trống = trang tính bot 3)',
+        maxlength: 200,
+        placeholder: 'https://docs.google.com/spreadsheets/d/…',
+        hint: 'Ghi chú để quản lý: link trang tính báo cáo riêng của khách. Số trên web vẫn lấy từ tab trong trang tính bot 3 (mẫu tên tab ở trên); chương trình đồng bộ riêng chép số sang trang này.',
+        wide: true,
+      },
+      { name: 'topupFee', label: 'Phí nạp riêng (%) — để trống = cài đặt chung', type: 'number', maxlength: 2, placeholder: '5' },
+      { name: 'topupMin', label: 'Nạp tối thiểu riêng (đ, gồm phí) — để trống = cài đặt chung', type: 'number', placeholder: '1.050.000' },
+      {
+        name: 'topupPresets',
+        label: 'Mức gợi ý riêng (đ, gồm phí, cách nhau bằng dấu phẩy)',
+        maxlength: 200,
+        placeholder: '2.625.000, 5.250.000, 10.500.000',
+        wide: true,
+      },
       { name: 'lowVnd', label: 'Báo thấp khi số dư dưới (đ)', type: 'number', value: '3.000.000', required: true },
       { name: 'lowDays', label: 'Hoặc khi chỉ đủ chạy dưới (ngày)', type: 'number', value: 3, required: true },
       { name: 'emailAlerts', label: 'Gửi email cho khách khi số dư thấp (tối đa 1 lần/ngày)', type: 'checkbox', value: true, wide: true },
@@ -78,6 +106,11 @@ export const renderAdAccounts = async (root: HTMLElement) => {
     set('tabPattern', a?.tabPattern ?? '');
     set('lowVnd', a ? new Intl.NumberFormat('vi-VN').format(a.lowVnd) : '3.000.000');
     set('lowDays', String(a?.lowDays ?? 3));
+    set('reportKind', a?.reportKind ?? 'full');
+    set('sheetId', a?.sheetId ?? '');
+    set('topupFee', a?.topupFee == null ? '' : String(a.topupFee));
+    set('topupMin', a?.topupMin == null ? '' : new Intl.NumberFormat('vi-VN').format(a.topupMin));
+    set('topupPresets', a ? a.topupPresets.map((v) => new Intl.NumberFormat('vi-VN').format(v)).join(', ') : '');
     check('emailAlerts', a?.emailAlerts ?? true);
     check('active', a?.active ?? true);
     (f.inputs.get('actId') as HTMLInputElement).readOnly = Boolean(a);
@@ -102,6 +135,20 @@ export const renderAdAccounts = async (root: HTMLElement) => {
     }
     if (!Number.isInteger(lowVnd) || lowVnd < 0 || lowVnd > 1e9) f.setError('lowVnd', 'Số tiền không hợp lệ.');
     if (!Number.isInteger(lowDays) || lowDays < 0 || lowDays > 60) f.setError('lowDays', 'Từ 0 đến 60 ngày.');
+    const sheetRaw = f.value('sheetId');
+    const sheetId = /\/d\/([A-Za-z0-9_-]{20,100})/.exec(sheetRaw)?.[1] ?? (/^[A-Za-z0-9_-]{20,100}$/.test(sheetRaw) ? sheetRaw : '');
+    if (sheetRaw && !sheetId) f.setError('sheetId', 'Dán link trang tính Google (docs.google.com/spreadsheets/d/…) hoặc mã trang tính.');
+    const feeRaw = f.value('topupFee').replace(/[\s%]/g, ''); // gõ "5%" cũng được
+    const topupFee = feeRaw === '' ? null : Number(feeRaw);
+    if (topupFee !== null && (!Number.isInteger(topupFee) || topupFee < 0 || topupFee > 50)) f.setError('topupFee', 'Phí là số nguyên từ 0 đến 50.');
+    const minRaw = f.value('topupMin');
+    const topupMin = minRaw === '' ? null : parseVnd(minRaw);
+    if (topupMin !== null && (!Number.isInteger(topupMin) || topupMin < 100_000 || topupMin % 1000 !== 0 || topupMin > 1e9))
+      f.setError('topupMin', 'Từ 100.000đ, chẵn nghìn.');
+    const presetParts = f.value('topupPresets').split(',').map((x) => x.trim()).filter(Boolean);
+    const topupPresets = presetParts.map(parseVnd);
+    if (presetParts.length > 8 || topupPresets.some((v) => !Number.isInteger(v) || v < 100_000 || v % 1000 !== 0 || v > 1e9))
+      f.setError('topupPresets', 'Tối đa 8 mức, mỗi mức từ 100.000đ, chẵn nghìn.');
     if (f.focusFirstError()) return;
     f.submit.disabled = true;
     try {
@@ -153,6 +200,11 @@ export const renderAdAccounts = async (root: HTMLElement) => {
           label: f.value('label'),
           service: f.value('service'),
           tabPattern: f.value('tabPattern'),
+          reportKind: f.value('reportKind') === 'rent' ? 'rent' : 'full',
+          sheetId,
+          topupFee,
+          topupMin,
+          topupPresets,
           lowVnd,
           lowDays,
           emailAlerts: f.checked('emailAlerts'),
@@ -252,6 +304,17 @@ export const renderAdAccounts = async (root: HTMLElement) => {
               h('p', { class: 'small', text: `Khách: ${who(a.uid, a.customerEmail)}` }),
               viewerEmailsOf.get(a.id)?.length ? h('p', { class: 'small', text: `Người xem thêm: ${viewerEmailsOf.get(a.id)!.map((e, i) => who(viewerUidsOf.get(a.id)?.[i] ?? '', e)).join(', ')}` }) : null,
               h('p', { class: 'small', text: `Tab: "${a.tabPattern}" · Báo thấp: dưới ${money(a.lowVnd)} hoặc dưới ${a.lowDays} ngày · Email: ${a.emailAlerts ? 'bật' : 'tắt'}` }),
+              a.reportKind === 'rent' || a.sheetId || a.topupFee !== null || a.topupMin !== null
+                ? h('p', {
+                    class: 'small',
+                    text: [
+                      a.reportKind === 'rent' ? 'Khách thuê TKQC' : '',
+                      a.sheetId ? 'Trang tính riêng của khách' : '',
+                      a.topupFee !== null ? `Phí nạp ${a.topupFee}%` : '',
+                      a.topupMin !== null ? `nạp từ ${money(a.topupMin)}` : '',
+                    ].filter(Boolean).join(' · '),
+                  })
+                : null,
               l
                 ? h('p', { class: 'small' }, h('strong', { text: `Số dư ${money(l.balance)}` }), ` · tháng ${money(l.totalSpend)} · hôm nay ${money(l.spendToday)} · hôm qua ${money(l.spendYesterday)} · cập nhật ${when(l.updatedAt)}`, l.low ? h('span', { class: 'badge badge--rejected', text: ' Số dư thấp' }) : null)
                 : h('p', { class: 'small muted', text: 'Chưa có số liệu — bấm "Đồng bộ ngay".' }),

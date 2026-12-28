@@ -43,6 +43,19 @@ export interface AdAccount {
   lowDays: number;
   emailAlerts: boolean;
   active: boolean;
+  /**
+   * 'rent' = khách thuê TKQC (chỉ cần nạp / chi tiêu / số dư): bảng ngày chỉ có cột CHI TIÊU, thẻ hiện tổng nạp.
+   * 'full' (mặc định, tài liệu cũ) = báo cáo đầy đủ comment / inbox / data như trước.
+   */
+  reportKind: 'full' | 'rent';
+  /** Trang tính riêng của khách (mã trang tính); '' = tab nằm trong trang tính bot 3. */
+  sheetId: string;
+  /** Phí nạp riêng của TKQC này (%, số nguyên 0–50); null = dùng Cài đặt nạp chung. */
+  topupFee: number | null;
+  /** Mức nạp tối thiểu riêng (đ, tiền chuyển gồm phí); null = dùng Cài đặt nạp chung. */
+  topupMin: number | null;
+  /** Mức gợi ý riêng (đ, tiền chuyển gồm phí); rỗng = dùng Cài đặt nạp chung. */
+  topupPresets: number[];
   latest: AdLatest | null;
   updatedAt: Date | null;
 }
@@ -107,6 +120,13 @@ export const parseAdAccount = (id: string, d: DocumentData): AdAccount => {
     lowDays: n(d, 'lowDays'),
     emailAlerts: d.emailAlerts === true,
     active: d.active !== false,
+    reportKind: d.reportKind === 'rent' ? 'rent' : 'full',
+    sheetId: typeof d.sheetId === 'string' && /^[A-Za-z0-9_-]{20,100}$/.test(d.sheetId) ? d.sheetId : '',
+    topupFee: Number.isInteger(d.topupFee) && d.topupFee >= 0 && d.topupFee <= 50 ? (d.topupFee as number) : null,
+    topupMin: Number.isInteger(d.topupMin) && d.topupMin > 0 ? (d.topupMin as number) : null,
+    topupPresets: Array.isArray(d.topupPresets)
+      ? (d.topupPresets as unknown[]).filter((x): x is number => Number.isInteger(x) && (x as number) > 0).slice(0, 8)
+      : [],
     latest:
       l && typeof l === 'object'
         ? {
@@ -163,6 +183,16 @@ export const parseAdReport = (id: string, d: DocumentData): AdReport => {
     },
     updatedAt: toDate(d.updatedAt),
   };
+};
+
+/**
+ * Tách tổng nạp của tab tháng: dòng không có ngày ("SỐ DƯ T11", dòng phí…) là số chuyển sang / điều chỉnh,
+ * dòng có ngày là tiền nạp trong tháng. totals.topup trên trang tính = cả hai cộng lại.
+ */
+export const splitTopups = (r: AdReport) => {
+  const carry = r.topups.filter((t) => !t.date).reduce((x, t) => x + t.amount, 0);
+  const inMonth = r.topups.filter((t) => t.date).reduce((x, t) => x + t.amount, 0);
+  return { carry, inMonth };
 };
 
 /** 2026-11-05 → 05/11/2026 */

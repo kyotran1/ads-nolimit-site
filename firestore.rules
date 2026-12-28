@@ -910,7 +910,8 @@ service cloud.firestore {
     // ======================================================================
 
     function adConfigKeys() {
-      return ['uid', 'customerEmail', 'accountName', 'label', 'service', 'tabPattern', 'lowVnd', 'lowDays', 'emailAlerts', 'active', 'updatedAt', 'updatedBy', 'viewerUids', 'viewerEmails', 'memberUids'];
+      return ['uid', 'customerEmail', 'accountName', 'label', 'service', 'tabPattern', 'lowVnd', 'lowDays', 'emailAlerts', 'active', 'updatedAt', 'updatedBy', 'viewerUids', 'viewerEmails', 'memberUids',
+        'reportKind', 'sheetId', 'topupFee', 'topupMin', 'topupPresets'];
     }
 
     // Người xem thêm: mình có trong memberUids của tài liệu (TKQC hoặc báo cáo). Tài liệu cũ chưa có
@@ -952,7 +953,20 @@ service cloud.firestore {
         && d.active is bool
         && d.updatedAt == request.time
         && d.updatedBy == request.auth.uid
-        && validAdMembers(d);
+        && validAdMembers(d)
+        && validAdRent(d);
+    }
+
+    // Khách thuê TKQC (28/12/2026). Cả 5 khóa đều KHÔNG bắt buộc (tài liệu cũ không có vẫn hợp lệ).
+    // reportKind: 'full' (báo cáo đầy đủ) | 'rent' (chỉ nạp / chi tiêu / số dư). sheetId: mã trang tính riêng của khách, '' = trang tính bot 3.
+    // topupFee / topupMin: phí (%) / tối thiểu (đ, gồm phí) riêng khi nạp; null = theo settings/adTopup. topupPresets: mức gợi ý riêng.
+    function validAdRent(d) {
+      return (!('reportKind' in d) || d.reportKind in ['full', 'rent'])
+        && (!('sheetId' in d) || (d.sheetId is string && (d.sheetId == '' || d.sheetId.matches('^[A-Za-z0-9_-]{20,100}$'))))
+        && (!('topupFee' in d) || d.topupFee == null || (d.topupFee is int && d.topupFee >= 0 && d.topupFee <= 50))
+        && (!('topupMin' in d) || d.topupMin == null
+          || (d.topupMin is int && d.topupMin >= 100000 && d.topupMin <= 1000000000 && d.topupMin % 1000 == 0))
+        && (!('topupPresets' in d) || (d.topupPresets is list && d.topupPresets.size() <= 8));
     }
 
     match /adAccounts/{actId} {
@@ -994,7 +1008,13 @@ service cloud.firestore {
       let d = request.resource.data;
       let acc = get(/databases/$(database)/documents/adAccounts/$(d.actId));
       let cfg = adTopupCfg();
-      let k = 100 + cfg.feePercent;
+      // Phí / tối thiểu riêng của TKQC (khách thuê) ghi đè cài đặt chung; tối đa luôn theo cài đặt chung.
+      // Phí / tối thiểu riêng chỉ có hiệu lực khi đúng kiểu và trong khoảng (giống validAdRent); ngoài ra theo cài đặt chung.
+      let fee = ('topupFee' in acc.data && acc.data.topupFee is int && acc.data.topupFee >= 0 && acc.data.topupFee <= 50)
+        ? acc.data.topupFee : cfg.feePercent;
+      let min = ('topupMin' in acc.data && acc.data.topupMin is int && acc.data.topupMin >= 100000)
+        ? acc.data.topupMin : cfg.min;
+      let k = 100 + fee;
       return signedIn()
         && d.keys().hasOnly(['uid', 'email', 'name', 'actId', 'accountLabel', 'amount', 'budget', 'feePercent', 'day', 'code', 'status', 'lang', 'createdAt'])
         && d.keys().hasAll(['uid', 'email', 'actId', 'accountLabel', 'amount', 'budget', 'feePercent', 'day', 'code', 'status', 'lang', 'createdAt'])
@@ -1007,8 +1027,8 @@ service cloud.firestore {
         && acc.data.active == true
         && reqString(d, 'accountLabel', 1, 160)
         && d.amount is int && d.amount % 1000 == 0
-        && d.amount >= cfg.min && d.amount <= cfg.max
-        && d.feePercent == cfg.feePercent
+        && d.amount >= min && d.amount <= cfg.max
+        && d.feePercent == fee
         && d.budget is int && d.budget > 0
         && d.budget * k >= d.amount * 100 - k
         && d.budget * k <= d.amount * 100 + k

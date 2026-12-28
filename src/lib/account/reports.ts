@@ -5,7 +5,7 @@
  */
 import { byId, h, icon } from "../ui/dom";
 import type { AdAccount, AdReport } from "../ads/report";
-import { dmy, my } from "../ads/report";
+import { dmy, my, splitTopups } from "../ads/report";
 import {
   go,
   isVisible,
@@ -70,6 +70,11 @@ const T = {
     endBalance: "Số dư cuối tháng",
     monthTopup: (m: string) => `Tổng nạp tháng ${m}`,
     monthData: "Tổng data",
+    monthTotalTopup: (m: string) => `Tổng tiền nạp tháng ${m}`,
+    carryLine: (prev: string, carry: string, inMonth: string) => `Số dư tháng ${prev} chuyển sang ${carry} · Nạp trong tháng ${inMonth}`,
+    sumTitle: (n: number, m: string) => `Tổng ${n} tài khoản quảng cáo · tháng ${m}`,
+    sumBalance: "Số dư",
+    rentService: "Thuê tài khoản quảng cáo",
   },
   en: {
     balance: "Balance",
@@ -118,6 +123,11 @@ const T = {
     endBalance: "Month-end balance",
     monthTopup: (m: string) => `Total topped up ${m}`,
     monthData: "Total leads",
+    monthTotalTopup: (m: string) => `Total topped up ${m}`,
+    carryLine: (prev: string, carry: string, inMonth: string) => `Carried over from ${prev}: ${carry} · Topped up this month: ${inMonth}`,
+    sumTitle: (n: number, m: string) => `All ${n} ad accounts · ${m}`,
+    sumBalance: "Balance",
+    rentService: "Ad account rental",
   },
 }[lang];
 
@@ -142,6 +152,60 @@ const fact = (label: string, value: string, cls = "") =>
     h("dd", { text: value }),
   );
 
+
+/** Tháng trước của YYYY-MM, dạng nhãn ("11" / "11/2026"). */
+const prevMonthLabel = (ym: string) => {
+  const [y, m] = ym.split("-").map(Number);
+  if (!y || !m) return "";
+  const p = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+  return monthLabel(p);
+};
+
+/** Khách thuê TKQC: tách "Tổng tiền nạp" thành số dư tháng trước chuyển sang + nạp trong tháng (chỉ hiện khi có số chuyển sang). */
+const carryNote = (r: AdReport | undefined) => {
+  if (!r) return null;
+  const { carry, inMonth } = splitTopups(r);
+  if (!carry) return null;
+  return h("p", { class: "rpt-carry small muted", text: T.carryLine(prevMonthLabel(r.month), money(carry), money(inMonth)) });
+};
+
+/**
+ * Dải tổng các TKQC thuê của khách cho tháng đang xem. Chỉ hiện khi MỌI TKQC trên trang đều là kiểu khách thuê,
+ * cùng một khách chính, có từ 2 TKQC và TKQC nào cũng có số của tháng đó (không cộng thiếu, không cộng TKQC của
+ * hai khách khác nhau mà người xem thêm cùng được xem). Khách báo cáo đầy đủ (kiểu cũ) không đổi gì.
+ */
+const summaryStrip = h("section", { class: "rpt-sum", "aria-live": "polite" });
+const renderSummary = (m: string) => {
+  const rows = state.adAccounts
+    .map((a) => {
+      if (!m || m === a.latest?.month) {
+        const l = a.latest;
+        return l ? { topup: l.totalTopup, spend: l.totalSpend, balance: l.balance } : null;
+      }
+      const r = state.adReports.find((x) => x.actId === a.id && x.month === m);
+      return r ? { topup: r.totals.topup, spend: r.totals.spend, balance: r.totals.balance } : null;
+    })
+    .filter((x): x is { topup: number; spend: number; balance: number } => x !== null);
+  const accs = state.adAccounts;
+  summaryStrip.hidden =
+    accs.length < 2 ||
+    rows.length !== accs.length ||
+    accs.some((a) => a.reportKind !== "rent") ||
+    new Set(accs.map((a) => a.uid)).size !== 1;
+  if (summaryStrip.hidden) return;
+  const add = (k: "topup" | "spend" | "balance") => rows.reduce((x, r) => x + r[k], 0);
+  const ml = monthLabel(m);
+  summaryStrip.replaceChildren(
+    h("h3", { class: "rpt-sum-title", text: T.sumTitle(rows.length, ml) }),
+    h(
+      "dl",
+      { class: "rpt-sum-facts" },
+      fact(T.totalTopup, money(add("topup"))),
+      fact(T.totalSpend, money(add("spend"))),
+      fact(T.sumBalance, money(add("balance")), "is-strong"),
+    ),
+  );
+};
 
 /** Thẻ một TKQC cho tháng đã qua: số liệu chốt của tab tháng đó. */
 const pastCard = (a: AdAccount, m: string) => {
@@ -173,13 +237,21 @@ const pastCard = (a: AdAccount, m: string) => {
       h("small", { text: T.endBalance }),
       h("strong", { text: money(r.totals.balance) }),
     ),
-    h(
-      "dl",
-      { class: "rpt-facts" },
-      fact(T.monthSpend(monthLabel(m)), money(r.totals.spend)),
-      fact(T.monthTopup(monthLabel(m)), money(r.totals.topup)),
-      fact(T.monthData, num(r.totals.data)),
-    ),
+    a.reportKind === "rent"
+      ? h(
+          "dl",
+          { class: "rpt-facts rpt-facts--2" },
+          fact(T.monthTotalTopup(monthLabel(m)), money(r.totals.topup)),
+          fact(T.monthSpend(monthLabel(m)), money(r.totals.spend)),
+        )
+      : h(
+          "dl",
+          { class: "rpt-facts" },
+          fact(T.monthSpend(monthLabel(m)), money(r.totals.spend)),
+          fact(T.monthTopup(monthLabel(m)), money(r.totals.topup)),
+          fact(T.monthData, num(r.totals.data)),
+        ),
+    a.reportKind === "rent" ? carryNote(r) : null,
     h(
       "p",
       { class: "rpt-card-foot" },
@@ -229,13 +301,22 @@ const accountCard = (a: AdAccount) => {
     l?.low
       ? h("p", { class: "rpt-low" }, icon("bell"), h("span", { text: T.low }))
       : null,
-    h(
-      "dl",
-      { class: "rpt-facts" },
-      fact(T.monthSpend(l ? monthLabel(l.month) : ""), l ? money(l.totalSpend) : "—"),
-      fact(T.spendToday, l ? money(l.spendToday) : "—"),
-      fact(T.spendYesterday, l ? money(l.spendYesterday) : "—"),
-    ),
+    a.reportKind === "rent"
+      ? h(
+          "dl",
+          { class: "rpt-facts" },
+          fact(T.monthTotalTopup(l ? monthLabel(l.month) : ""), l ? money(l.totalTopup) : "—"),
+          fact(T.monthSpend(l ? monthLabel(l.month) : ""), l ? money(l.totalSpend) : "—"),
+          fact(T.spendToday, l ? money(l.spendToday) : "—"),
+        )
+      : h(
+          "dl",
+          { class: "rpt-facts" },
+          fact(T.monthSpend(l ? monthLabel(l.month) : ""), l ? money(l.totalSpend) : "—"),
+          fact(T.spendToday, l ? money(l.spendToday) : "—"),
+          fact(T.spendYesterday, l ? money(l.spendYesterday) : "—"),
+        ),
+    a.reportKind === "rent" && l ? carryNote(state.adReports.find((x) => x.actId === a.id && x.month === l.month)) : null,
     h(
       "p",
       { class: "rpt-card-foot" },
@@ -259,6 +340,8 @@ monthBar.className = "rpt-months";
 monthBar.setAttribute("role", "group");
 monthBar.setAttribute("aria-label", T.pickMonth);
 cards.before(monthBar);
+cards.before(summaryStrip);
+summaryStrip.hidden = true;
 
 const renderMonths = () => {
   const ids = new Set(state.adAccounts.map((a) => a.id));
@@ -295,6 +378,8 @@ const renderList = () => {
   if (!isLoaded("adAccounts")) return;
   empty.hidden = state.adAccounts.length > 0;
   renderMonths();
+  const latestMonth = state.adAccounts.map((a) => a.latest?.month ?? "").sort().pop() ?? "";
+  renderSummary(listMonth || latestMonth);
   cards.replaceChildren(...state.adAccounts.map(accountCard));
 };
 
@@ -390,7 +475,39 @@ const topupTable = (r: AdReport) => {
   );
 };
 
+/** Khách thuê TKQC: bảng ngày chỉ có NGÀY + CHI TIÊU (giống tab trang tính của khách thuê). */
+const daysTableRent = (r: AdReport) =>
+  h(
+    "div",
+    { class: "xl-scroll", tabindex: 0, role: "region", "aria-label": T.tableLabel },
+    h(
+      "table",
+      { class: "xl-t xl-days xl-days--rent" },
+      h(
+        "thead",
+        {},
+        h("tr", {}, th(`NAME TKQC : ${r.accountName}`, "xl-g2 xl-name", { colspan: 2 })),
+        h("tr", {}, th(T.date.toUpperCase(), "xl-g2 xl-daycol", { rowspan: 2 }), th(T.spend.toUpperCase(), "xl-g2")),
+        h("tr", { class: "xl-y" }, td(money(r.totals.spend))),
+      ),
+      h(
+        "tbody",
+        {},
+        ...(r.dayDates.length ? r.dayDates : monthDays(r.month)).map((date) => {
+          const d = r.days.find((x) => x.date === date);
+          return h(
+            "tr",
+            {},
+            h("th", { scope: "row", class: "xl-date xl-daycol", text: dmy(date) }),
+            td(d ? money(d.spend) : ""),
+          );
+        }),
+      ),
+    ),
+  );
+
 const daysTable = (r: AdReport) => {
+  if (state.adAccounts.find((a) => a.id === r.actId)?.reportKind === "rent") return daysTableRent(r);
   const cols = [T.comment, T.inbox, T.data, T.cpd, T.spend].map((x) =>
     x.toUpperCase(),
   );
@@ -770,7 +887,7 @@ const renderReport = (actId: string) => {
         h("h2", { class: "sub-title", text: a.label || a.accountName }),
         h("p", {
           class: "muted small",
-          text: `${a.accountName} · ${T.service[a.service]}`,
+          text: a.reportKind === "rent" ? `${a.accountName} · ${T.rentService}` : `${a.accountName} · ${T.service[a.service]}`,
         }),
       ),
       reports.length > 1
